@@ -175,7 +175,9 @@ const initialState = {
     // Kod luke s koje blagajnik prodaje; postavlja se pri odabiru linije.
     home_harbor_code:null,
     // Uz polazak se odabire i prva ponuđena luka dolaska.
-    auto_select_first_arrival:false
+    auto_select_first_arrival:false,
+    // Pri gotovinskoj naplati otvara se izračun ostatka prije izdavanja računa.
+    calculate_change:false
   },
   // Košarica zadnjeg izdanog računa, za gumb PONOVI KUPNJU. Stoji izvan
   // saleData jer se saleData briše čim račun izađe — a upravo tada ovo nastaje.

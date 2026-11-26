@@ -41,6 +41,13 @@ const operatorSettingsModel = sequelize.define('operator_settings', {
         allowNull: true,
         defaultValue: false
     },
+    // Pri gotovinskoj naplati prije izdavanja računa otvara se izračun ostatka
+    // (koliko kupac daje, koliko se vraća). Isključeno dok se ne uključi.
+    calculate_change: {
+        type: Sequelize.BOOLEAN,
+        allowNull: true,
+        defaultValue: false
+    },
 }, {
     freezeTableName: true
 })

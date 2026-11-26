@@ -3,15 +3,18 @@ import { Box, Button, Chip, Grid, Modal, Paper, Stack, TextField, Typography } f
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, resetStateData, setStateData } from "../../store/appSlice";
 import ShiftsView from "./ShiftView";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import InvoicesListModal from "./InvoicesListModal";
 import TicketsListModal from "./TicketsListModal";
 import ShortcutHint from "../common/ShortcutHint";
+import CashChangeDialog from "./CashChangeDialog";
 
 export default function BottomBar() {
   const dispatch = useDispatch();
   const appData = useSelector(allAppData);
   const buyer = appData.saleData?.selectedBuyer;
+  // Izračun ostatka pri gotovini: dijalog se otvara umjesto izravnog izdavanja.
+  const [ostatakOtvoren, setOstatakOtvoren] = useState(false);
   // "Ulica 1, 10000 Zagreb, Hrvatska" — bez praznih dijelova, jer kupac iz
   // adresara često nema poštanski broj ili državu.
   const addressLine = [
@@ -123,6 +126,8 @@ export default function BottomBar() {
       dispatch(setStateData({ path: "modalsStates/showAddressBookModal", value: true }));
       return;
     }
+    // Dok je otvoren izračun ostatka, prečaci ne smiju izdati račun mimo njega.
+    if (ostatakOtvoren) return;
     if (akcija === "issue") {
       // Tipka radi točno ono što i gumb: zeleno izdaje račun, plavo vodi na
       // smjene. Kad prodaja nije spremna, ne radi ništa.
@@ -148,7 +153,24 @@ export default function BottomBar() {
     await dispatch(setStateData({path:'searchData/bookingData', value: bookingData.data}));
  };
 
-   const handleConfirm = async () => {
+  // Kad je u osobnim postavkama uključeno "Izračunaj ostatak", gotovinski račun
+  // ide preko dijaloga u kojem se upiše iznos koji kupac daje; račun se izdaje
+  // tek potvrdom. Gotovina se prepoznaje po vrsti plaćanja (G), ne po nazivu.
+  const handleConfirm = () => {
+    const pm = appData.saleData?.selectedPaymentMethod || {};
+    if (appData.operatorSettings?.calculate_change && pm.payment_type_acr === "G") {
+      setOstatakOtvoren(true);
+      return;
+    }
+    izdajRacun();
+  };
+
+  const potvrdiOstatak = () => {
+    setOstatakOtvoren(false);
+    izdajRacun();
+  };
+
+   const izdajRacun = async () => {
     await dispatch(setStateData({path:'status', value:'loading'}))
     await dispatch(setStateData({path:'loadingText', value:'Priprema podataka...'}))
      const buyerData = appData.saleData?.selectedBuyer
@@ -307,6 +329,12 @@ export default function BottomBar() {
       <TicketsListModal
         aria-labelledby="parent-modal-title"
         aria-describedby="parent-modal-description"
+      />
+      <CashChangeDialog
+        open={ostatakOtvoren}
+        total={invoiceSubtotal}
+        onConfirm={potvrdiOstatak}
+        onCancel={() => setOstatakOtvoren(false)}
       />
       <Grid
         sx={{

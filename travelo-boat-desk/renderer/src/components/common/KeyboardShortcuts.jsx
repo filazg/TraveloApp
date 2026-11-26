@@ -26,6 +26,7 @@ export default function KeyboardShortcuts() {
                     // već pri prvom odabiru linije.
                     dispatch(setStateData({ path: "operatorSettings/home_harbor_code", value: res.data?.home_harbor_code || null }));
                     dispatch(setStateData({ path: "operatorSettings/auto_select_first_arrival", value: !!res.data?.auto_select_first_arrival }));
+                    dispatch(setStateData({ path: "operatorSettings/calculate_change", value: !!res.data?.calculate_change }));
                 }
             } catch (e) {
                 console.log("getOperatorSettingsIPC nije uspio:", e?.message || e);

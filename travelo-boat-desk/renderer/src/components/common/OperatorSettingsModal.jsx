@@ -31,6 +31,7 @@ export default function OperatorSettingsModal() {
     const [shortcuts, setShortcuts] = useState({});
     const [homeHarbor, setHomeHarbor] = useState("");
     const [autoArrival, setAutoArrival] = useState(false);
+    const [calculateChange, setCalculateChange] = useState(false);
 
     // Luke iz plovidbenog reda, abecedno. Nudi se cijeli popis, ne samo luke
     // jedne linije — postavka stoji neovisno o tome koja je linija odabrana.
@@ -48,6 +49,7 @@ export default function OperatorSettingsModal() {
                     setShortcuts(res.data?.shortcuts || {});
                     setHomeHarbor(res.data?.home_harbor_code || "");
                     setAutoArrival(!!res.data?.auto_select_first_arrival);
+                    setCalculateChange(!!res.data?.calculate_change);
                 }
             } catch (e) {
                 console.log("getOperatorSettingsIPC nije uspio:", e?.message || e);
@@ -84,6 +86,7 @@ export default function OperatorSettingsModal() {
                 shortcuts,
                 home_harbor_code: homeHarbor || null,
                 auto_select_first_arrival: autoArrival,
+                calculate_change: calculateChange,
             });
             // Prečaci se čitaju iz store-a pri svakom pritisku tipke, pa se moraju
             // osvježiti odmah — bez ponovne prijave. Isto vrijedi za polaznu
@@ -91,6 +94,7 @@ export default function OperatorSettingsModal() {
             await dispatch(setStateData({ path: "operatorSettings/shortcuts", value: shortcuts }));
             await dispatch(setStateData({ path: "operatorSettings/home_harbor_code", value: homeHarbor || null }));
             await dispatch(setStateData({ path: "operatorSettings/auto_select_first_arrival", value: autoArrival }));
+            await dispatch(setStateData({ path: "operatorSettings/calculate_change", value: calculateChange }));
             // Spremanje je kraj posla — prozor se zatvara umjesto da čeka još
             // jedan klik na Zatvori. Rezultat se ionako odmah vidi na gumbima.
             handleClose();
@@ -150,6 +154,26 @@ export default function OperatorSettingsModal() {
                                 Uz odabrani polazak odmah se uzima prva ponuđena relacija.
                                 Korisno na linijama s jednom uobičajenom relacijom; na
                                 razgranatima ostavite isključeno pa relaciju birate sami.
+                            </Typography>
+                        </Box>
+                    }
+                />
+
+                <FormControlLabel
+                    sx={{ mb: 3, display: "block" }}
+                    control={
+                        <Checkbox
+                            checked={calculateChange}
+                            onChange={(e) => setCalculateChange(e.target.checked)}
+                        />
+                    }
+                    label={
+                        <Box>
+                            <Typography>Izračunaj ostatak</Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                Pri naplati gotovinom prije izdavanja računa upišete iznos koji
+                                kupac daje i vidite koliko treba vratiti. Račun se izdaje i
+                                ispisuje potvrdom.
                             </Typography>
                         </Box>
                     }
