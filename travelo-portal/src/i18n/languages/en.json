@@ -51,7 +51,7 @@
             "close":"zatvori"
         },
         "billing_devices": {
-              "title": "TERMINALI",
+              "title": "BILLING DEVICES",
               "subtitle":"Popis terminala" ,
               "name": "Naziv" ,
               "mark":"Oznaka" ,

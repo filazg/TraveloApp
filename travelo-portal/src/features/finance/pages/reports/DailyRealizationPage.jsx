@@ -36,6 +36,7 @@ import {
     clearDailyRealizationDemoSendResult,
 } from "../../financeSlice";
 import { setAuthData } from "../../../auth/authSlice";
+import PageTitle from "../../../../helpers/PageTitle";
 
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 
@@ -117,6 +118,7 @@ export default function DailyRealizationPage({ demo = false }) {
 
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%" }}>
+            <PageTitle>{demo ? "Dnevna realizacija — DEMO" : "Dnevna realizacija"}</PageTitle>
             {demo && (
                 <Alert severity="info" sx={{ mb: 2 }}>
                     <strong>DEMO izvještaj.</strong> Sintetizirani podaci — ne čita stvarne račune iz baze.

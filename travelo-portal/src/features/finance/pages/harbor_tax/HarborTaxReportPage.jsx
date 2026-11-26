@@ -33,6 +33,7 @@ import {
     setHarborTaxReportFilter,
 } from "../../financeSlice";
 import { setAuthData } from "../../../auth/authSlice";
+import PageTitle from "../../../../helpers/PageTitle";
 
 const MONTHS_HR = [
     "Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj",
@@ -109,6 +110,7 @@ export default function HarborTaxReportPage() {
 
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
+            <PageTitle sx={{ mb: 0 }}>Lučke uprave</PageTitle>
             <Stack direction="row" spacing={2} sx={{ my: 2, flexWrap: "wrap" }} alignItems="center">
                 <TextField
                     select

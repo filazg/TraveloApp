@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { setAuthData } from "../../../auth/authSlice";
+import PageTitle from "../../../../helpers/PageTitle";
 
 const ACCENT = "#EFBA3E";
 
@@ -122,6 +123,7 @@ export default function ReportsPage() {
 
     return (
         <Box sx={{ width: "100%", maxWidth: 1400 }}>
+            <PageTitle>Izvještaji</PageTitle>
             <Box
                 sx={{
                     display: "grid",

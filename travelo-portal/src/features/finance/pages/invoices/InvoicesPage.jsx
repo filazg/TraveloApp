@@ -22,6 +22,7 @@ import {
 import { setAuthData } from "../../../auth/authSlice";
 import InvoicePreviewDrawer from "./InvoicePreviewDrawer";
 import { naplataInfo } from "../NaplataPanel";
+import PageTitle from "../../../../helpers/PageTitle";
 
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 const fmtDateTime = (s) => {
@@ -53,7 +54,8 @@ const YEAR_OPTIONS = (() => {
     return years;
 })();
 
-export default function InvoicesPage() {
+// `title` daje pozivatelj (Financije → Računi); bez njega stranica nema naslov.
+export default function InvoicesPage({ title } = {}) {
     const dispatch = useDispatch();
     const { invoices, loading, error, filters, billingDevices } = useSelector(financeSliceData);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -215,6 +217,7 @@ export default function InvoicesPage() {
 
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
+            {title ? <PageTitle sx={{ mb: 0 }}>{title}</PageTitle> : null}
             <Stack direction="row" spacing={2} sx={{ my: 2, flexWrap: "wrap" }} alignItems="center">
                 <TextField
                     select

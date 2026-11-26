@@ -89,7 +89,7 @@ export default function BackofficePage() {
     const tiles = [
         { title: t("backoffice.company.title"), subtitle: "Podaci tvrtke", icon: BusinessIcon, path: "/backoffice/company" },
         { title: t("backoffice.business_premises.title"), subtitle: "Poslovni prostori", icon: StoreIcon, path: "/backoffice/business_premises" },
-        { title: t("backoffice.billing_devices.title"), subtitle: "Naplatni uređaji", icon: DevicesIcon, path: "/backoffice/billing_devices" },
+        { title: t("backoffice.billing_devices.title"), subtitle: "Blagajne i mobilni terminali", icon: DevicesIcon, path: "/backoffice/billing_devices" },
         { title: t("backoffice.users.title"), subtitle: "Korisnici sustava", icon: GroupIcon, path: "/backoffice/users" },
         { title: t("backoffice.partners.title"), subtitle: "Partneri", icon: HandshakeIcon, path: "/backoffice/partners" },
         { title: t("backoffice.payment_methods.title"), subtitle: "Načini plaćanja", icon: PaymentsIcon, path: "/backoffice/payment_methods" },

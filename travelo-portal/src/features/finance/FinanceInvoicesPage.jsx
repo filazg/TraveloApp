@@ -4,5 +4,5 @@ import InvoicesPage from "./pages/invoices/InvoicesPage";
 // upaljen samo BUS mod; bus je zaseban projekt (TraveloApp-bus) pa je ostao
 // samo boat/web put preko transactions servisa.
 export default function FinanceInvoicesPage() {
-    return <InvoicesPage />;
+    return <InvoicesPage title="Računi" />;
 }

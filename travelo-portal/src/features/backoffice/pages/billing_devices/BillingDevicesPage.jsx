@@ -503,7 +503,7 @@ export default function BillingDevicesPage (){
             width: "98%", 
             overflowX: "auto"
         }}>
-            <PageTitle>Terminali</PageTitle>
+            <PageTitle>Naplatni uređaji</PageTitle>
             <>
                 <GridHint />
                 <Box
