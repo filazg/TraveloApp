@@ -70,6 +70,8 @@ import {
     setHeatingParams, setPrinterStyle, sunmiPrinterAvailable, waitPrinterIdle,
 } from '../device/printer';
 import { colors, shadows, layout } from '../theme/colors';
+import CashChangeModal from '../components/CashChangeModal';
+import { ucitajIzracunOstatka, jeGotovina } from '../services/izracunOstatka';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 
@@ -976,6 +978,9 @@ export default function SaleScreen() {
 
 
     const [issueModalOpen, setIssueModalOpen] = useState(false);
+    // Izračun ostatka: plaćanje i kupac iz modala čekaju ovdje dok blagajnik ne
+    // potvrdi iznos koji kupac daje. null = dijalog zatvoren.
+    const [ostatakZa, setOstatakZa] = useState(null);
 
     // Otvara modal s izborom plaćanja i podacima kupca.
     const onIssue = () => {
@@ -1178,11 +1183,12 @@ export default function SaleScreen() {
             if (scanResult?.result) return;
             if (userTypingRef.current) return;
             if (issueModalOpen) return;     // ne krade fokus dok je R1 modal otvoren
+            if (ostatakZa) return;          // ni dok se upisuje iznos za izračun ostatka
             if (printing) return;           // ne krade fokus dok traje ispis
             try { scanInputRef.current?.focus(); } catch (_) {}
         }, 400);
         return () => clearInterval(t);
-    }, [scanResult, issueModalOpen, printing]);
+    }, [scanResult, issueModalOpen, ostatakZa, printing]);
 
     const handleScanSubmit = (e) => {
         const text = (e?.nativeEvent?.text || scanBuffer || '').trim();
@@ -1498,12 +1504,30 @@ export default function SaleScreen() {
                     finalizing={sales.finalizing}
                     userTypingRef={userTypingRef}
                     onCancel={() => setIssueModalOpen(false)}
-                    onSubmit={(pm, buyer) => {
+                    onSubmit={async (pm, buyer) => {
                         setPaymentMethodUuid(pm.uuid);
+                        // Gotovina uz uključen izračun ostatka (servisni izbornik):
+                        // račun se izdaje tek kad blagajnik potvrdi iznos koji kupac daje.
+                        if (jeGotovina(pm) && await ucitajIzracunOstatka()) {
+                            setIssueModalOpen(false);
+                            setOstatakZa({ pm, buyer });
+                            return;
+                        }
                         submitIssue({ pm, buyer });
                     }}
                 />
             )}
+
+            <CashChangeModal
+                visible={!!ostatakZa}
+                total={total}
+                onCancel={() => setOstatakZa(null)}
+                onConfirm={() => {
+                    const zaIzdati = ostatakZa;
+                    setOstatakZa(null);
+                    if (zaIzdati) submitIssue(zaIzdati);
+                }}
+            />
 
             {/* Success modal uklonjen — nakon print-a automatski se briše lastInvoice. */}
 
