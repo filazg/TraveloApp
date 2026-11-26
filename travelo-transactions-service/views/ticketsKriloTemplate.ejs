@@ -13,8 +13,17 @@
     .col2 { left: 259.5pt; width: 200pt; }
     .lbl { font-size: 10pt; line-height: 1.2; color: #949699; }
 
-    /* Strelica izmedu polazista i odredista, iz izvornika (pt). */
-    .arrow { position: absolute; left: 185pt; top: 322pt; width: 57pt; height: 13pt; }
+    /* Polaziste i strelica u istom retku: strelica zavrsava gdje u izvorniku
+       (242 pt), a dugi naziv je skracuje do najmanje 20 pt umjesto da preko nje
+       prelazi. Font se smanjuje tek kad ni najkraca strelica ne stane. */
+    .from-row {
+        position: absolute; left: 56.7pt; top: 315.3pt; width: 185.3pt; height: 26.4pt;
+        display: flex; align-items: center; gap: 8pt;
+    }
+    .from-row .display { white-space: nowrap; }
+    .arrow { margin-left: auto; flex: 0 1 57pt; min-width: 20pt; display: flex; align-items: center; }
+    .arrow .shaft { flex: 1; height: 2.6pt; background: #2e54a2; }
+    .arrow svg { width: 13pt; height: 13pt; margin-left: -4pt; flex: none; display: block; }
 
     .row10 { font-size: 10pt; line-height: 12pt; }
 
@@ -42,12 +51,12 @@
             time: m[4] ? (('0' + m[4]).slice(-2) + ':' + m[5]) : '',
         };
     };
-    // Naziv luke je na izvorniku 24 pt u vrlo sirokom pismu (~0.8 em po znaku).
-    // Dulji nazivi (STARI GRAD, VELA LUKA) se smanjuju da stanu u svoj stupac:
-    // polaziste do strelice (~120 pt), odrediste do vodenog ziga (~190 pt).
+    // Naziv luke je na izvorniku 24 pt u vrlo sirokom pismu (~0.78 em po znaku).
+    // Polazistu ostaje 157 pt (185 do kraja strelice, minus razmak i najkraca
+    // strelica), odredistu ~190 pt do vodenog ziga; tek preko toga font se smanjuje.
     var velicinaLuke = function (name, sirina) {
         var n = Math.max(String(name || '').length, 1);
-        return Math.max(10, Math.min(24, Math.floor(sirina / (n * 0.8))));
+        return Math.max(10, Math.min(24, Math.floor(sirina / (n * 0.78))));
     };
     var medjuluke = function (t) {
         if (Array.isArray(t.stops)) return t.stops.filter(Boolean).join(', ');
@@ -56,7 +65,7 @@
 %>
 <% ticketsData.forEach(function (t) {
     // Obje luke iste velicine, koliko dopusta dulji naziv.
-    var vel = Math.min(velicinaLuke(t.departure_harbor_name, 120), velicinaLuke(t.arrival_harbor_name, 190));
+    var vel = Math.min(velicinaLuke(t.departure_harbor_name, 157), velicinaLuke(t.arrival_harbor_name, 190));
     var pol = rastavi(t.departure_fmt) || { hr: '', en: '', time: '' };
     var dol = rastavi(t.arrival_fmt) || { time: '' };
     var stops = medjuluke(t);
@@ -75,9 +84,11 @@
 
         <div class="t-abs col1 lbl" style="top: 296pt;"><b>Polazište</b> / From</div>
         <div class="t-abs col2 lbl" style="top: 296pt;"><b>Odredište</b> / To</div>
-        <div class="t-abs col1 display" style="top: <%= 314 + (24 - vel) / 2 %>pt; width: 125pt; font-size: <%= vel %>pt;"><%= String(t.departure_harbor_name || '').toUpperCase() %></div>
-        <svg class="arrow" viewBox="185 322 57 13" fill="#2e54a2"><path d="M185 327.2H233V329.8H185Z"/><path d="M229 322L242 328.5L229 335Z"/></svg>
-        <div class="t-abs col2 display" style="top: <%= 314 + (24 - vel) / 2 %>pt; font-size: <%= vel %>pt;"><%= String(t.arrival_harbor_name || '').toUpperCase() %></div>
+        <div class="from-row">
+            <div class="display" style="font-size: <%= vel %>pt;"><%= String(t.departure_harbor_name || '').toUpperCase() %></div>
+            <div class="arrow"><div class="shaft"></div><svg viewBox="0 0 13 13" fill="#2e54a2"><path d="M0 0L13 6.5L0 13Z"/></svg></div>
+        </div>
+        <div class="t-abs col2 display" style="top: <%= 315.3 + (26.4 - 1.1 * vel) / 2 %>pt; font-size: <%= vel %>pt;"><%= String(t.arrival_harbor_name || '').toUpperCase() %></div>
 
         <div class="t-abs col1 lbl" style="top: 354pt;"><b>Vrijeme polaska</b> / Departure</div>
         <div class="t-abs col1 display" style="top: 373pt; left: 60pt; font-size: 20pt;"><%= pol.time %></div>
