@@ -10,6 +10,7 @@ const { handleConfirmOrderFeature } = require('../features/apiSales/confirmOrder
 const { handleCancelOrderFeature } = require('../features/apiSales/cancelOrderFeature');
 const { handleTripDetailsFeature } = require('../features/apiSales/tripDetailsFeature');
 const { handleDocumentationFeature } = require('../features/apiSales/documentationFeature');
+const { handleTicketsPdfFeature } = require('../features/apiSales/ticketsPdfFeature');
 
 const router = express.Router();
 
@@ -81,6 +82,11 @@ router
 router
     .route('/trip_details')
     .post(requireApiPartner, partnerLimiter, handleTripDetailsFeature);
+
+// PDF karata potvrdjene narudzbe; control_code kao confirm_order/cancel_order.
+router
+    .route('/tickets_pdf')
+    .post(requireApiPartner, partnerLimiter, fetchOrderForControlCode, transactionCode, handleTicketsPdfFeature);
 
 router
     .route('/documentation')

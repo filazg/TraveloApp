@@ -25,10 +25,27 @@ const apiGetTripDetails = (data) => posalji('/api_trip_details', data);
 
 const apiGetOrderTotal = (order_uuid) => posalji('/api_get_order', { order_uuid });
 
+// PDF karata dolazi kao binarni odgovor; greska (404, 400) kao JSON. Vraca se
+// oboje kako je stiglo, pa pozivatelj po content-typeu zna sto je dobio.
+const apiTicketsPdf = async (data) => {
+    const coreConfigData = await getCoreServiceConfigData();
+    const response = await axios.post(coreConfigData.services.transactions.url + '/api_tickets_pdf', data, {
+        timeout: 60000,
+        responseType: 'arraybuffer',
+        validateStatus: () => true,
+    });
+    return {
+        status: response.status,
+        contentType: String(response.headers['content-type'] || ''),
+        body: Buffer.from(response.data),
+    };
+};
+
 module.exports = {
     apiCreateOrder,
     apiConfirmOrder,
     apiCancelOrder,
     apiGetTripDetails,
     apiGetOrderTotal,
+    apiTicketsPdf,
 };

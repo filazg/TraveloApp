@@ -1,3 +1,4 @@
+const { qrPayload } = require("../../helpers/ticketQr");
 const crypto = require("crypto");
 const axios = require("axios");
 const { Op } = require("sequelize");
@@ -194,6 +195,8 @@ const apiConfirmOrderController = async (req, res) => {
                     ticket_arrival: route.actual_arrival,
                     ticket_arrival_harbor_id: route.arrival_harbor_id,
                     ticket_arrival_harbor_name: route.arrival_harbor_name,
+                    // Sadrzaj QR koda — partner s njim moze sam ispisati kartu.
+                    ticket_qr_code: qrPayload(ticketRow),
                 });
             }
         }
@@ -234,6 +237,7 @@ const ticketResponseShape = (t) => ({
     ticket_arrival: t.arrival,
     ticket_arrival_harbor_id: t.arrival_harbor_id,
     ticket_arrival_harbor_name: t.arrival_harbor_name,
+    ticket_qr_code: qrPayload(t),
 });
 
 const apiCancelOrderController = async (req, res) => {
@@ -349,7 +353,43 @@ const apiTripDetailsController = async (req, res) => {
     }
 };
 
+// PDF karata narudzbe za partnerski API. Partner smije samo svoju narudzbu, i
+// tek kad je potvrdena — prije toga karte ne postoje. Stornirane karte se ne
+// crtaju; ako ih je stornirano sve, PDF-a nema (404).
+//
+// Predlozak bira postavka kanala API (portal → Predlosci karata), kao i za
+// ostale kanale; bez postavke vrijedi zadani.
+const apiTicketsPdfController = async (req, res) => {
+    const { ApiOrdersModel, TicketsModel } = req.app.locals.models;
+    try {
+        const { partner_uuid, order_uuid } = req.body || {};
+        if (!order_uuid) return res.status(400).json({ status: 400, data: { msg: "order_uuid required" } });
+
+        const order = await ApiOrdersModel.findOne({ where: { order_uuid } });
+        if (!order || (partner_uuid && order.partner_uuid !== partner_uuid)) {
+            return res.status(404).json({ status: 404, data: { msg: "Order not found" } });
+        }
+        if (order.status === "DRAFT") {
+            return res.status(400).json({ status: 400, data: { msg: "Order not confirmed" } });
+        }
+
+        // Kasni require: ticketPdfController vuce puppeteer, koji ostatku ovog
+        // modula ne treba.
+        const { buildTicketsPdfBuffer } = require("./ticketPdfController");
+        const buffer = await buildTicketsPdfBuffer({ TicketsModel, order_uuid, channel: "API" });
+        if (!buffer) return res.status(404).json({ status: 404, data: { msg: "No active tickets" } });
+
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `inline; filename="tickets-${order.order_number || order_uuid}.pdf"`);
+        return res.end(buffer);
+    } catch (error) {
+        console.log("apiTicketsPdfController error:", error?.message || error);
+        return res.status(500).json({ status: 500, data: { msg: "Internal error" } });
+    }
+};
+
 module.exports = {
+    apiTicketsPdfController,
     apiCreateOrderController,
     apiGetOrderController,
     apiConfirmOrderController,

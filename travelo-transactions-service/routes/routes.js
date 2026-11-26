@@ -41,7 +41,7 @@ const { listBuyersController } = require('../controllers/dataControllers/buyersL
 const { yescorHealthController } = require('../controllers/dataControllers/yescorHealthController');
 const { yescorTestSubmitController } = require('../controllers/dataControllers/yescorTestSubmitController');
 const { upsertTerminalShiftController, listShiftsController } = require('../controllers/dataControllers/terminalShiftControllers');
-const { apiCreateOrderController, apiGetOrderController, apiConfirmOrderController, apiCancelOrderController, apiTripDetailsController } = require('../controllers/dataControllers/apiOrderControllers');
+const { apiCreateOrderController, apiGetOrderController, apiConfirmOrderController, apiCancelOrderController, apiTripDetailsController, apiTicketsPdfController } = require('../controllers/dataControllers/apiOrderControllers');
 const { dailyRealizationReportController, sendDailyRealizationToErpController } = require('../controllers/dataControllers/dailyRealizationReportController');
 const { dailyRealizationDemoController, sendDailyRealizationDemoToErpController } = require('../controllers/dataControllers/dailyRealizationDemoController');
 const { listPaymentOrdersController, getPaymentOrderController, createPaymentOrderController, setPaymentOrderStatusController, addPaymentOrderItemController, deletePaymentOrderItemController, paymentOrderXmlController } = require('../controllers/dataControllers/paymentOrderControllers');
@@ -359,6 +359,10 @@ router
 router
     .route('/api_trip_details')
     .post(apiTripDetailsController)
+
+router
+    .route('/api_tickets_pdf')
+    .post(apiTicketsPdfController)
 
 // Reports — daily realisation (Finance → Izvještaji)
 router

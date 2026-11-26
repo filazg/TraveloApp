@@ -53,6 +53,8 @@ const KANALI = [
     { key: "WEB", label: "Web prodaja" },
     { key: "PARTNER", label: "Partnerska prodaja" },
     { key: "URED", label: "Portal / ured" },
+    // Partnerski API — PDF karata koji partner preuzima za svoju narudzbu.
+    { key: "API", label: "Partnerski API" },
 ];
 
 module.exports = { PREDLOSCI, ZADANI, predlozak, KANALI, STARI_KLJUCEVI };

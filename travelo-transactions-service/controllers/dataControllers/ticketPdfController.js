@@ -1,7 +1,8 @@
 const QRCode = require("qrcode");
 const axios = require("axios");
 const { renderTemplateToPdfBuffer } = require("../../helpers/pdfRenderer");
-const { brojZaIspis, qrSaSuffixom } = require("../../helpers/ticketCopyMark");
+const { brojZaIspis } = require("../../helpers/ticketCopyMark");
+const { qrPayload } = require("../../helpers/ticketQr");
 const { PREDLOSCI, KANALI, predlozak, ZADANI } = require("../../helpers/ticketTemplates");
 const { getCoreServiceConfigData } = require("../configSyncController");
 const { zapisiKopiju } = require("./ticketCopyPrintController");
@@ -42,24 +43,6 @@ const podaciSazetka = (ticketsData) => {
         departure: polasci.size === 1 ? [...polasci][0] : null,
     };
 };
-
-// QR payload mirrors the legacy template format. Sufiks koji razlikuje original
-// od kopije ide kao osmo polje — ako ga karta ima; starije karte ostaju sedmeročlane.
-const qrPayload = (t) =>
-    qrSaSuffixom(
-        [
-            t.ticket_uuid,
-            t.line_code,
-            t.departure_harbor_name,
-            t.arrival_harbor_name,
-            t.departure_planed,
-            t.route_uuid,
-            t.ticket_type_uuid,
-        ]
-            .map((v) => (v == null ? "" : String(v)))
-            .join(";"),
-        t.ticket_code_suffix,
-    );
 
 // Map TicketsModel row → fields the legacy EJS template expects.
 // Template uses `ticket_arrival_harbor_name`, `ticket_departure_planed`,
