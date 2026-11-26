@@ -52,7 +52,11 @@ export default function TimetablesPage() {
   const [activeStep, setActiveStep] = useState(0);
   const [addMode, setAddMode] = useState("manual"); // "manual" | "excel"
   const [selectedLine, setSelectedLine] = useState({});
-  const [selectedTimetables, setSelectedTimetables] = useState({});
+  // Godina se izvodi iz polazaka (boat servis vraca `years` uz svaki red).
+  // "" = sve godine. Pocetno tekuca godina — stari redovi se rijetko diraju.
+  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
+  // Tab iznad tablice: aktivni ili neaktivni plovidbeni redovi.
+  const [activeTab, setActiveTab] = useState("active");
 
   const [rowToActivate, setRowsToActivate] = useState(null);
   const getInitialNewData = () => ({
@@ -577,23 +581,29 @@ export default function TimetablesPage() {
       await dispatch(setAuthData({ path: "loading", value: false }));
     }
 
-    const handleTimetablesToShow = async()=>{
-      if(selectedLine?.code){
-        const filteredTimetables = await boatData?.boatData?.timetables.filter((tt)=>tt.line_code === selectedLine.code)
-        setSelectedTimetables(filteredTimetables)
-      }else{
-        setSelectedTimetables(boatData?.boatData?.timetables)
-      }  
-        
-    }
+    const sviRedovi = boatData?.boatData?.timetables || [];
 
-    useEffect(()=>{
-      handleTimetablesToShow()
-    },[selectedLine])
-    
-    useEffect(()=>{
-      handleTimetablesToShow()
-    },[boatData?.boatData?.timetables])
+    // Godine za odabir: sve u kojima neki red ima polaske, novije prve.
+    const godine = [...new Set(sviRedovi.flatMap((tt) => tt.years || []))]
+      .sort((a, b) => b - a)
+      .map(String);
+
+    // Kad tekuca godina jos nema redova (npr. pocetkom godine), pocetni odabir
+    // ne smije ostaviti praznu tablicu — tada vrijedi "sve godine".
+    const godina = selectedYear && godine.length && !godine.includes(selectedYear) ? "" : selectedYear;
+
+    // Red bez ijednog polaska nema godinu; prikazuje se uz svaku godinu, da ne
+    // nestane s popisa prije nego mu se polasci dodaju.
+    const odgovaraGodini = (tt) =>
+      !godina || !(tt.years || []).length || (tt.years || []).map(String).includes(godina);
+
+    const poLinijiIGodini = sviRedovi.filter((tt) =>
+      (!selectedLine?.code || tt.line_code === selectedLine.code) && odgovaraGodini(tt));
+    const brojAktivnih = poLinijiIGodini.filter((tt) => tt.is_active).length;
+    const brojNeaktivnih = poLinijiIGodini.length - brojAktivnih;
+
+    const redoviZaPrikaz = poLinijiIGodini.filter((tt) =>
+      (activeTab === "active" ? !!tt.is_active : !tt.is_active));
 
   return (
     <>
@@ -649,6 +659,22 @@ export default function TimetablesPage() {
               </MenuItem>
             ))}
           </TextField>
+          <TextField
+            select
+            label="Godina"
+            value={godina}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            sx={{ my: 2, ml: 2, width: 160 }}
+          >
+            <MenuItem value="">— Sve godine —</MenuItem>
+            {godine.map((g) => (
+              <MenuItem key={g} value={g}>{g}</MenuItem>
+            ))}
+          </TextField>
+          <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)} sx={{ mb: 1 }}>
+            <Tab value="active" label={`Aktivni (${brojAktivnih})`} />
+            <Tab value="inactive" label={`Neaktivni (${brojNeaktivnih})`} />
+          </Tabs>
           <GridHint />
           <Box
             sx={{
@@ -657,7 +683,7 @@ export default function TimetablesPage() {
             }}
           >
             <DataGrid
-              rows={selectedTimetables || []}
+              rows={redoviZaPrikaz}
               columns={columns}
               getRowId={(row) => row.id}
               getRowClassName={inactiveRowClass()}

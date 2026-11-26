@@ -108,12 +108,33 @@ const getTimetableDataController = async(req, res)=>{
             const timetableData = await TimetablesModel.findAll({
                 attributes: { exclude: ['createdAt','updatedAt'] },
                 order: [["id", "ASC"]],
+                transaction: t,
             });
+            // Godine u kojima plovidbeni red ima polaske — zaglavlje reda nema
+            // datume, pa se izvode iz polazaka. Polazak je tekst "DD.MM.YYYY. HH:mm"
+            // (ili "DD/MM/YYYY ..."), pa je prva cetveroznamenkasta skupina godina.
+            // Portal po tome filtrira popis redova.
+            const [godineRedova] = await sequelize.query(
+                `SELECT timetable_uuid,
+                        array_agg(DISTINCT substring(departure_planed from '\\d{4}')) AS years
+                   FROM departures
+                  WHERE departure_planed IS NOT NULL
+                  GROUP BY timetable_uuid`,
+                { transaction: t },
+            );
+            const godinePoRedu = new Map(godineRedova.map((r) => [
+                r.timetable_uuid,
+                (r.years || []).filter(Boolean).map(Number).sort((a, b) => a - b),
+            ]));
+            const timetables = timetableData.map((tt) => ({
+                ...tt.toJSON(),
+                years: godinePoRedu.get(tt.uuid) || [],
+            }));
             res.send({
                 status:responseData.status,
                 msg:responseData.msg,
                 data:{
-                    timetables:timetableData
+                    timetables
                 }
             })
         })
