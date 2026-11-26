@@ -700,6 +700,12 @@ class SunmiPrinterModule(reactContext: ReactApplicationContext) :
                 .ifEmpty { safeString(operator, "name") }
                 .ifEmpty { safeString(r, "operater_name") }
             if (opName.isNotEmpty()) printMeta(p, "Izdao", opName)
+            // Oznaka operatera ispod imena: iz prijavljenog operatera (user_mark),
+            // iz operatera spremljenog uz lokalni račun (mark) ili s računa (operator_mark).
+            val opMark = safeString(operator, "user_mark")
+                .ifEmpty { safeString(operator, "mark") }
+                .ifEmpty { safeString(r, "operator_mark") }
+            if (opMark.isNotEmpty()) printMeta(p, "Oznaka operatera", opMark)
             val payName = paymentName.ifEmpty { safeString(r, "payment_method_name") }
             if (payName.isNotEmpty()) printMeta(p, "Sredstvo plaćanja", payName)
             dline(p)

@@ -129,7 +129,13 @@ export default function DocumentsScreen() {
                     items: itemsForPrint,
                     paymentName: r.payment_method_name || r.invoice_payment_method_name,
                     basicData: sync.basicData,
-                    operator: { user_name: r.operater_name || '', user_surname: '' },
+                    // Ime i oznaka operatera koji je izdao račun: s poslužitelja, ili
+                    // iz operatera spremljenog uz račun izdan bez mreže.
+                    operator: {
+                        user_name: r.operater_name || r._localPayload?.operator?.name || '',
+                        user_surname: '',
+                        user_mark: r.operator_mark || r._localPayload?.operator?.mark || '',
+                    },
                     voyage: null,
                     fromHarbor: { name: detailTickets[0]?.departure_harbor_name || '' },
                     toHarbor: { name: detailTickets[0]?.arrival_harbor_name || '' },

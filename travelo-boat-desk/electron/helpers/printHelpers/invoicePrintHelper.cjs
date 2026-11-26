@@ -240,6 +240,8 @@ const printInvoice = async ({ invoice, items, copy }) => {
         printer.leftRight("Datum izdavanja", invoice.invoice_date.toLocaleDateString("en-UK"))
         printer.leftRight("Vrijeme izdavanja", invoice.invoice_date.toLocaleTimeString())
         printer.leftRight("Izdao", invoice.invoice_operator_name)
+        // Oznaka operatera ispod imena; stariji računi je možda nemaju zapisanu.
+        if (invoice.invoice_operator_mark) printer.leftRight("Oznaka operatera", invoice.invoice_operator_mark)
         printer.leftRight("Sredstvo plaćanja", invoice.invoice_payment_method_name)
         printer.drawLine();
         printer.tableCustom([
