@@ -22,6 +22,13 @@ const PREDLOSCI = [
         file: "ticketsA4Template.ejs",
         supports_summary: true,
     },
+    {
+        key: "ticket_tamplate_3",
+        label: "ticket_tamplate_3",
+        description: "Krilo dizajn (KRILO RADNI PRIJEDLOG 2): svaka karta na svojoj A4 stranici.",
+        file: "ticketsKriloTemplate.ejs",
+        supports_summary: false,
+    },
 ];
 
 const ZADANI = "ticket_tamplate_1";

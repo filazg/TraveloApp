@@ -1,0 +1,56 @@
+<%# Zajednicki stil Krilo predlozaka (karta i racun), prema KRILO RADNI PRIJEDLOG 2.
+    Mjere su u pt kao u izvorniku (A4 = 595.28 x 841.89 pt), da se pozicije mogu
+    izravno usporediti s .ai datotekom. %>
+<style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        font-family: "Poppins", sans-serif;
+        font-weight: 400;
+        color: #2e54a2;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    b, .sb { font-weight: 600; }
+    i, .it { font-style: italic; }
+    .grey { color: #949699; }
+
+    .page {
+        position: relative;
+        width: 595.28pt;
+        height: 841.89pt;
+        overflow: hidden;
+        page-break-after: always;
+        break-after: page;
+    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+
+    .krilo-watermark {
+        position: absolute; left: 0; top: 0;
+        width: 595.28pt; height: 841.89pt;
+        z-index: 0;
+    }
+    .content { position: relative; z-index: 1; }
+
+    .krilo-logo {
+        position: absolute; left: 56pt; top: 54pt;
+        width: 144pt; height: 62pt;
+    }
+    .fleet {
+        position: absolute; left: 56.5pt; top: 129.6pt;
+        font-size: 12pt; font-weight: 600; line-height: 1.2;
+    }
+
+    .display {
+        font-family: "KriloDisplay", "Poppins", sans-serif;
+        font-style: italic; font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+    }
+    .h12 { font-size: 12pt; line-height: 1.2; }
+    .code { font-size: 27pt; font-weight: 600; line-height: 1.15; letter-spacing: 0.01em; }
+    .note { font-size: 7pt; line-height: 10pt; color: #949699; }
+    .note.it { line-height: 8.4pt; }
+    .hr { border: 0; border-top: 1pt solid #f2f6fc; margin: 0; }
+</style>

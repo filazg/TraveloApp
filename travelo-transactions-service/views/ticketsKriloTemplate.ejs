@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8"/>
+<title>Karta</title>
+<%- include('krilo/_fonts.ejs') %>
+<%- include('krilo/_styles.ejs') %>
+<style>
+    .t-abs { position: absolute; }
+    .e-ticket { left: 395.2pt; top: 104.6pt; font-size: 8pt; line-height: 1.2; }
+
+    .col1 { left: 56.7pt; width: 195pt; }
+    .col2 { left: 259.5pt; width: 200pt; }
+    .lbl { font-size: 10pt; line-height: 1.2; color: #949699; }
+
+    /* Strelica izmedu polazista i odredista, iz izvornika (pt). */
+    .arrow { position: absolute; left: 185pt; top: 322pt; width: 57pt; height: 13pt; }
+
+    .row10 { font-size: 10pt; line-height: 12pt; }
+
+    .qr { position: absolute; left: 57pt; top: 695pt; width: 82pt; height: 82pt; }
+    .qr img { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<%
+    // Polazak dolazi kao "DD.MM.YYYY. HH:mm" (departure_fmt iz kontrolera).
+    // new Date() taj zapis ne razumije, pa se rastavlja rucno.
+    var DANI_HR = ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'];
+    var DANI_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var MJ_HR = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca'];
+    var MJ_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var rastavi = function (v) {
+        var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(v || '').trim());
+        if (!m) return null;
+        var d = +m[1], mo = +m[2], y = +m[3];
+        // UTC da dan u tjednu ne ovisi o zoni posluzitelja.
+        var dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+        return {
+            hr: DANI_HR[dow] + ', ' + d + '. ' + MJ_HR[mo - 1] + ' ' + y + '.',
+            en: DANI_EN[dow] + ', ' + d + ' ' + MJ_EN[mo - 1] + ' ' + y,
+            time: m[4] ? (('0' + m[4]).slice(-2) + ':' + m[5]) : '',
+        };
+    };
+    // Naziv luke je na izvorniku 24 pt u vrlo sirokom pismu (~0.8 em po znaku).
+    // Dulji nazivi (STARI GRAD, VELA LUKA) se smanjuju da stanu u svoj stupac:
+    // polaziste do strelice (~120 pt), odrediste do vodenog ziga (~190 pt).
+    var velicinaLuke = function (name, sirina) {
+        var n = Math.max(String(name || '').length, 1);
+        return Math.max(10, Math.min(24, Math.floor(sirina / (n * 0.8))));
+    };
+    var medjuluke = function (t) {
+        if (Array.isArray(t.stops)) return t.stops.filter(Boolean).join(', ');
+        return t.stops || '';
+    };
+%>
+<% ticketsData.forEach(function (t) {
+    // Obje luke iste velicine, koliko dopusta dulji naziv.
+    var vel = Math.min(velicinaLuke(t.departure_harbor_name, 120), velicinaLuke(t.arrival_harbor_name, 190));
+    var pol = rastavi(t.departure_fmt) || { hr: '', en: '', time: '' };
+    var dol = rastavi(t.arrival_fmt) || { time: '' };
+    var stops = medjuluke(t);
+%>
+<div class="page">
+    <%- include('krilo/_watermark.ejs') %>
+    <div class="content">
+        <%- include('krilo/_logo.ejs') %>
+        <div class="fleet">KAPETAN LUKA FLEET</div>
+        <div class="t-abs e-ticket">Elektronička karta / Electronic ticket</div>
+
+        <div class="t-abs col1 h12" style="top: 189.7pt; width: 400pt;"><b>BROJ KARTE</b> / TICKET NUMBER</div>
+        <div class="t-abs col1 code" style="top: 206pt; width: 480pt;"><%= t.ticket_code %></div>
+
+        <div class="t-abs col1 h12" style="top: 269.7pt;"><b>PUTOVANJE</b> / YOUR JOURNEY</div>
+
+        <div class="t-abs col1 lbl" style="top: 296pt;"><b>Polazište</b> / From</div>
+        <div class="t-abs col2 lbl" style="top: 296pt;"><b>Odredište</b> / To</div>
+        <div class="t-abs col1 display" style="top: <%= 314 + (24 - vel) / 2 %>pt; width: 125pt; font-size: <%= vel %>pt;"><%= String(t.departure_harbor_name || '').toUpperCase() %></div>
+        <svg class="arrow" viewBox="185 322 57 13" fill="#2e54a2"><path d="M185 327.2H233V329.8H185Z"/><path d="M229 322L242 328.5L229 335Z"/></svg>
+        <div class="t-abs col2 display" style="top: <%= 314 + (24 - vel) / 2 %>pt; font-size: <%= vel %>pt;"><%= String(t.arrival_harbor_name || '').toUpperCase() %></div>
+
+        <div class="t-abs col1 lbl" style="top: 354pt;"><b>Vrijeme polaska</b> / Departure</div>
+        <div class="t-abs col1 display" style="top: 373pt; left: 60pt; font-size: 20pt;"><%= pol.time %></div>
+        <% if (dol.time) { %>
+            <div class="t-abs col2 lbl" style="top: 354pt;"><b>Vrijeme dolaska</b> / Arrival</div>
+            <div class="t-abs col2 display" style="top: 373pt; font-size: 20pt;"><%= dol.time %></div>
+        <% } %>
+
+        <div class="t-abs h12" style="left: 57.8pt; top: 415pt; width: 480pt;">
+            <b><%= pol.hr %></b><% if (pol.en) { %> / <%= pol.en %><% } %>
+        </div>
+        <div class="t-abs row10" style="left: 57.8pt; top: 437pt; width: 400pt;">
+            <b>Vrsta karte</b> / Fare: <b><%= t.ticket_type_name %></b><br/>
+            <% if (t.line_code) { %><b>Linija</b> / Line: <b><%= t.line_code %></b><% } %>
+        </div>
+
+        <hr class="hr t-abs" style="left: 56pt; top: 479pt; width: 352pt;"/>
+
+        <div class="t-abs" style="left: 56.8pt; top: 491pt; width: 400pt;">
+            <% if (stops) { %>
+                <div class="row10"><b>Međuluke</b> / Stops: <b><%= stops %></b></div>
+                <div style="height: 12pt;"></div>
+                <div class="note">Nije dozvoljeno napuštati plovilo u lukama na putu do konačne destinacije.</div>
+            <% } %>
+            <div class="note">Besplatno otkazivanje do 24 sata prije polaska.</div>
+            <div style="height: 10pt;"></div>
+            <% if (stops) { %>
+                <div class="note it">Passengers are not permitted to leave the vessel at intermediate ports<br/>before reaching their final destination.</div>
+            <% } %>
+            <div class="note it" style="margin-top: 1.6pt;">Free cancellation up to 24 hours before departure.</div>
+        </div>
+
+        <div class="t-abs" style="left: 57.3pt; top: 656.7pt; font-size: 8pt; line-height: 1.2;"><b>UKRCAJ</b> / BOARDING</div>
+        <div class="qr"><img src="<%= t.qr_data_url %>" alt=""/></div>
+
+        <div class="t-abs" style="left: 176.1pt; top: 656.7pt; width: 290pt;">
+            <div style="font-size: 8pt; line-height: 1.2;"><b>UVJETI PRIJEVOZA</b> / TERMS AND CONDITIONS</div>
+            <div style="height: 11pt;"></div>
+            <div class="note">
+                Kartu s QR kodom obavezno predočite pri ukrcaju.<br/>
+                Karta vrijedi samo za navedeni polazak i relaciju.<br/>
+                Preporučuje se dolazak na vez najkasnije 30 minuta prije polaska.<br/>
+                Dozvoljena osobna prtljaga do 23 kg.
+            </div>
+            <div style="height: 8pt;"></div>
+            <div class="note it">
+                The ticket with the QR code must be presented upon boarding.<br/>
+                The ticket is valid only for the specified departure and route.<br/>
+                Passengers are advised to arrive at the boarding point<br/>at least 30 minutes before departure.<br/>
+                Personal luggage allowance is limited to 23 kg.
+            </div>
+        </div>
+    </div>
+</div>
+<% }); %>
+</body>
+</html>
