@@ -60,7 +60,7 @@ export default function RegionsPage() {
     return (
         <>
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
-                <PageTitle>Šifarnik lučkih uprava</PageTitle>
+                <PageTitle>Lučke uprave</PageTitle>
                 <Stack direction="row" spacing={2} sx={{ mb: 1 }} alignItems="center">
                     <GridHint withToggle={false} />
                     <Chip label={`${rows.length}`} size="small" />

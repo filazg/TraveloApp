@@ -109,7 +109,7 @@ export default function HarborsPage (){
             width: "98%", 
             overflowX: "auto"
         }}>            
-            <PageTitle>Popis luka</PageTitle>
+            <PageTitle>Luke</PageTitle>
             <>
                 <GridHint />
                 <Box

@@ -94,7 +94,7 @@ export default function LinesPage (){
             width: "98%", 
             overflowX: "auto"
         }}>
-            <PageTitle>Popis linija</PageTitle>
+            <PageTitle>Linije</PageTitle>
             <>
                 <GridHint />
                 <Box

@@ -215,7 +215,7 @@ export default function TicketStornosPage() {
             <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                     <Typography variant="h6" fontWeight={800} sx={{ mr: 2 }}>
-                        Storniranje karata
+                        Storniranje
                     </Typography>
                     <TextField
                         size="small" type="date" label="Od" InputLabelProps={{ shrink: true }}

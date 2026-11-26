@@ -83,7 +83,7 @@ export default function CountriesPage() {
     return (
         <>
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
-                <PageTitle>Šifarnik država</PageTitle>
+                <PageTitle>Države</PageTitle>
                 <Stack direction="row" spacing={2} sx={{ mb: 1 }} alignItems="center">
                     <GridHint />
                     <Chip label={`${rows.length} zemalja`} size="small" />

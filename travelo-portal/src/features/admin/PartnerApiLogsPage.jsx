@@ -167,7 +167,7 @@ export default function PartnerApiLogsPage() {
         <Box sx={{ p: 2, width: "100%" }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
                 <Box>
-                    <Typography variant="h5" fontWeight={800}>API partneri — log spajanja</Typography>
+                    <Typography variant="h5" fontWeight={800}>API partneri</Typography>
                     <Typography variant="body2" color="text.secondary">
                         Svaki zahtjev partnera prema API-ju: prijava, pretraga, narudžba, potvrda, otkaz — i odbijeni
                         (token, kontrolna oznaka, limit). Klik na redak otvara detalj.

@@ -94,7 +94,7 @@ export default function PaymentMethodsPage (){
             width: "98%", 
             overflowX: "auto"
         }}>            
-            <PageTitle>Načini plaćanja</PageTitle>
+            <PageTitle>Sredstva plaćanja</PageTitle>
             <>
                 <GridHint withToggle={false} />
                 <Box

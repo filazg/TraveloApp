@@ -199,7 +199,7 @@ export default function TicketsTypesPage() {
     return (
         <>
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
-                <PageTitle>Tipovi karata</PageTitle>
+                <PageTitle>Vrste karata</PageTitle>
                 <GridHint />
                 <Box sx={{ height: "80vh", minWidth: 1200 }}>
                     <DataGrid

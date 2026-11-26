@@ -107,7 +107,7 @@ export default function PartnerApiLimitsPage() {
         <Box sx={{ p: 2, width: "100%" }}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
                 <Box>
-                    <Typography variant="h5" fontWeight={800}>API partneri — prekoračenja limita</Typography>
+                    <Typography variant="h5" fontWeight={800}>Prekoračenja limita</Typography>
                     <Typography variant="body2" color="text.secondary">
                         Adrese koje su prešle dopušteno pozivanje API-ja: prijava {granice.prijava ?? 10}/min,
                         bez prijave {granice.anonimno ?? 30}/min, ukupno {granice.ukupno ?? 120}/min — ili su

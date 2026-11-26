@@ -234,7 +234,7 @@ export default function UsersPage (){
             width: "98%", 
             overflowX: "auto"
         }}>            
-            <PageTitle>Korisnici sustava</PageTitle>
+            <PageTitle>Djelatnici</PageTitle>
             <>
                 <GridHint />
                 <Box

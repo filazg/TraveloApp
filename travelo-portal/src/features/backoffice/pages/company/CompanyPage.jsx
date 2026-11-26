@@ -66,7 +66,7 @@ export default function CompanyPage (){
 
     return(
         <Box sx={{ mt:2, ml:2 }}>
-                <PageTitle>Podaci tvrtke</PageTitle>
+                <PageTitle>Tvrtka</PageTitle>
                 <Box direction="row" justifyContent="center" sx={{ width: 1 }}>
                     <form onSubmit={handleSubmit}>
                         <Box

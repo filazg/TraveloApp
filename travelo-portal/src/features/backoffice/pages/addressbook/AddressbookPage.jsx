@@ -219,7 +219,7 @@ export default function AddressbookPage (){
             width: "98%", 
             overflowX: "auto"
         }}>            
-            <PageTitle>Adresar kupaca</PageTitle>
+            <PageTitle>Kupci</PageTitle>
             <>
                 <GridHint />
                 <Box

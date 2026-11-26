@@ -205,7 +205,7 @@ export default function DeskUpdaterPage() {
 
     return (
         <Box sx={{ p: 2, width: "100%", maxWidth: 760 }}>
-            <Typography variant="h5" fontWeight={800}>Objava verzije (auto-update)</Typography>
+            <Typography variant="h5" fontWeight={800}>Desktop verzije</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Učitaj feed datoteke nove verzije deska: <b>Setup .exe</b>, <b>.exe.blockmap</b> i <b>latest.yml</b>.
                 Instalirane blagajne pokupe novu verziju kod sljedeće prijave. Uz njih stoji i javni
