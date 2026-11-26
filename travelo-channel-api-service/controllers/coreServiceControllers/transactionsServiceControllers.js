@@ -25,6 +25,8 @@ const apiGetTripDetails = (data) => posalji('/api_trip_details', data);
 
 const apiGetOrderTotal = (order_uuid) => posalji('/api_get_order', { order_uuid });
 
+const apiGetOrderDetails = (data) => posalji('/api_order_details', data);
+
 // PDF karata dolazi kao binarni odgovor; greska (404, 400) kao JSON. Vraca se
 // oboje kako je stiglo, pa pozivatelj po content-typeu zna sto je dobio.
 const apiTicketsPdf = async (data) => {
@@ -48,4 +50,5 @@ module.exports = {
     apiGetTripDetails,
     apiGetOrderTotal,
     apiTicketsPdf,
+    apiGetOrderDetails,
 };

@@ -353,6 +353,47 @@ const apiTripDetailsController = async (req, res) => {
     }
 };
 
+// Podaci o narudzbi za partnerski API: zaglavlje, stavke kako ih je partner
+// narucio i sve karte (i stornirane, s ticket_is_canceled). Narudzba u DRAFT
+// stanju jos nema karata pa je popis prazan. Partner vidi samo svoju narudzbu.
+const apiOrderDetailsController = async (req, res) => {
+    const { ApiOrdersModel, TicketsModel } = req.app.locals.models;
+    try {
+        const { partner_uuid, order_uuid } = req.body || {};
+        if (!order_uuid) return res.status(400).json({ status: 400, data: { msg: "order_uuid required" } });
+
+        const order = await ApiOrdersModel.findOne({ where: { order_uuid } });
+        if (!order || (partner_uuid && order.partner_uuid !== partner_uuid)) {
+            return res.status(404).json({ status: 404, data: { msg: "Order not found" } });
+        }
+
+        let order_items = [];
+        try { order_items = JSON.parse(order.order_items || "[]"); } catch (_) { order_items = []; }
+
+        const tickets = order.status === "DRAFT"
+            ? []
+            : await TicketsModel.findAll({ where: { order_uuid }, order: [["id", "ASC"]] });
+
+        return res.status(200).json({
+            status: 200,
+            data: {
+                order_uuid: order.order_uuid,
+                order_number: order.order_number,
+                order_status: order.status,
+                total_amount: Number(order.total_amount),
+                created_at: order.createdAt,
+                confirmed_at: order.confirmed_at,
+                canceled_at: order.canceled_at,
+                order_items,
+                tickets: tickets.map(ticketResponseShape),
+            },
+        });
+    } catch (error) {
+        console.log("apiOrderDetailsController error:", error?.message || error);
+        return res.status(500).json({ status: 500, data: { msg: "Internal error" } });
+    }
+};
+
 // PDF karata narudzbe za partnerski API. Partner smije samo svoju narudzbu, i
 // tek kad je potvrdena — prije toga karte ne postoje. Stornirane karte se ne
 // crtaju; ako ih je stornirano sve, PDF-a nema (404).
@@ -389,6 +430,7 @@ const apiTicketsPdfController = async (req, res) => {
 };
 
 module.exports = {
+    apiOrderDetailsController,
     apiTicketsPdfController,
     apiCreateOrderController,
     apiGetOrderController,
