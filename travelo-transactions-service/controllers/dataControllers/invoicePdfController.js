@@ -1,5 +1,10 @@
 const { renderTemplateToPdfBuffer } = require("../../helpers/pdfRenderer");
 
+// Krilo predlozak (KRILO RADNI PRIJEDLOG 2). Stranica sama nosi svoje rubove,
+// pa puppeteer ne smije dodavati svoje — inace se cijeli raspored pomakne.
+const PREDLOZAK = "invoiceKriloTemplate.ejs";
+const PDF_OPCIJE = { margin: { top: "0", right: "0", bottom: "0", left: "0" } };
+
 // Build the shape the legacy EJS template expects:
 //   { invoice: { invoiceData, invoiceItemsData: [{...item, details:[{index,...}]}] } }
 const buildTemplateData = (invoice, items, details) => {
@@ -39,7 +44,7 @@ const buildInvoicePdfBuffer = async ({ models, invoice_uuid }) => {
     const data = await loadInvoiceData({ ...models, invoice_uuid });
     if (!data) return null;
     const tplData = buildTemplateData(data.invoice, data.items, data.details);
-    return renderTemplateToPdfBuffer("invoiceTamplate.ejs", tplData);
+    return renderTemplateToPdfBuffer(PREDLOZAK, tplData, PDF_OPCIJE);
 };
 
 const renderInvoicePdfController = async (req, res) => {
@@ -52,7 +57,7 @@ const renderInvoicePdfController = async (req, res) => {
         if (!data) return res.status(404).send("Invoice not found");
 
         const tplData = buildTemplateData(data.invoice, data.items, data.details);
-        const buffer = await renderTemplateToPdfBuffer("invoiceTamplate.ejs", tplData);
+        const buffer = await renderTemplateToPdfBuffer(PREDLOZAK, tplData, PDF_OPCIJE);
         res.setHeader("Content-Type", "application/pdf");
         res.setHeader(
             "Content-Disposition",

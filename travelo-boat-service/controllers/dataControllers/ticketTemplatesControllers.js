@@ -4,9 +4,9 @@
 // se pamti samo koji je gdje izabran. Popis dostupnih predložaka portal dohvaća
 // odande — da katalog i postavka ne budu na dva mjesta.
 
-// Zadano kad kanal još nema zapis: postojeći predložak, bez sažetka. Novi kanal
-// se time ponaša kao i prije nego su predlošci uvedeni.
-const ZADANO = { template_key: "ticket_tamplate_1", summary_threshold: 0 };
+// Zadano kad kanal još nema zapis: Krilo predložak (ticket_tamplate_3), bez
+// sažetka. Mora se slagati sa ZADANI u transactions servisu (helpers/ticketTemplates.js).
+const ZADANO = { template_key: "ticket_tamplate_3", summary_threshold: 0 };
 
 const listTicketTemplatesController = async (req, res) => {
     const { TicketTemplatesModel } = req.app.locals.models;

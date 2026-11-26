@@ -113,6 +113,7 @@
         ? String(d.company_vatid).toUpperCase()
         : (d.company_vatid || d.company_id ? 'HR' + (d.company_vatid || d.company_id) : '');
 
+    var isStorno = d.invoice_canceled === true;
     var kupacTvrtka = d.buyer_company_name || d.buyer_oib;
     var kupacIme = d.buyer_company_name || d.buyer_name;
     var istoIme = d.buyer_name && d.buyer_company_name
@@ -134,7 +135,7 @@
         </div>
 
         <div class="flow">
-            <div class="h12"><b>RAČUN</b> / INVOICE</div>
+            <div class="h12"><% if (isStorno) { %><b>STORNO RAČUNA</b> / CANCELLATION INVOICE<% } else { %><b>RAČUN</b> / INVOICE<% } %></div>
             <div class="code" style="margin-top: 2pt;"><%= brojRacuna %></div>
             <% if (d.fiskal_required) { %>
                 <div class="grey" style="font-size: 10pt; line-height: 1.2; margin-top: 3pt;">Fiskalizacija 2.0</div>

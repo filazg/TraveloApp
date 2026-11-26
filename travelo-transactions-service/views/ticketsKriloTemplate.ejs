@@ -103,6 +103,7 @@
         <div class="t-abs row10" style="left: 57.8pt; top: 437pt; width: 400pt;">
             <b>Vrsta karte</b> / Fare: <b><%= t.ticket_type_name %></b><br/>
             <% if (t.line_code) { %><b>Linija</b> / Line: <b><%= t.line_code %></b><% } %>
+            <% if (t.is_island && t.seop_card_no) { %><br/><b>Otočna karta</b> / Island card: <b><%= t.seop_card_no %></b><% if (t.seop_pravo) { %> · <%= t.seop_pravo %><% } %><% if (t.seop_otok) { %> · <%= t.seop_otok %><% } %><% } %>
         </div>
 
         <hr class="hr t-abs" style="left: 56pt; top: 479pt; width: 352pt;"/>

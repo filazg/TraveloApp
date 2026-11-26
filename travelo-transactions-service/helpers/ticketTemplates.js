@@ -31,7 +31,8 @@ const PREDLOSCI = [
     },
 ];
 
-const ZADANI = "ticket_tamplate_1";
+// Krilo dizajn je zadani od Task #753; kanal sa spremljenim izborom zadrzava svoj.
+const ZADANI = "ticket_tamplate_3";
 
 // Predlošci su se prvo zvali po izgledu. Postavke spremljene pod starim
 // ključevima i dalje pogađaju svoj predložak — inače bi preimenovanje tiho
