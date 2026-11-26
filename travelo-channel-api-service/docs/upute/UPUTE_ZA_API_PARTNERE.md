@@ -5,7 +5,22 @@
 Sučelje kojim partner pretražuje polaske, rezervira i potvrđuje karte u svoje
 ime, te ih po potrebi stornira.
 
-**VERZIJA 1.05 · IZDANJE 30.08.2026.**
+**VERZIJA 1.06 · IZDANJE 26.11.2026.**
+
+---
+
+## Što je novo u 1.06
+
+- **`ticket_qr_code`** uz svaku kartu u `/confirm_order`, `/cancel_order` i
+  `/order_details` — sadržaj QR koda koji se ispisuje na kartu.
+- **`POST /tickets_pdf`** — PDF karata potvrđene narudžbe.
+- **`POST /order_details`** — stanje narudžbe i sve njezine karte.
+- Storno samo karata jednog polaska (`trip`).
+- Ispravljeno: mjesta se zauzimaju pri **potvrdi**, ne pri kreiranju narudžbe;
+  `409` vraća `/confirm_order`.
+- Pojašnjeno kako se iznosi zapisuju u kontrolnom kodu.
+
+Postojeći pozivi i polja nisu mijenjani — integracija na 1.05 radi i dalje.
 
 ---
 
@@ -77,10 +92,25 @@ vrijednostima polja **točno ovim redoslijedom**:
 | `/order` | `k` + `order_number` + broj stavaka + zbroj `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount` |
 
-Brojevi se spajaju kako se ispisuju (`2`, `50`), bez razmaka i razdjelnika.
+Brojevi se spajaju bez razmaka i razdjelnika, u **najkraćem decimalnom
+zapisu**: bez nula na kraju i bez decimalne točke kad je iznos cijeli.
 
-Kod potvrde i storna `order_number` i `total_amount` **ne šalješ** — uzimamo ih
+| Iznos | U kodu |
+| --- | --- |
+| 50 | `50` |
+| 50,00 | `50` |
+| 12,50 | `12.5` |
+| 7,25 | `7.25` |
+
+`50.00` ili `12.50` u kodu daju `400 Invalid control_code`. Zbroj iznosa
+zaokruži na dvije decimale prije zapisivanja, da se izbjegne ostatak
+računanja s decimalnim brojevima (`12.299999999999999` umjesto `12.3`).
+
+Kod potvrde, storna, podataka o narudžbi i PDF-a `order_number` i
+`total_amount` **ne šalješ** — uzimamo ih
 s narudžbe kod nas, a ti ih u kod uvrštavaš iz odgovora koji si dobio pri
 kreiranju narudžbe. Tako se kod ne može složiti nad iznosom koji nije naš.
 
@@ -104,13 +134,14 @@ Ne slaže li se kod, odgovor je `400 Invalid control_code`.
 Narudžba prolazi tri stanja:
 
 ```
-/order            ->  DRAFT       rezervirana mjesta, karte još ne postoje
-/confirm_order    ->  CONFIRMED   karte izdane, mjesta potrošena
-/cancel_order     ->  CANCELED    karte stornirane, mjesta vraćena
+/order            ->  DRAFT       narudžba zapisana, mjesta i karte još ne postoje
+/confirm_order    ->  CONFIRMED   mjesta zauzeta, karte izdane
+/cancel_order     ->  CANCELED    sve karte stornirane, mjesta vraćena
 ```
 
-Nepotvrđena narudžba ne obvezuje ni tebe ni nas, ali **drži mjesta** — ne
-ostavljaj je otvorenom dulje nego što traje plaćanje kod tebe.
+Nepotvrđena narudžba ne obvezuje ni tebe ni nas i **ne drži mjesta** — slobodna
+mjesta provjeravaju se tek pri potvrdi. Između pretrage i potvrde netko drugi
+može kupiti posljednja mjesta; tada potvrda vraća `409`.
 
 ---
 
@@ -185,6 +216,8 @@ Authorization: Bearer <token>
 - **Cijena je tvoja nabavna cijena**, ona po kojoj ti fakturiramo — ne cijena
   koju naplaćuješ putniku. Ovisno o dogovoru šalje se s PDV-om ili bez njega;
   lučka pristojba je uvijek uključena.
+- `capacity` je informativan. Mjesta se jamče tek uspješnom potvrdom
+  narudžbe.
 - **Polasci kojima je vrijeme prošlo se ne vraćaju.** Prazan `trips` znači da
   na toj relaciji tog dana nema polaska — nije greška.
 
@@ -222,9 +255,8 @@ Authorization: Bearer <token>
 ```
 
 `order_number` je **tvoj** broj narudžbe; po njemu se poslije prepoznaje na
-obračunu. `order_uuid` je naš — čuvaj ga, treba za potvrdu i storno.
-
-Nema li dovoljno slobodnih mjesta, odgovor je `409` i narudžba se ne stvara.
+obračunu. `order_uuid` je naš — čuvaj ga, treba za potvrdu, storno, podatke o
+narudžbi i PDF karata.
 
 ---
 
@@ -252,14 +284,21 @@ Authorization: Bearer <token>
       "ticket_departure": "05.09.2026. 08:00",
       "line_code": "647",
       "ticket_departure_harbor_name": "Split",
-      "ticket_arrival_harbor_name": "Hvar"
+      "ticket_arrival_harbor_name": "Hvar",
+      "ticket_qr_code": "8c1f…;647;Split;Hvar;05.09.2026. 08:00;9d01110a-…;f6a99f5f-…"
     }
   ]
 }
 ```
 
-Tek je ovime karta izdana. **`ticket_code` je ono što putnik pokazuje pri
-ukrcaju** — ispiši ga na kartu i kao crtični ili QR kod.
+Tek je ovime karta izdana. Nema li više dovoljno slobodnih mjesta, odgovor je
+`409`, karte se ne izdaju i narudžba ostaje u stanju `DRAFT`.
+
+**QR kod na karti:** ispiši **`ticket_qr_code` doslovno, kao QR kod** — taj
+niz čitaju skeneri pri ukrcaju. Ne mijenjaj ga, ne skraćuj i ne slaži sam od
+drugih polja. `ticket_code` ispiši kao čitljiv broj karte uz QR.
+
+Ne želiš li sam slagati kartu, preuzmi gotov PDF (`/tickets_pdf`, točka 7).
 
 Potvrdu radi tek kad je plaćanje kod tebe prošlo: nakon nje karte postoje i
 naplaćuju se, a poništavaju se samo stornom.
@@ -283,11 +322,26 @@ Authorization: Bearer <token>
 }
 ```
 
-Bez dodatnih polja stornira se cijela narudžba. Za dio karata pošalji
-`tickets` s njihovim `ticket_uuid`; `return_amount` je iznos koji ti se
-odobrava.
+Bez dodatnih polja stornira se cijela narudžba. Samo dio karata:
 
-Već stornirana karta ne stornira se drugi put.
+```json
+{
+  "order_uuid": "f0a1…",
+  "control_code": "<sha512>",
+  "tickets": [ { "ticket_uuid": "…" }, { "ticket_uuid": "…" } ]
+}
+```
+
+Samo karte jednog polaska narudžbe: pošalji `"trip": "<trip_uuid>"` umjesto
+`tickets`.
+
+Polje se zove **`tickets`** (množina) i nosi **objekte** s `ticket_uuid`.
+Pazi na naziv: polje koje ne prepoznamo zanemaruje se, pa bi storno tada
+zahvatio cijelu narudžbu.
+
+`return_amount` je iznos koji ti se odobrava. Već stornirana karta ne stornira
+se drugi put. Narudžba prelazi u `CANCELED` kad joj je stornirana i posljednja
+karta.
 
 ---
 
@@ -323,14 +377,69 @@ Ne traži kontrolni kod.
 
 ---
 
+### 7. PDF karata
+
+```
+POST /tickets_pdf
+Authorization: Bearer <token>
+
+{ "order_uuid": "f0a1…", "control_code": "<sha512>" }
+```
+
+Odgovor je **`application/pdf`** — gotove karte, svaka na svojoj A4 stranici,
+s QR kodom za ukrcaj. Možeš ga proslijediti putniku ili ispisati.
+
+- Radi za potvrđenu narudžbu; za `DRAFT` vraća `400 Order not confirmed`.
+- Stornirane karte se ne crtaju. Ako su stornirane sve, odgovor je
+  `404 No active tickets`.
+- Greška stiže kao JSON (`{"msg": "…"}`), ne kao PDF — provjeri
+  `Content-Type` prije spremanja.
+
+---
+
+### 8. Podaci o narudžbi
+
+```
+POST /order_details
+Authorization: Bearer <token>
+
+{ "order_uuid": "f0a1…", "control_code": "<sha512>" }
+```
+
+```json
+{
+  "order_uuid": "f0a1…",
+  "order_number": "BW-2026-000123",
+  "order_status": "CONFIRMED",
+  "total_amount": 50,
+  "created_at": "2026-09-01T10:00:00.000Z",
+  "confirmed_at": "2026-09-01T10:01:12.000Z",
+  "canceled_at": null,
+  "order_items": [ … stavke kako su naručene … ],
+  "tickets": [ … karte, ista polja kao u /confirm_order … ]
+}
+```
+
+- `order_status`: `DRAFT`, `CONFIRMED` ili `CANCELED`.
+- `tickets` sadrži i stornirane karte (`ticket_is_canceled: true`), pa se vidi
+  i djelomičan storno. Za `DRAFT` je prazan — karte još ne postoje.
+- Vremena narudžbe (`created_at`, `confirmed_at`, `canceled_at`) su u UTC-u,
+  ISO 8601. Polasci na kartama ostaju u zapisu `DD.MM.YYYY. HH:mm`, lokalno
+  vrijeme.
+
+Korisno kad nisi siguran je li potvrda prošla (npr. prekid veze) — prije
+ponovne potvrde provjeri stanje.
+
+---
+
 ## Greške
 
 | Status | Kada | Tijelo |
 | --- | --- | --- |
-| 400 | nedostaje polje ili kontrolni kod ne odgovara | `{"msg": "Invalid control_code"}` |
+| 400 | nedostaje polje, kontrolni kod ne odgovara ili narudžba nije u odgovarajućem stanju | `{"msg": "Invalid control_code"}` |
 | 401 | nema tokena, token istekao ili krivi TID/OTP | `{"msg": "Unauthorized"}` |
 | 404 | narudžba ili polazak ne postoji, ili nije tvoj | `{"msg": "Order not found"}` |
-| 409 | nema dovoljno slobodnih mjesta | `{"msg": "…"}` |
+| 409 | pri potvrdi nema dovoljno slobodnih mjesta | `{"msg": "…"}` |
 | 429 | previše zahtjeva u minuti | — |
 
 Tuđa narudžba vraća `404`, ne `403` — po odgovoru se ne može doznati postoji
@@ -354,8 +463,11 @@ je karta izdana.
 - [ ] polja u kontrolnom kodu idu točno propisanim redoslijedom
 - [ ] `order_uuid` iz odgovora se čuva uz narudžbu
 - [ ] potvrda ide tek nakon uspješne naplate kod tebe
-- [ ] nepotvrđene narudžbe se ne ostavljaju otvorene — drže mjesta
-- [ ] `ticket_code` je na karti i strojno čitljiv
+- [ ] iznosi u kontrolnom kodu su u najkraćem zapisu (`50`, `12.5`)
+- [ ] `409` pri potvrdi javlja se kupcu kao „mjesta više nema”
+- [ ] QR kod na karti nosi `ticket_qr_code` doslovno (ili se koristi `/tickets_pdf`)
+- [ ] `ticket_code` je na karti kao čitljiv broj
+- [ ] storno dijela karata šalje `tickets` (množina) s objektima
 - [ ] prazan `trips` prikazuje se kao „nema polaska", ne kao greška
 
 ---

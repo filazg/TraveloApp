@@ -5,7 +5,23 @@
 The interface a partner uses to search departures, reserve and confirm tickets
 under its own name, and cancel them when needed.
 
-**VERSION 1.05 · ISSUED 30 Aug 2026**
+**VERSION 1.06 · ISSUED 26 Nov 2026**
+
+---
+
+## What is new in 1.06
+
+- **`ticket_qr_code`** on every ticket in `/confirm_order`, `/cancel_order` and
+  `/order_details` — the content of the QR code printed on the ticket.
+- **`POST /tickets_pdf`** — PDF of the tickets of a confirmed order.
+- **`POST /order_details`** — order status and all of its tickets.
+- Cancelling only the tickets of one departure (`trip`).
+- Corrected: seats are taken on **confirmation**, not when the order is
+  created; `409` is returned by `/confirm_order`.
+- Clarified how amounts are written in the control code.
+
+Existing calls and fields are unchanged — an integration built on 1.05 keeps
+working.
 
 ---
 
@@ -78,10 +94,24 @@ Requests that move money or create an obligation are signed with the
 | `/order` | `k` + `order_number` + number of items + sum of `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount` |
 
-Numbers are concatenated as printed (`2`, `50`), with no spaces or separators.
+Numbers are concatenated with no spaces or separators, in their **shortest
+decimal form**: no trailing zeros, and no decimal point for whole amounts.
 
-For confirmation and cancellation you **do not send** `order_number` and
+| Amount | In the code |
+| --- | --- |
+| 50 | `50` |
+| 50.00 | `50` |
+| 12.50 | `12.5` |
+| 7.25 | `7.25` |
+
+`50.00` or `12.50` in the code give `400 Invalid control_code`. Round a sum of
+amounts to two decimals before writing it, to avoid floating-point remainders
+(`12.299999999999999` instead of `12.3`).
+
+For confirmation, cancellation, order details and the PDF you **do not send** `order_number` and
 `total_amount` — we take them from the order on our side, while you put them
 into the code from the response you received when the order was created. That
 way the code cannot be built over an amount that is not ours.
@@ -106,13 +136,14 @@ If the code does not match, the response is `400 Invalid control_code`.
 An order goes through three states:
 
 ```
-/order            ->  DRAFT       seats reserved, tickets do not exist yet
-/confirm_order    ->  CONFIRMED   tickets issued, seats consumed
-/cancel_order     ->  CANCELED    tickets voided, seats released
+/order            ->  DRAFT       order recorded, no seats or tickets yet
+/confirm_order    ->  CONFIRMED   seats taken, tickets issued
+/cancel_order     ->  CANCELED    all tickets voided, seats released
 ```
 
-An unconfirmed order binds neither you nor us, but it **holds the seats** — do
-not leave it open longer than your payment takes.
+An unconfirmed order binds neither you nor us and **does not hold seats** —
+free seats are checked only on confirmation. Between search and confirmation
+someone else may buy the last seats; confirmation then returns `409`.
 
 ---
 
@@ -188,6 +219,8 @@ Authorization: Bearer <token>
   price you charge the passenger. Depending on the agreement it is sent with or
   without VAT; the harbor fee is always included.
 - Departure times are in local time, formatted `DD.MM.YYYY. HH:mm`.
+- `capacity` is informative. Seats are guaranteed only by a successful
+  confirmation.
 - **Departures whose time has passed are not returned.** An empty `trips` means
   there is no departure on that route that day — it is not an error.
 
@@ -225,11 +258,8 @@ Authorization: Bearer <token>
 ```
 
 `order_number` is **your** order number; it identifies the order later on the
-settlement. `order_uuid` is ours — store it, you need it for confirmation and
-cancellation.
-
-If there are not enough free seats, the response is `409` and no order is
-created.
+settlement. `order_uuid` is ours — store it, you need it for confirmation,
+cancellation, order details and the ticket PDF.
 
 ---
 
@@ -257,14 +287,23 @@ Authorization: Bearer <token>
       "ticket_departure": "05.09.2026. 08:00",
       "line_code": "647",
       "ticket_departure_harbor_name": "Split",
-      "ticket_arrival_harbor_name": "Hvar"
+      "ticket_arrival_harbor_name": "Hvar",
+      "ticket_qr_code": "8c1f…;647;Split;Hvar;05.09.2026. 08:00;9d01110a-…;f6a99f5f-…"
     }
   ]
 }
 ```
 
-Only now is the ticket issued. **`ticket_code` is what the passenger presents at
-boarding** — print it on the ticket and as a barcode or QR code.
+Only now is the ticket issued. If there are no longer enough free seats, the
+response is `409`, no tickets are issued and the order stays `DRAFT`.
+
+**QR code on the ticket:** print **`ticket_qr_code` verbatim, as a QR code** —
+this string is what the scanners read at boarding. Do not change it, shorten
+it or build it yourself from other fields. Print `ticket_code` next to the QR
+as the human-readable ticket number.
+
+If you would rather not build the ticket yourself, download the ready PDF
+(`/tickets_pdf`, section 7).
 
 Confirm only after payment has gone through on your side: from that moment the
 tickets exist and are charged, and can be undone only by cancellation.
@@ -288,11 +327,26 @@ Authorization: Bearer <token>
 }
 ```
 
-Without additional fields the whole order is cancelled. To cancel part of it,
-send `tickets` with their `ticket_uuid`; `return_amount` is the amount credited
-to you.
+Without additional fields the whole order is cancelled. Only some tickets:
 
-A ticket that is already cancelled is not cancelled again.
+```json
+{
+  "order_uuid": "f0a1…",
+  "control_code": "<sha512>",
+  "tickets": [ { "ticket_uuid": "…" }, { "ticket_uuid": "…" } ]
+}
+```
+
+Only the tickets of one departure of the order: send `"trip": "<trip_uuid>"`
+instead of `tickets`.
+
+The field is called **`tickets`** (plural) and carries **objects** with
+`ticket_uuid`. Mind the name: an unrecognised field is ignored, and the
+cancellation would then cover the whole order.
+
+`return_amount` is the amount credited to you. A ticket that is already
+cancelled is not cancelled again. The order becomes `CANCELED` once its last
+ticket is cancelled.
 
 ---
 
@@ -328,14 +382,69 @@ intermediate stops and times. No control code required.
 
 ---
 
+### 7. Ticket PDF
+
+```
+POST /tickets_pdf
+Authorization: Bearer <token>
+
+{ "order_uuid": "f0a1…", "control_code": "<sha512>" }
+```
+
+The response is **`application/pdf`** — ready tickets, each on its own A4 page,
+with the boarding QR code. You can forward it to the passenger or print it.
+
+- Works for a confirmed order; for `DRAFT` it returns `400 Order not confirmed`.
+- Cancelled tickets are not drawn. If all of them are cancelled, the response
+  is `404 No active tickets`.
+- Errors come as JSON (`{"msg": "…"}`), not as a PDF — check `Content-Type`
+  before saving.
+
+---
+
+### 8. Order details
+
+```
+POST /order_details
+Authorization: Bearer <token>
+
+{ "order_uuid": "f0a1…", "control_code": "<sha512>" }
+```
+
+```json
+{
+  "order_uuid": "f0a1…",
+  "order_number": "BW-2026-000123",
+  "order_status": "CONFIRMED",
+  "total_amount": 50,
+  "created_at": "2026-09-01T10:00:00.000Z",
+  "confirmed_at": "2026-09-01T10:01:12.000Z",
+  "canceled_at": null,
+  "order_items": [ … items as ordered … ],
+  "tickets": [ … tickets, same fields as in /confirm_order … ]
+}
+```
+
+- `order_status`: `DRAFT`, `CONFIRMED` or `CANCELED`.
+- `tickets` includes cancelled tickets (`ticket_is_canceled: true`), so a
+  partial cancellation is visible. For `DRAFT` it is empty — tickets do not
+  exist yet.
+- Order times (`created_at`, `confirmed_at`, `canceled_at`) are UTC, ISO 8601.
+  Departures on tickets keep the `DD.MM.YYYY. HH:mm` format, local time.
+
+Useful when you are not sure whether a confirmation went through (e.g. a lost
+connection) — check the status before confirming again.
+
+---
+
 ## Errors
 
 | Status | When | Body |
 | --- | --- | --- |
-| 400 | a field is missing or the control code does not match | `{"msg": "Invalid control_code"}` |
+| 400 | a field is missing, the control code does not match, or the order is not in the right state | `{"msg": "Invalid control_code"}` |
 | 401 | no token, expired token, or wrong TID/OTP | `{"msg": "Unauthorized"}` |
 | 404 | order or departure does not exist, or is not yours | `{"msg": "Order not found"}` |
-| 409 | not enough free seats | `{"msg": "…"}` |
+| 409 | not enough free seats on confirmation | `{"msg": "…"}` |
 | 429 | too many requests per minute | — |
 
 Another partner's order returns `404`, not `403` — the response must not reveal
@@ -359,8 +468,11 @@ terminal the ticket was issued from.
 - [ ] control code fields follow exactly the prescribed order
 - [ ] `order_uuid` from the response is stored with the order
 - [ ] confirmation happens only after successful payment on your side
-- [ ] unconfirmed orders are not left open — they hold seats
-- [ ] `ticket_code` is on the ticket and machine-readable
+- [ ] amounts in the control code use the shortest form (`50`, `12.5`)
+- [ ] a `409` on confirmation is shown to the buyer as "no seats left"
+- [ ] the QR code on the ticket carries `ticket_qr_code` verbatim (or `/tickets_pdf` is used)
+- [ ] `ticket_code` is on the ticket as a readable number
+- [ ] partial cancellation sends `tickets` (plural) with objects
 - [ ] an empty `trips` is shown as "no departure", not as an error
 
 ---

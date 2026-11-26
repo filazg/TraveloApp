@@ -9,7 +9,7 @@ const { chromium } = require("C:/Tech4beeZ/Projekti/TraveloApp/travelo-portal/do
 
 const SRC = path.resolve(__dirname, "..", "UPUTE_ZA_API_PARTNERE.md");
 const IMG_DIR = path.resolve(__dirname, "..", "images");
-const OUT_PDF = path.resolve(__dirname, "..", "TraveloAPP-Partner-API-upute-1.05.pdf");
+const OUT_PDF = path.resolve(__dirname, "..", "TraveloAPP-Partner-API-upute-1.06.pdf");
 
 const md = fs.readFileSync(SRC, "utf8");
 
