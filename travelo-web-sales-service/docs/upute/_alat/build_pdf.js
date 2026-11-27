@@ -1,15 +1,21 @@
-// Slaze UPUTE_ZA_WEB_STRANICU.md u PDF. Isti postupak kao za portalske upute:
+// Slaze upute za web stranicu u PDF (hrvatske ili engleske). Isti postupak kao za portalske upute:
 // marked pretvara markdown u html, Chromium ga ispisuje u PDF.
 //
-// Pokretanje:  node docs/upute/_alat/build_pdf.js
+// Pokretanje:  node docs/upute/_alat/build_pdf.js      (hrvatske)
+//              node docs/upute/_alat/build_pdf.js en   (engleske)
+// Gotov PDF kopirati u downloadDoc/ (odande ga servira /web_page_documentations).
 const fs = require("fs");
 const path = require("path");
 const { marked } = require("C:/Tech4beeZ/Projekti/TraveloApp/travelo-portal/docs/upute/_shotter/node_modules/marked");
 const { chromium } = require("C:/Tech4beeZ/Projekti/TraveloApp/travelo-portal/docs/upute/_shotter/node_modules/playwright");
 
-const SRC = path.resolve(__dirname, "..", "UPUTE_ZA_WEB_STRANICU.md");
+const VERZIJA = "1.2";
+const EN = process.argv[2] === "en";
+const SRC = path.resolve(__dirname, "..", EN ? "WEB_PAGE_API_MANUAL_EN.md" : "UPUTE_ZA_WEB_STRANICU.md");
 const IMG_DIR = path.resolve(__dirname, "..", "images");
-const OUT_PDF = path.resolve(__dirname, "..", "TraveloAPP-Web-Page-API-upute-1.1.pdf");
+const OUT_PDF = path.resolve(__dirname, "..", EN
+    ? `TraveloAPP-Web-Page-API-manual-${VERZIJA}-EN.pdf`
+    : `TraveloAPP-Web-Page-API-upute-${VERZIJA}.pdf`);
 
 const md = fs.readFileSync(SRC, "utf8");
 
@@ -67,10 +73,10 @@ h2, h3 { page-break-inside: avoid; }
 `;
 
 const fullHtml = `<!doctype html>
-<html lang="hr">
+<html lang="${EN ? "en" : "hr"}">
 <head>
 <meta charset="utf-8">
-<title>TraveloAPP Web Page API — Upute za izrađivača web stranice</title>
+<title>TraveloAPP Web Page API — ${EN ? "Manual for website developers" : "Upute za izrađivača web stranice"}</title>
 <style>${css}</style>
 </head>
 <body>
