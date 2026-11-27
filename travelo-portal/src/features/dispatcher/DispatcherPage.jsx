@@ -7,13 +7,11 @@ import {
     Alert,
     Box,
     Button,
-    Checkbox,
     Chip,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
-    FormControlLabel,
     MenuItem,
     Stack,
     Table,
@@ -46,8 +44,8 @@ import {
     sendSailingMessageThunk,
     setDispatcherFilter,
 } from "./dispatcherSlice";
-import { authSliceData, setAuthData } from "../auth/authSlice";
-import { postBoatThunk } from "../boat/boatSlice";
+import { setAuthData } from "../auth/authSlice";
+import { WebObjava, polazakTekst, polazakTrenutak, useObjavaNaWebu } from "../boat/pages/notices/webObjava";
 import { useLoading } from "../loading/useLoading";
 import ModulZaglavlje from "../modules/ModulZaglavlje";
 
@@ -66,52 +64,6 @@ const TEKST_GUMBA_SX = { display: { xs: "none", sm: "inline" } };
 const STAVKA_GUMBA_SX = { display: "inline-flex", flex: { xs: 1, sm: "0 0 auto" } };
 
 // DD/MM/YYYY or YYYY-MM-DD -> YYYY-MM-DD
-// Vrijeme polaska kako ga baza drzi ("DD.MM.YYYY. HH:mm") — za tekst obavijesti
-// i za kraj njezina prikaza. new Date() taj zapis ne razumije, pa rucno.
-const RE_POLAZAK = /^(\d{2})\.(\d{2})\.(\d{4})\.?\s*(\d{2}):(\d{2})/;
-const polazakTekst = (v) => {
-    const m = RE_POLAZAK.exec(String(v || ""));
-    return m ? `${m[1]}.${m[2]}.${m[3]}. u ${m[4]}:${m[5]}` : String(v || "");
-};
-const polazakTrenutak = (v) => {
-    const m = RE_POLAZAK.exec(String(v || ""));
-    return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).toISOString() : null;
-};
-
-// Prečac "Objavi i na webu" u dijalozima otkaza i pomaka polaska. Naslov i
-// tekst su predlozeni iz polaska; dok ih dispečer ne promijeni, prate izmjene
-// (npr. novo vrijeme pri pomaku). Obavijest ide na stranicu kao "Hitno" i
-// nestaje s polaskom.
-function WebObjava({ ukljuceno, setUkljuceno, naslov, setNaslov, tekst, setTekst, zadaniNaslov, zadaniTekst }) {
-    return (
-        <Box sx={{ mt: 2 }}>
-            <FormControlLabel
-                control={<Checkbox checked={ukljuceno} onChange={(e) => setUkljuceno(e.target.checked)} />}
-                label="Objavi i na webu (obavijest na web stranici)"
-            />
-            {ukljuceno && (
-                <>
-                    <TextField
-                        fullWidth
-                        label="Naslov obavijesti na webu"
-                        value={naslov ?? zadaniNaslov}
-                        onChange={(e) => setNaslov(e.target.value)}
-                        sx={{ mt: 1, mb: 2 }}
-                    />
-                    <TextField
-                        fullWidth
-                        multiline
-                        minRows={3}
-                        label="Tekst obavijesti na webu"
-                        value={tekst ?? zadaniTekst}
-                        onChange={(e) => setTekst(e.target.value)}
-                    />
-                </>
-            )}
-        </Box>
-    );
-}
-
 const toIso = (s) => {
     if (!s) return "";
     const dmy = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(String(s));
@@ -152,7 +104,6 @@ export default function DispatcherPage() {
     const [cancelBody, setCancelBody] = useState("Poštovani,\n\nObavještavamo Vas da je Vaš polazak otkazan. Ispričavamo se na neugodnosti.\n\nKapetan Luka");
     const [msgSubject, setMsgSubject] = useState("Kapetan Luka — Informacija o putovanju");
     const [msgBody, setMsgBody] = useState("");
-    const authData = useSelector(authSliceData);
     const [cancelWeb, setCancelWeb] = useState(false);
     const [cancelWebTitle, setCancelWebTitle] = useState(null);
     const [cancelWebText, setCancelWebText] = useState(null);
@@ -326,20 +277,7 @@ export default function DispatcherPage() {
             + `pomaknut je na ${polazakTekst(sloziVrijeme(moveDate, moveTime) || "")}.`,
     } : { naslov: "", tekst: "" };
 
-    // Obavijest na webu iz Dispečera — ista tablica kao Plovidba -> Obavijesti.
-    // Neuspjeh objave ne smije sakriti da je sam otkaz/pomak proveden.
-    const objaviNaWebu = async (title, text, valid_to) => {
-        const odg = await dispatch(postBoatThunk({
-            path: "web_notices",
-            data: {
-                title, text, severity: "urgent", valid_from: null, valid_to,
-                source: "DISP", updated_by_username: authData?.loggedUserData?.username || null,
-            },
-        }));
-        if (odg?.meta?.requestStatus !== "fulfilled") {
-            window.alert("Polazak je obrađen, ali obavijest na webu nije objavljena: " + (odg?.error?.message || "greška"));
-        }
-    };
+    const objaviNaWebu = useObjavaNaWebu("DISP", "Polazak je obrađen");
 
     const handleSearch = () => {
         dispatch(fetchDispSailingsThunk(d.filter.travel_date));

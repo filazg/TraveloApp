@@ -41,6 +41,7 @@ import {
 } from "./sailingSlice";
 import { setAuthData } from "../auth/authSlice";
 import ModulZaglavlje from "../modules/ModulZaglavlje";
+import { WebObjava, polazakTekst, polazakTrenutak, useObjavaNaWebu } from "../boat/pages/notices/webObjava";
 
 // VIP category currently hidden from UI but kept in data.
 const HIDDEN_CATEGORY_CODES = new Set(["VIP"]);
@@ -108,6 +109,10 @@ export default function SailingPage() {
     const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelReason, setCancelReason] = useState("");
+    const [cancelWeb, setCancelWeb] = useState(false);
+    const [cancelWebTitle, setCancelWebTitle] = useState(null);
+    const [cancelWebText, setCancelWebText] = useState(null);
+    const objaviNaWebu = useObjavaNaWebu("KAPETAN", "Uplovljavanje je otkazano");
     // Delay dialog — used for ARIVED (UPLOVLJAVANJE) and DEPARTED (ISPLOVLJAVANJE)
     const [delayDialogOpen, setDelayDialogOpen] = useState(false);
     const [delayTarget, setDelayTarget] = useState(null); // { route_uuid, status, label }
@@ -195,6 +200,9 @@ export default function SailingPage() {
     const openCancelLeg = (leg) => {
         setCancelTarget(leg);
         setCancelReason("");
+        setCancelWeb(false);
+        setCancelWebTitle(null);
+        setCancelWebText(null);
         setCancelConfirmOpen(true);
     };
 
@@ -203,7 +211,19 @@ export default function SailingPage() {
         setCancelConfirmOpen(false);
         dispatch(setAuthData({ path: "loadingMessage", value: "Otkazivanje etape" }));
         dispatch(setAuthData({ path: "loading", value: true }));
-        await dispatch(cancelLegThunk({ route_uuid: cancelTarget.uuid, cancel_reason: cancelReason }));
+        const otkaz = await dispatch(cancelLegThunk({ route_uuid: cancelTarget.uuid, cancel_reason: cancelReason }));
+        if (cancelWeb && otkaz?.meta?.requestStatus === "fulfilled") {
+            // Obavijest vrijedi do planiranog uplovljavanja. Ako je ono vec
+            // proslo ili je blizu (brod kasni), drzi se jos barem sat vremena,
+            // inace se ne bi ni pojavila na stranici.
+            const planirano = polazakTrenutak(cancelTarget._skipPlannedArrival);
+            const zaSat = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+            await objaviNaWebu(
+                cancelWebTitle ?? zadanaObjavaOtkaza.naslov,
+                cancelWebText ?? zadanaObjavaOtkaza.tekst,
+                planirano && planirano > zaSat ? planirano : zaSat,
+            );
+        }
         if (s.selected?.sailing?.uuid) {
             await dispatch(fetchSailingDetailsThunk(s.selected.sailing.uuid));
         }
@@ -214,6 +234,20 @@ export default function SailingPage() {
         dispatch(setAuthData({ path: "loading", value: false }));
         setCancelTarget(null);
     };
+
+    // Prijedlog obavijesti za web pri otkazu uplovljavanja.
+    const zadanaObjavaOtkaza = (() => {
+        const sl = s.selected?.sailing;
+        if (!cancelTarget || !sl) return { naslov: "", tekst: "" };
+        const luka = cancelTarget._skipHarborName || cancelTarget.arrival_harbor_name || "";
+        const linija = sl.line_code ? `na liniji ${sl.line_code}${sl.line_name ? ` (${sl.line_name})` : ""} ` : "";
+        const polazak = sl.departure_planed ? `s polaskom ${polazakTekst(sl.departure_planed)} ` : "";
+        const planirano = cancelTarget._skipPlannedArrival ? ` (planirano uplovljavanje ${polazakTekst(cancelTarget._skipPlannedArrival)})` : "";
+        return {
+            naslov: `Otkazano uplovljavanje u luku ${luka}`,
+            tekst: `Brod ${linija}${polazak}neće uplovljavati u luku ${luka}${planirano}. Ispričavamo se na neugodnosti.`,
+        };
+    })();
 
     const refreshSelected = async () => {
         if (!s.selected?.sailing?.uuid) return;
@@ -242,6 +276,12 @@ export default function SailingPage() {
                     setCancelReason={setCancelReason}
                     onCloseCancel={() => setCancelConfirmOpen(false)}
                     onConfirmCancel={confirmCancelLeg}
+                    webObjava={{
+                        ukljuceno: cancelWeb, setUkljuceno: setCancelWeb,
+                        naslov: cancelWebTitle, setNaslov: setCancelWebTitle,
+                        tekst: cancelWebText, setTekst: setCancelWebText,
+                        zadaniNaslov: zadanaObjavaOtkaza.naslov, zadaniTekst: zadanaObjavaOtkaza.tekst,
+                    }}
                 />
 
                 {/* DELAY DIALOG */}
@@ -410,7 +450,7 @@ export default function SailingPage() {
 
 function SailingDetailView({
     selected, categories, onBack, onLegStatus, onDelayPrompt, onCancelLeg, onRefresh,
-    cancelConfirmOpen, cancelTarget, cancelReason, setCancelReason, onCloseCancel, onConfirmCancel,
+    cancelConfirmOpen, cancelTarget, cancelReason, setCancelReason, onCloseCancel, onConfirmCancel, webObjava,
 }) {
     const { sailing, harbors = [], legs = [], bookings = [] } = selected;
 
@@ -750,7 +790,7 @@ function SailingDetailView({
                                             color="error"
                                             startIcon={<CancelIcon />}
                                             disabled={!canCancelArrive}
-                                            onClick={() => onCancelLeg({ ...incomingLeg, _skipHarborName: h.harbor_name })}
+                                            onClick={() => onCancelLeg({ ...incomingLeg, _skipHarborName: h.harbor_name, _skipPlannedArrival: h.planned_arrival })}
                                         >OTKAŽI UPLOVLJAVANJE</Button>
                                     )}
                                 </Stack>
@@ -864,6 +904,7 @@ function SailingDetailView({
                         multiline
                         minRows={2}
                     />
+                    <WebObjava {...webObjava} />
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={onCloseCancel}>Odustani</Button>
