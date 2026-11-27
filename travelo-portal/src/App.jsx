@@ -122,6 +122,8 @@ function App() {
                 <Route path='sales' element={<SalesPage/>}></Route>
                 <Route path='dispatcher' element={<DispatcherPage/>}></Route>
                 <Route path='sailing' element={<SailingPage/>}></Route>
+                <Route path='dispatcher/notices' element={<WebNoticesPage source="DISP"/>}></Route>
+                <Route path='sailing/notices' element={<WebNoticesPage source="KAPETAN"/>}></Route>
                 <Route path='downloads' element={<DownloadsPage/>}></Route>
                 <Route path='desk_updater' element={<DeskUpdaterPage/>}></Route>
                 <Route path='admin' element={<AdminPage/>}></Route>

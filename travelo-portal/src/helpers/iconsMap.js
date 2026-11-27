@@ -6,6 +6,7 @@ import DirectionsBoatIcon from "@mui/icons-material/DirectionsBoat";
 import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
 import SupportAgentIcon from "@mui/icons-material/SupportAgent";
 import SailingIcon from "@mui/icons-material/Sailing";
+import CampaignIcon from "@mui/icons-material/Campaign";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -63,6 +64,7 @@ export const iconsMap = {
   PointOfSale: PointOfSaleIcon,
   SupportAgent: SupportAgentIcon,
   Sailing: SailingIcon,
+  Campaign: CampaignIcon,
   AdminPanelSettings: AdminPanelSettingsIcon,
   AccountBalance: AccountBalanceIcon,
   Insights: InsightsIcon,

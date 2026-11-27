@@ -592,7 +592,27 @@
       "color": "#175BD0",
       "iconColor": "white",
       "path": "/dispatcher",
-      "services": []
+      "services": [],
+      "groups": [
+        {
+          "label": { "hr": "Dispečer", "en": "Dispatcher" },
+          "icon": "SupportAgent",
+          "items": [
+            {
+              "label": { "hr": "Pregled polazaka", "en": "Sailings overview" },
+              "subtitle": { "hr": "Pregled polazaka", "en": "Sailings overview" },
+              "path": "/dispatcher",
+              "icon": "SupportAgent"
+            },
+            {
+              "label": { "hr": "Obavijesti", "en": "Notices" },
+              "subtitle": { "hr": "Obavijesti na web stranici", "en": "Website notices" },
+              "path": "/dispatcher/notices",
+              "icon": "Campaign"
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "BOAT_KAPETAN",
@@ -615,7 +635,27 @@
       "color": "#175BD0",
       "iconColor": "white",
       "path": "/sailing",
-      "services": []
+      "services": [],
+      "groups": [
+        {
+          "label": { "hr": "Kapetan", "en": "Captain" },
+          "icon": "Sailing",
+          "items": [
+            {
+              "label": { "hr": "Plovidbe", "en": "Sailings" },
+              "subtitle": { "hr": "Plovidbe", "en": "Sailings" },
+              "path": "/sailing",
+              "icon": "Sailing"
+            },
+            {
+              "label": { "hr": "Obavijesti", "en": "Notices" },
+              "subtitle": { "hr": "Obavijesti na web stranici", "en": "Website notices" },
+              "path": "/sailing/notices",
+              "icon": "Campaign"
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "STANJE",

@@ -3,7 +3,7 @@ import { DataGrid } from "@mui/x-data-grid";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect, useState } from "react";
 import { boatSliceData, getBoatThunk, patchBoatThunk, postBoatThunk } from "../../boatSlice";
-import { setAuthData } from "../../../auth/authSlice";
+import { authSliceData, setAuthData } from "../../../auth/authSlice";
 import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
@@ -22,6 +22,10 @@ const RAZINE = [
 ];
 
 const razina = (v) => RAZINE.find((r) => r.value === v) || RAZINE[0];
+
+// Iz kojeg modula je obavijest kreirana. Svi moduli vide i uredjuju sve
+// obavijesti — na webu je obavijest jedna, bez obzira tko ju je napisao.
+const IZVORI = { BOAT: "Plovidba", DISP: "Dispečer", KAPETAN: "Kapetan" };
 
 // <input type="datetime-local"> radi s lokalnim vremenom bez zone, a spremamo
 // pravi trenutak — pa se pretvara u oba smjera.
@@ -53,9 +57,11 @@ const naStranici = (o) => {
 
 const prazna = { title: "", text: "", severity: "info", valid_from: "", valid_to: "" };
 
-export default function WebNoticesPage() {
+export default function WebNoticesPage({ source = "BOAT" }) {
     const dispatch = useDispatch();
     const boatData = useSelector(boatSliceData);
+    const authData = useSelector(authSliceData);
+    const username = authData?.loggedUserData?.username || null;
 
     const [open, setOpen] = useState(false);
     const [data, setData] = useState(prazna);
@@ -104,6 +110,9 @@ export default function WebNoticesPage() {
             ...data,
             valid_from: izPolja(data.valid_from),
             valid_to: izPolja(data.valid_to),
+            updated_by_username: username,
+            // Izvor se upisuje samo pri kreiranju; izmjena ga ne mijenja.
+            ...(data.uuid ? {} : { source }),
         };
         await dispatch(setAuthData({ path: "loading", value: true }));
         await dispatch(setAuthData({ path: "loadingMessage", value: "Spremanje obavijesti" }));
@@ -122,7 +131,7 @@ export default function WebNoticesPage() {
         await dispatch(setAuthData({ path: "loadingMessage", value: "Ažuriranje obavijesti" }));
         await dispatch(patchBoatThunk({
             path: "web_notices",
-            data: { uuid: row.uuid, is_active: row.is_active === false },
+            data: { uuid: row.uuid, is_active: row.is_active === false, updated_by_username: username },
         }));
         await dispatch(setAuthData({ path: "loading", value: false }));
     };
@@ -153,6 +162,18 @@ export default function WebNoticesPage() {
             valueGetter: (_v, row) => prikaziVrijeme(row.valid_to),
         },
         {
+            field: "source",
+            headerName: "Izvor",
+            width: 120,
+            valueGetter: (_v, row) => IZVORI[row.source] || row.source || "—",
+        },
+        {
+            field: "created_by_username",
+            headerName: "Kreirao",
+            width: 130,
+            valueGetter: (_v, row) => row.created_by_username || "—",
+        },
+        {
             field: "na_stranici",
             headerName: "Na stranici",
             width: 150,
@@ -172,7 +193,7 @@ export default function WebNoticesPage() {
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
                 <PageTitle>Obavijesti</PageTitle>
                 <GridHint text="Klik na redak — uredi obavijest. Dupli klik — upali/ugasi je. Obavijest se prikazuje na web stranici dok traje razdoblje prikaza." />
-                <Box sx={{ height: "78vh", minWidth: 900 }}>
+                <Box sx={{ height: "78vh", minWidth: 1150 }}>
                     <DataGrid
                         rows={rows}
                         columns={columns}
