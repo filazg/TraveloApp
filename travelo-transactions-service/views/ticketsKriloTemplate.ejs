@@ -101,9 +101,10 @@
             <b><%= pol.hr %></b><% if (pol.en) { %> / <%= pol.en %><% } %>
         </div>
         <div class="t-abs row10" style="left: 57.8pt; top: 437pt; width: 400pt;">
-            <b>Vrsta karte</b> / Fare: <b><%= t.ticket_type_name %></b><br/>
-            <% if (t.line_code) { %><b>Linija</b> / Line: <b><%= t.line_code %></b><% } %>
-            <% if (t.is_island && t.seop_card_no) { %><br/><b>Otočna karta</b> / Island card: <b><%= t.seop_card_no %></b><% if (t.seop_pravo) { %> · <%= t.seop_pravo %><% } %><% if (t.seop_otok) { %> · <%= t.seop_otok %><% } %><% } %>
+            <% var seop = t.seop_card_no + (t.seop_pravo ? ' · ' + t.seop_pravo : '') + (t.seop_otok ? ' · ' + t.seop_otok : ''); %>
+            <b>Vrsta karte: <%= t.ticket_type_name %></b> / Fare: <%= t.ticket_type_name_eng || t.ticket_type_name %><br/>
+            <% if (t.line_code) { %><b>Linija: <%= t.line_code %></b> / Line: <%= t.line_code %><% } %>
+            <% if (t.is_island && t.seop_card_no) { %><br/><b>Otočna karta: <%= seop %></b> / Island card: <%= seop %><% } %>
         </div>
 
         <hr class="hr t-abs" style="left: 56pt; top: 479pt; width: 352pt;"/>

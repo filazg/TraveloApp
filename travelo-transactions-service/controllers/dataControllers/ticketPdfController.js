@@ -166,6 +166,26 @@ const obojiQr = async (ticketsData, izabran) => {
     })));
 };
 
+// Engleski naziv vrste karte iz maticnih podataka (boat servis). Bez prijevoda,
+// ili kad boat nije dostupan, ostaje hrvatski naziv — karta se ispisuje uvijek.
+const dopuniEngleski = async (ticketsData) => {
+    let poUuidu = new Map();
+    try {
+        const core = await getCoreServiceConfigData();
+        const url = core?.services?.boat?.url;
+        if (url) {
+            const r = await axios.get(`${url}/tickets_types`, { timeout: 8000, validateStatus: () => true });
+            poUuidu = new Map((r.data?.data?.ticketTypes || []).map((v) => [v.uuid, v.name_eng]));
+        }
+    } catch (error) {
+        console.log("engleski nazivi vrsta karata nisu dohvaceni:", error?.message || error);
+    }
+    return ticketsData.map((t) => ({
+        ...t,
+        ticket_type_name_eng: poUuidu.get(t.ticket_type_uuid) || t.ticket_type_name,
+    }));
+};
+
 const renderTicketsPdf = async (ticketsData, { channel = null, company = null } = {}) => {
     if (!ticketsData.length) return null;
 
@@ -184,7 +204,7 @@ const renderTicketsPdf = async (ticketsData, { channel = null, company = null } 
     // (zero). Template + browser default body margin handle spacing.
     return renderTemplateToPdfBuffer(
         izabran.file,
-        { ticketsData: await obojiQr(ticketsData, izabran), logo: "logo.png", summary, companyName: tvrtka.name || "", company: tvrtka },
+        { ticketsData: await dopuniEngleski(await obojiQr(ticketsData, izabran)), logo: "logo.png", summary, companyName: tvrtka.name || "", company: tvrtka },
         { margin: { top: "0", right: "0", bottom: "0", left: "0" } }
     );
 };
@@ -317,7 +337,7 @@ const ticketTemplatePreviewController = async (req, res) => {
 
         const buffer = await renderTemplateToPdfBuffer(
             izabran.file,
-            { ticketsData: await obojiQr(ticketsData, izabran), logo: "logo.png", summary, ...(await (async () => {
+            { ticketsData: await dopuniEngleski(await obojiQr(ticketsData, izabran)), logo: "logo.png", summary, ...(await (async () => {
                 const t = await podaciTvrtke();
                 return { companyName: t.name || "", company: t };
             })()) },
