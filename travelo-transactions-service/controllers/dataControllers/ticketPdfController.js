@@ -74,6 +74,7 @@ const toTemplateTicket = async (t) => ({
     seop_otok: t.seop_otok || null,
     seop_discount_pct: t.seop_discount_pct ?? null,
     qr_data_url: await QRCode.toDataURL(qrPayload(t), { width: 240, margin: 1 }),
+    qr_payload: qrPayload(t),
     // Ujednacen zapis za novi predlozak; stari i dalje cita sirova polja.
     departure_fmt: fmtDatum(t.departure || t.departure_planed),
     arrival_fmt: fmtDatum(t.arrival || t.arrival_planed),
@@ -153,6 +154,18 @@ const loadTickets = async ({ TicketsModel, order_uuid, order_uuids, ticket_uuid,
     return Promise.all(oznacene.map(toTemplateTicket));
 };
 
+// Predlozak koji trazi svoju boju QR-a dobiva ga ponovno nacrtanog; sadrzaj je
+// isti, mijenja se samo boja tamnih polja.
+const obojiQr = async (ticketsData, izabran) => {
+    if (!izabran.qr_color) return ticketsData;
+    return Promise.all(ticketsData.map(async (t) => ({
+        ...t,
+        qr_data_url: await QRCode.toDataURL(t.qr_payload, {
+            width: 240, margin: 1, color: { dark: izabran.qr_color, light: "#ffffff" },
+        }),
+    })));
+};
+
 const renderTicketsPdf = async (ticketsData, { channel = null, company = null } = {}) => {
     if (!ticketsData.length) return null;
 
@@ -171,7 +184,7 @@ const renderTicketsPdf = async (ticketsData, { channel = null, company = null } 
     // (zero). Template + browser default body margin handle spacing.
     return renderTemplateToPdfBuffer(
         izabran.file,
-        { ticketsData, logo: "logo.png", summary, companyName: tvrtka.name || "", company: tvrtka },
+        { ticketsData: await obojiQr(ticketsData, izabran), logo: "logo.png", summary, companyName: tvrtka.name || "", company: tvrtka },
         { margin: { top: "0", right: "0", bottom: "0", left: "0" } }
     );
 };
@@ -304,7 +317,7 @@ const ticketTemplatePreviewController = async (req, res) => {
 
         const buffer = await renderTemplateToPdfBuffer(
             izabran.file,
-            { ticketsData, logo: "logo.png", summary, ...(await (async () => {
+            { ticketsData: await obojiQr(ticketsData, izabran), logo: "logo.png", summary, ...(await (async () => {
                 const t = await podaciTvrtke();
                 return { companyName: t.name || "", company: t };
             })()) },
