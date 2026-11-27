@@ -367,9 +367,11 @@ export default function DispatcherPage() {
     const posaljiPomak = async (novoVrijeme) => {
         if (!activeSailing) return;
         pokazi("Pomak polaska i slanje obavijesti");
+        // r se cita i nakon finally (sazetak pomaka), pa mora biti izvan try bloka.
+        let r;
         try {
         const route_uuids = activeSailing.all_route_uuids || activeSailing.adjacent.map((l) => l.uuid);
-        const r = await dispatch(rescheduleSailingThunk({
+        r = await dispatch(rescheduleSailingThunk({
             route_uuids,
             new_departure: novoVrijeme,
             subject: moveSubject,
