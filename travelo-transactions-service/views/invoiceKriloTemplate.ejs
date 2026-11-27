@@ -151,7 +151,7 @@
                     <b>Poslovni prostor: <%= d.invoice_business_premise_name %></b> / Business premise: <%= d.invoice_business_premise_name %><br/>
                 <% } %>
                 <% if (d.invoice_operator_name) { %>
-                    <b>Operater: <%= d.invoice_operator_name %><% if (d.operator_mark) { %> (<%= d.operator_mark %>)<% } %></b> / Operator
+                    <b>Operater: <%= d.invoice_operator_name %><% if (d.operator_mark) { %> (<%= d.operator_mark %>)<% } %></b> / Operator: <%= d.invoice_operator_name %><% if (d.operator_mark) { %> (<%= d.operator_mark %>)<% } %>
                 <% } %>
             </div>
 
