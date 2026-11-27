@@ -51,6 +51,18 @@ module.exports = (sequelize) => {
                 allowNull: false,
                 defaultValue: true
             },
+            // Modul iz kojeg je obavijest kreirana: BOAT (Plovidba), DISP
+            // (Dispecer) ili KAPETAN. Svi vide i uredjuju sve; izvor sluzi za
+            // pregled tko je sto objavio. Stranici se ne salje.
+            source: {
+                type: DataTypes.STRING,
+                allowNull: false,
+                defaultValue: "BOAT"
+            },
+            created_by_username: {
+                type: DataTypes.STRING,
+                allowNull: true
+            },
             updated_by_username: {
                 type: DataTypes.STRING,
                 allowNull: true

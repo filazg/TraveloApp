@@ -5,6 +5,7 @@ const { getSequelize } = require("../../config/database");
 const sequelize = getSequelize();
 
 const RAZINE = ["info", "warning", "urgent"];
+const IZVORI = ["BOAT", "DISP", "KAPETAN"];
 
 // Prazan unos je "bez granice", a ne danasnji datum — obavijest bez kraja
 // vrijedi dok je netko ne ugasi.
@@ -81,6 +82,8 @@ const addWebNoticeDataController = async (req, res) => {
                 valid_from: uDatum(data.valid_from),
                 valid_to: uDatum(data.valid_to),
                 is_active: data.is_active !== false,
+                source: IZVORI.includes(data.source) ? data.source : "BOAT",
+                created_by_username: data.updated_by_username || req.body?.user?.username || null,
                 updated_by_username: data.updated_by_username || req.body?.user?.username || null,
             });
             res.send({ status: 201 });
@@ -101,7 +104,7 @@ const updateWebNoticeDataController = async (req, res) => {
         if (!obavijest) return res.status(404).send({ status: 404, data: { message: "obavijest ne postoji" } });
 
         // Gasenje i paljenje salje samo `is_active`; tada se sadrzaj ne dira.
-        const samoStatus = Object.keys(data).every((k) => k === "uuid" || k === "is_active");
+        const samoStatus = Object.keys(data).every((k) => ["uuid", "is_active", "updated_by_username"].includes(k));
         if (!samoStatus) {
             const greska = provjeri({ ...obavijest.get(), ...data });
             if (greska) return res.status(400).send({ status: 400, data: { message: greska } });
