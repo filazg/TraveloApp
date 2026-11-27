@@ -14,11 +14,8 @@ notices and sales points, and to send visitors on to ticket sales.
 Paths, request bodies and the key are the same as in 1.1. A website built
 against 1.1 keeps working.
 
-- **Notices** can now also come from the dispatch service and from captains,
-  not only from sailing management. Notices about a cancelled or rescheduled
-  departure arrive as `urgent` and disappear on their own at departure time. A
-  new notice appears on the website no more than one minute after it is
-  published.
+- **Notices:** ordering (newest first) and response refresh (at most once a
+  minute) are now described.
 - **Departures:** this manual now describes fields the response already
   returned but 1.1 did not mention (`time_table_uuid`,
   `departure_harbor_order`, `line_uuid`, and `id` and `seop_type` in the
@@ -179,7 +176,7 @@ x-api-key: <your-key>
 | Field | Meaning |
 | --- | --- |
 | `uuid` | identifier of the departure on this route |
-| `departure`, `arrival` | scheduled departure and arrival time, per the sailing timetable |
+| `departure`, `arrival` | scheduled departure and arrival time |
 | `actual_departure`, `actual_arrival` | actual time; differs from the scheduled time when the departure is rescheduled |
 | `departure_harbor_id`, `arrival_harbor_id` | harbor codes, the same as `code` in the harbor list |
 | `departure_harbor_order` | position of the departure harbor on the line (1 = first harbor) |
@@ -196,7 +193,7 @@ x-api-key: <your-key>
 | `vat_base`, `vat`, `harbor_tax` | breakdown of the same price, not additions to it |
 | `is_island` | `true` = discounted island fare |
 | `description` | fare type description if there is one, otherwise `null` |
-| `id`, `ticket_type_uuid`, `seop_type` | internal identifiers (`seop_type` is the fare type code in the island card system, otherwise `null`); not needed for display |
+| `id`, `ticket_type_uuid`, `seop_type` | internal identifiers; not needed for display |
 
 What to know about the response:
 
@@ -206,13 +203,11 @@ What to know about the response:
 - **The search uses the actual date.** A departure moved to another day is
   returned under the new day and no longer under the old one.
 - **Departures are sorted by actual departure time**, and fare types in the
-  order set on the sailing timetable. Keep that order on your website.
+  defined order. Keep that order on your website.
 - **The price is final.** `vat_base`, `vat` and `harbor_tax` only break the
   amount down and are not added to it.
-- **Do not offer the discounted island fare (`is_island: true`) publicly.** It
-  requires an island card check, which happens in ticket sales.
-- **Fare types not sold online are not returned**, for example the staff
-  ticket.
+- **Do not offer the discounted island fare (`is_island: true`) publicly.**
+- **Fare types not sold online are not returned.**
 - **Cancelled departures are not returned.** Neither are departures whose
   sales have closed; sales close 10 minutes before the actual departure. The
   list always contains what can be bought at that moment.
@@ -249,16 +244,14 @@ x-api-key: <your-key>
 }
 ```
 
-Our staff write the notices and the website only displays them. They can come
-from sailing management, the dispatch service or captains, and the website
-displays them all the same way. **Only notices valid right now are returned.**
-We calculate the display period, so you do not need to check it again. An
+**Only notices valid right now are returned**, so you do not need to check the
+display period again. An
 empty list means there is nothing to show; in that case hide the notice block.
 
-Notices are written in Croatian and returned as written.
+Notice text is in Croatian.
 
-**The newest notice comes first.** A new or edited notice appears on the
-website no more than one minute after it is published.
+**The newest notice comes first.** The response is refreshed at most once a
+minute.
 
 `severity` tells you how serious the notice is, so choose the display by it:
 
@@ -267,10 +260,6 @@ website no more than one minute after it is published.
 | `info` | notice | neutral bar |
 | `warning` | warning | yellow bar |
 | `urgent` | urgent | red bar, at the top of the page |
-
-Notices from the dispatch service about a cancelled or rescheduled departure
-are always `urgent`. They disappear on their own at departure time, or at the
-new departure time for a rescheduled departure.
 
 `valid_from` and `valid_to` are for information only. They are in UTC
 (ISO 8601), and `null` means no limit. If you want to show how long a notice
@@ -305,9 +294,8 @@ Redirect the visitor to the returned URL. Ticket sales open with the **search
 already filled in** and the departures for that day loaded, so the traveller
 only picks a departure.
 
-Do not build the URL yourself. It contains the tag that tells us in ticket
-sales where the visitor came from, and the sales domain differs between test
-and production.
+Do not build the URL yourself. It also carries a visitor source tag, and the
+domain differs between test and production.
 
 This is the only endpoint that validates the request body. An invalid body
 gets a 400, as described under Errors.

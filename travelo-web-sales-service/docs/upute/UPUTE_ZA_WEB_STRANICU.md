@@ -14,10 +14,8 @@ prodajna mjesta te posjetitelja šalje u prodaju karata.
 Putanje, tijela zahtjeva i ključ ostaju isti kao u 1.1. Stranica koja radi po
 1.1 radi i dalje.
 
-- **Obavijesti** sada mogu doći i iz dispečerske službe i od kapetana, ne samo
-  iz uprave plovidbe. Kod otkaza ili pomaka polaska stižu kao `urgent` i same
-  nestaju u vrijeme polaska. Nova obavijest vidi se na stranici najkasnije
-  minutu nakon objave.
+- **Obavijesti:** opisan je poredak (najnovija prva) i osvježavanje odgovora
+  (najviše jednom u minuti).
 - **Polasci:** opisana su polja koja odgovor već vraća, a 1.1 ih nije
   spominjala (`time_table_uuid`, `departure_harbor_order`, `line_uuid`, `id` i
   `seop_type` u cijeni). Uz to su opisani poredak polazaka i vrsta karata,
@@ -174,7 +172,7 @@ x-api-key: <tvoj-kljuc>
 | Polje | Značenje |
 | --- | --- |
 | `uuid` | oznaka polaska na toj relaciji |
-| `departure`, `arrival` | planirano vrijeme polaska i dolaska, po plovidbenom redu |
+| `departure`, `arrival` | planirano vrijeme polaska i dolaska |
 | `actual_departure`, `actual_arrival` | stvarno vrijeme; razlikuje se od planiranog kad je polazak pomaknut |
 | `departure_harbor_id`, `arrival_harbor_id` | šifre luka, iste kao `code` iz popisa luka |
 | `departure_harbor_order` | redni broj polazne luke na liniji (1 = prva luka) |
@@ -191,7 +189,7 @@ x-api-key: <tvoj-kljuc>
 | `vat_base`, `vat`, `harbor_tax` | razrada iste cijene, ne dodaci na nju |
 | `is_island` | `true` = povlaštena otočna karta |
 | `description` | opis vrste karte ako postoji, inače `null` |
-| `id`, `ticket_type_uuid`, `seop_type` | interne oznake (`seop_type` je oznaka vrste karte u sustavu otočnih iskaznica, inače `null`); za prikaz ih ne trebaš |
+| `id`, `ticket_type_uuid`, `seop_type` | interne oznake; za prikaz ih ne trebaš |
 
 Što treba znati o odgovoru:
 
@@ -200,14 +198,12 @@ x-api-key: <tvoj-kljuc>
   je polazak pomaknut.
 - **Pretraga ide po stvarnom datumu.** Polazak pomaknut na drugi dan vraća se
   pod novim danom, a pod starim ga više nema.
-- **Polasci su poredani po stvarnom vremenu polaska**, a vrste karata redom
-  koji je zadan na plovidbenom redu. Taj redoslijed zadrži i na stranici.
+- **Polasci su poredani po stvarnom vremenu polaska**, a vrste karata u
+  zadanom redoslijedu. Taj redoslijed zadrži i na stranici.
 - **Cijena je konačna.** `vat_base`, `vat` i `harbor_tax` samo razlažu iznos
   i ne zbrajaju se na njega.
-- **Povlaštenu otočnu kartu (`is_island: true`) ne nudi javno.** Za nju treba
-  provjeriti otočnu iskaznicu, što se radi u prodaji.
-- **Vrste karata koje se ne prodaju na webu ne vraćaju se**, npr. djelatna
-  karta.
+- **Povlaštenu otočnu kartu (`is_island: true`) ne nudi javno.**
+- **Vrste karata koje se ne prodaju na webu ne vraćaju se.**
 - **Otkazani polasci se ne vraćaju.** Ne vraćaju se ni polasci kojima je
   prodaja zatvorena, a prodaja se zatvara 10 minuta prije stvarnog polaska.
   Popis uvijek sadrži ono što se u tom trenutku može kupiti.
@@ -244,14 +240,11 @@ x-api-key: <tvoj-kljuc>
 }
 ```
 
-Obavijesti pišu naše službe, a stranica ih samo prikazuje. Mogu doći iz uprave
-plovidbe, iz dispečerske službe ili od kapetana, ali stranica ih prikazuje sve
-na isti način. **Vraćaju se samo obavijesti koje trenutno vrijede.** Razdoblje
-prikaza računamo mi, pa ga ne trebaš ponovno provjeravati. Prazan popis znači
+**Vraćaju se samo obavijesti koje trenutno vrijede**, pa razdoblje prikaza ne
+trebaš ponovno provjeravati. Prazan popis znači
 da nema ničega za prikazati. Tada blok obavijesti ne prikazuj.
 
-**Najnovija obavijest je prva.** Nova ili izmijenjena obavijest na stranici se
-vidi najkasnije minutu nakon objave.
+**Najnovija obavijest je prva.** Odgovor se osvježava najviše jednom u minuti.
 
 `severity` govori koliko je obavijest ozbiljna, pa po njemu odaberi prikaz:
 
@@ -260,9 +253,6 @@ vidi najkasnije minutu nakon objave.
 | `info` | obavijest | neutralna traka |
 | `warning` | upozorenje | žuta traka |
 | `urgent` | hitno | crvena traka, na vrhu stranice |
-
-Obavijesti o otkazu ili pomaku polaska iz dispečerske službe uvijek su
-`urgent`. Nestaju same u vrijeme polaska, a kod pomaka u novo vrijeme polaska.
 
 `valid_from` i `valid_to` služe samo za informaciju. Vrijeme je u UTC-u (ISO
 8601), a `null` znači da granice nema. Ako uz obavijest želiš ispisati do kada
@@ -296,9 +286,8 @@ x-api-key: <tvoj-kljuc>
 Preusmjeri posjetitelja na dobivenu adresu. Prodaja se otvara s **već
 popunjenom pretragom** i polascima za taj dan, pa putnik samo odabere polazak.
 
-Adresu nemoj sastavljati sam. U njoj je oznaka po kojoj u prodaji vidimo
-odakle je posjetitelj došao, a domena prodaje razlikuje se na testu i u
-produkciji.
+Adresu nemoj sastavljati sam. Sadrži i oznaku izvora posjetitelja, a domena
+se razlikuje na testu i u produkciji.
 
 Ovo je jedini endpoint koji provjerava tijelo zahtjeva. Na neispravno tijelo
 odgovara s 400, kako je opisano u odjeljku Greške.
