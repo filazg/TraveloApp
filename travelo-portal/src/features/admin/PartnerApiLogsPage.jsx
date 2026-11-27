@@ -10,6 +10,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
 import { authSliceData, setAuthData } from "../auth/authSlice";
 
+import VisinaTablice from "../../helpers/VisinaTablice";
 // Spajanje partnera preko API-ja (T4B API) — svaki zahtjev, uspješan i ne.
 //
 // Zašto postoji: partner javi „ne radi", a dosad se nije imalo gdje vidjeti je
@@ -220,7 +221,7 @@ export default function PartnerApiLogsPage() {
             </Stack>
 
             <Box sx={{ width: "100%", overflowX: "auto" }}>
-                <Box sx={{ height: "68vh", minWidth: 1100 }}>
+                <VisinaTablice sx={{ minWidth: 1100 }}>
                     <DataGrid
                         rows={prikazani}
                         columns={columns}
@@ -233,7 +234,7 @@ export default function PartnerApiLogsPage() {
                         pageSizeOptions={[25, 50, 100, 250]}
                         localeText={{ noRowsLabel: "Nema zahtjeva partnera u tom rasponu." }}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Dialog open={!!detalj} onClose={() => setDetalj(null)} maxWidth="md" fullWidth>

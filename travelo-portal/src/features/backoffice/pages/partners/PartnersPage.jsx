@@ -12,6 +12,7 @@ import { inactiveRowClass } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 // Dan obračuna za tjednu dinamiku. 1 = ponedjeljak, kao u ISO tjednu, da se
 // isti broj može izravno usporediti s danom u kodu koji generira obračun.
 const DANI_U_TJEDNU = [
@@ -388,12 +389,7 @@ export default function PartnersPage (){
             <PageTitle>Partneri</PageTitle>
             <>
                 <GridHint />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.partners || ''}
                         columns={columns}
@@ -411,7 +407,7 @@ export default function PartnersPage (){
                             setRowsToActivate(params.row)
                         }}
                     />
-                </Box>
+                </VisinaTablice>
             </>
         </Box>
             <Drawer

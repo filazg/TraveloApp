@@ -23,6 +23,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 // Predefinirani organisation-level mapping ključevi.
 const ORG_MAPPINGS = [
     { key: "VAT", label: "PDV obračunan", direction: "credit" },
@@ -143,14 +144,14 @@ export default function AccountsPage() {
                 <>
                     <GridHint />
                     <Box sx={{ width: "100%", overflowX: "auto" }}>
-                        <Box sx={{ height: "75vh", minWidth: 800 }}>
+                        <VisinaTablice sx={{ minWidth: 800 }}>
                             <DataGrid
                                 rows={accounts}
                                 columns={columns}
                                 getRowId={(r) => r.id}
                                 {...rowActions}
                             />
-                        </Box>
+                        </VisinaTablice>
                     </Box>
                     <Stack alignItems="flex-start" sx={{ mt: 1 }}>
                         <Button onClick={() => setOpenAdd(true)}>+ Dodaj konto</Button>

@@ -9,6 +9,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function CountriesPage() {
     const dispatch = useDispatch();
     const backofficeData = useSelector(backofficeSliceData);
@@ -88,7 +89,7 @@ export default function CountriesPage() {
                     <GridHint />
                     <Chip label={`${rows.length} zemalja`} size="small" />
                 </Stack>
-                <Box sx={{ height: "80vh", minWidth: 900 }}>
+                <VisinaTablice sx={{ minWidth: 900 }}>
                     <DataGrid
                         rows={rows}
                         columns={columns}
@@ -97,7 +98,7 @@ export default function CountriesPage() {
                         initialState={{ pagination: { paginationModel: { pageSize: 50, page: 0 } } }}
                         pageSizeOptions={[25, 50, 100, 250]}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Stack sx={{ width: "96%", ml: 1, mt: 1 }} alignItems="flex-start">

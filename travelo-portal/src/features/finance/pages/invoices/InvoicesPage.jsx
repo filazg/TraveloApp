@@ -24,6 +24,7 @@ import InvoicePreviewDrawer from "./InvoicePreviewDrawer";
 import { naplataInfo } from "../NaplataPanel";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 const fmtDateTime = (s) => {
     if (!s) return "";
@@ -320,7 +321,7 @@ export default function InvoicesPage({ title } = {}) {
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-            <Box sx={{ height: "75vh", minWidth: 1200 }}>
+            <VisinaTablice sx={{ minWidth: 1200 }}>
                 <DataGrid
                     rows={invoices}
                     getRowId={(r) => r.id}
@@ -337,7 +338,7 @@ export default function InvoicesPage({ title } = {}) {
                     }}
                     sx={{ "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
                 />
-            </Box>
+            </VisinaTablice>
 
             <Drawer
                 anchor="right"

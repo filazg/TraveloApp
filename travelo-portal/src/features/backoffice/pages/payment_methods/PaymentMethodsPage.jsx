@@ -10,6 +10,7 @@ import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 // Tko provodi karticnu transakciju. Prodajni kanal po ovome zna smije li
 // sredstvo ponuditi i koji uredaj pokrece: MONRI je web naplata, OTP_POS je
 // serijski terminal na blagajni, SEVENPAY je 7pay. Prazno = kartica bez
@@ -97,19 +98,14 @@ export default function PaymentMethodsPage (){
             <PageTitle>Sredstva plaćanja</PageTitle>
             <>
                 <GridHint withToggle={false} />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.payment_methods || ''}
                         columns={columns}
                         getRowId={(row) => row.id}
                         {...rowActions}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

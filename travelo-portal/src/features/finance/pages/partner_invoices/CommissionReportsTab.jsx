@@ -19,6 +19,7 @@ import {
 import { setAuthData } from "../../../auth/authSlice";
 import CommissionReportDrawer from "./CommissionReportDrawer";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 
 const YEAR_OPTIONS = (() => {
@@ -200,7 +201,7 @@ export default function CommissionReportsTab() {
                 ) : null}
             </Stack>
 
-            <Box sx={{ height: "75vh", minWidth: 1100 }}>
+            <VisinaTablice sx={{ minWidth: 1100 }}>
                 <DataGrid
                     rows={izvjestaji}
                     getRowId={(r) => r.report_uuid}
@@ -215,7 +216,7 @@ export default function CommissionReportsTab() {
                     }}
                     sx={{ "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
                 />
-            </Box>
+            </VisinaTablice>
 
             <Drawer
                 anchor="right"

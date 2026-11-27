@@ -26,6 +26,7 @@ import { naplataInfo } from "../NaplataPanel";
 import TabIzvjestajiZaProvizije from "./CommissionReportsTab";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 const fmtDateTime = (s) => {
     if (!s) return "";
@@ -274,7 +275,7 @@ function TabRacuniZaProvizije() {
                 <Alert severity="error" sx={{ mb: 2 }}>{partnerInvoicesError}</Alert>
             )}
 
-            <Box sx={{ height: "75vh", minWidth: 1400 }}>
+            <VisinaTablice sx={{ minWidth: 1400 }}>
                 <DataGrid
                     rows={partnerInvoices}
                     getRowId={(r) => r.id}
@@ -291,7 +292,7 @@ function TabRacuniZaProvizije() {
                     }}
                     sx={{ "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
                 />
-            </Box>
+            </VisinaTablice>
 
             <Drawer
                 anchor="right"

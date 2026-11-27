@@ -12,6 +12,7 @@ import { setAuthData } from "../../../auth/authSlice";
 import ShiftPreviewDrawer from "./ShiftPreviewDrawer";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 const fmtDateTime = (s) => {
     if (!s) return "";
@@ -179,7 +180,7 @@ export default function ShiftsPage() {
 
             {shiftsError && <Alert severity="error" sx={{ mb: 2 }}>{shiftsError}</Alert>}
 
-            <Box sx={{ height: "75vh", minWidth: 1400 }}>
+            <VisinaTablice sx={{ minWidth: 1400 }}>
                 <DataGrid
                     rows={shifts}
                     getRowId={(r) => r.shift_uuid}
@@ -196,7 +197,7 @@ export default function ShiftsPage() {
                     }}
                     sx={{ "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
                 />
-            </Box>
+            </VisinaTablice>
 
             <Drawer
                 anchor="right"

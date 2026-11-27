@@ -17,6 +17,7 @@ import SaopSifraPicker from "../../../../helpers/SaopSifraPicker";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function BillingDevicesPage (){
     const dispatch = useDispatch()
     const backofficeData = useSelector(backofficeSliceData)
@@ -506,19 +507,14 @@ export default function BillingDevicesPage (){
             <PageTitle>Naplatni uređaji</PageTitle>
             <>
                 <GridHint />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.billing_devices || ''}
                         columns={columns}
                         getRowId={(row) => row.id}
                         {...rowActions}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

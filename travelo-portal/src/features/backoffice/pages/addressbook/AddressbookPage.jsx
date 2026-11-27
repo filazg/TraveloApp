@@ -10,6 +10,7 @@ import { inactiveRowClass } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function AddressbookPage (){
     const dispatch = useDispatch()
     const backofficeData = useSelector(backofficeSliceData)
@@ -222,12 +223,7 @@ export default function AddressbookPage (){
             <PageTitle>Kupci</PageTitle>
             <>
                 <GridHint />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.addressbook || ''}
                         columns={columns}
@@ -249,7 +245,7 @@ export default function AddressbookPage (){
 
                         }}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

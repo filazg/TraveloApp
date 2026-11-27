@@ -10,6 +10,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
 import { authSliceData, setAuthData } from "../auth/authSlice";
 
+import VisinaTablice from "../../helpers/VisinaTablice";
 // Komunikacija naplatnih uređaja (desk i mobilna) s poslužiteljem — svaki
 // zahtjev, uspješan i ne.
 //
@@ -230,7 +231,7 @@ export default function TerminalLogsPage() {
             </Stack>
 
             <Box sx={{ width: "100%", overflowX: "auto" }}>
-                <Box sx={{ height: "68vh", minWidth: 1300 }}>
+                <VisinaTablice sx={{ minWidth: 1300 }}>
                     <DataGrid
                         rows={prikazani}
                         columns={columns}
@@ -243,7 +244,7 @@ export default function TerminalLogsPage() {
                         pageSizeOptions={[25, 50, 100, 250]}
                         localeText={{ noRowsLabel: "Nema poziva uređaja u tom rasponu." }}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Dialog open={!!detalj} onClose={() => setDetalj(null)} maxWidth="md" fullWidth>

@@ -11,6 +11,7 @@ import SaopSifraPicker from "../../../../helpers/SaopSifraPicker";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function LinesPage (){
     const dispatch = useDispatch()
     const boatData = useSelector(boatSliceData)
@@ -97,19 +98,14 @@ export default function LinesPage (){
             <PageTitle>Linije</PageTitle>
             <>
                 <GridHint />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={boatData.boatData.lines || ''}
                         columns={columns}
                         getRowId={(row) => row.id}
                         {...rowActions}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

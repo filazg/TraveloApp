@@ -7,6 +7,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
 import { authSliceData, setAuthData } from "../auth/authSlice";
 
+import VisinaTablice from "../../helpers/VisinaTablice";
 // Adrese koje su prešle dopuštene okvire pozivanja API-ja partnera.
 //
 // Granice su iste kao u API-ju, po minuti: prijava 10 po adresi, pozivi bez
@@ -129,7 +130,7 @@ export default function PartnerApiLimitsPage() {
             </Stack>
 
             <Box sx={{ width: "100%", overflowX: "auto" }}>
-                <Box sx={{ height: "68vh", minWidth: 1400 }}>
+                <VisinaTablice sx={{ minWidth: 1400 }}>
                     <DataGrid
                         rows={adrese}
                         columns={columns}
@@ -140,7 +141,7 @@ export default function PartnerApiLimitsPage() {
                         pageSizeOptions={[25, 50, 100]}
                         localeText={{ noRowsLabel: "Nijedna adresa nije prešla dopušteno pozivanje u tom rasponu." }}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
         </Box>
     );

@@ -8,6 +8,7 @@ import { DataGrid } from "@mui/x-data-grid";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { authSliceData, setAuthData } from "../auth/authSlice";
 
+import VisinaTablice from "../../helpers/VisinaTablice";
 const ADMIN_USER = "nfilipec";
 
 const formatDate = (v) => {
@@ -135,7 +136,7 @@ export default function DevicesPage() {
             </Stack>
 
             <Box sx={{ width: "100%", overflowX: "auto" }}>
-                <Box sx={{ height: "72vh", minWidth: 760 }}>
+                <VisinaTablice sx={{ minWidth: 760 }}>
                     <DataGrid
                         rows={prikazani}
                         columns={columns}
@@ -149,7 +150,7 @@ export default function DevicesPage() {
                         pageSizeOptions={[25, 50, 100, 250]}
                         localeText={{ noRowsLabel: "Nijedan uređaj se još nije javio." }}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
         </Box>
     );

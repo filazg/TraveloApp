@@ -13,6 +13,7 @@ import SaopSifraPicker from "../../../../helpers/SaopSifraPicker";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function UsersPage (){
     const dispatch = useDispatch()
     const backofficeData = useSelector(backofficeSliceData)
@@ -237,19 +238,14 @@ export default function UsersPage (){
             <PageTitle>Djelatnici</PageTitle>
             <>
                 <GridHint />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.users || ''}
                         columns={columns}
                         getRowId={(row) => row.id}
                         {...rowActions}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

@@ -10,6 +10,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
 import { authSliceData, setAuthData } from "../auth/authSlice";
 
+import VisinaTablice from "../../helpers/VisinaTablice";
 // Zapis svakog poziva prema AKD-u (SEOP i MOSI) i njihovog odgovora.
 //
 // Zašto postoji: AKD odgovara porukama koje se vide samo na blagajni u trenutku
@@ -220,7 +221,7 @@ export default function AkdLogsPage() {
             </Typography>
 
             <Box sx={{ width: "100%", overflowX: "auto" }}>
-                <Box sx={{ height: "68vh", minWidth: 900 }}>
+                <VisinaTablice sx={{ minWidth: 900 }}>
                     <DataGrid
                         rows={prikazani}
                         columns={columns}
@@ -233,7 +234,7 @@ export default function AkdLogsPage() {
                         pageSizeOptions={[25, 50, 100, 250]}
                         localeText={{ noRowsLabel: "Nema zapisa u tom rasponu." }}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Dialog open={!!detalj} onClose={() => setDetalj(null)} maxWidth="lg" fullWidth>

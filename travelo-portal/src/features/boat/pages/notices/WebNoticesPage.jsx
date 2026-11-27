@@ -8,6 +8,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 // Obavijesti koje web stranica prikazuje posjetiteljima — prekid plovidbe,
 // izmjena plovidbenog reda, radno vrijeme blagajne. Stranica ih povlaci kroz
 // web-sales `/web_page_info`.
@@ -193,7 +194,7 @@ export default function WebNoticesPage({ source = "BOAT" }) {
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
                 <PageTitle>Obavijesti</PageTitle>
                 <GridHint text="Klik na redak — uredi obavijest. Dupli klik — upali/ugasi je. Obavijest se prikazuje na web stranici dok traje razdoblje prikaza." />
-                <Box sx={{ height: "78vh", minWidth: 1150 }}>
+                <VisinaTablice sx={{ minWidth: 1150 }}>
                     <DataGrid
                         rows={rows}
                         columns={columns}
@@ -201,7 +202,7 @@ export default function WebNoticesPage({ source = "BOAT" }) {
                         sx={{ "& .row-inactive": { opacity: 0.5 } }}
                         {...rowActions}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Drawer

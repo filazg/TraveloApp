@@ -40,6 +40,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { inactiveRowClass } from "../../../../helpers/gridRowActions";
 import { buildHarborPairs, cijeneJednakeUObaSmjera } from "./harborPairs";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function TimetablesPage() {
   const dispatch = useDispatch();
   const backofficeData = useSelector(backofficeSliceData);
@@ -676,12 +677,7 @@ export default function TimetablesPage() {
             <Tab value="inactive" label={`Neaktivni (${brojNeaktivnih})`} />
           </Tabs>
           <GridHint />
-          <Box
-            sx={{
-              height: "75vh",
-              minWidth: 1200,
-            }}
-          >
+          <VisinaTablice sx={{ minWidth: 1200 }}>
             <DataGrid
               rows={redoviZaPrikaz}
               columns={columns}
@@ -703,7 +699,7 @@ export default function TimetablesPage() {
 
               }}
             />
-          </Box>  
+          </VisinaTablice>  
         </>
       </Box>
       <Drawer

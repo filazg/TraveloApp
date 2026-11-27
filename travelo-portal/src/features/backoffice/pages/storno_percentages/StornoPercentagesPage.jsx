@@ -8,6 +8,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 // Šifarnik postotaka storniranja. Blagajnik na terminalu bira jednu od ovih
 // vrijednosti umjesto da postotak upisuje slobodno.
 export default function StornoPercentagesPage() {
@@ -107,7 +108,7 @@ export default function StornoPercentagesPage() {
             <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
                 <PageTitle>Postotci storniranja</PageTitle>
                 <GridHint text="Klik na redak — uredi postotak. Dupli klik — aktiviraj/deaktiviraj. Neaktivni se ne nude blagajniku." />
-                <Box sx={{ height: "80vh", minWidth: 800 }}>
+                <VisinaTablice sx={{ minWidth: 800 }}>
                     <DataGrid
                         rows={rows}
                         columns={columns}
@@ -116,7 +117,7 @@ export default function StornoPercentagesPage() {
                         sx={{ "& .row-inactive": { opacity: 0.5 } }}
                         {...rowActions}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Drawer

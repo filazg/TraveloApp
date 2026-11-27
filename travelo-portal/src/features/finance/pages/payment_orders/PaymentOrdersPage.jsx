@@ -31,6 +31,7 @@ import PaymentOrderDetailsDialog from "./PaymentOrderDetailsDialog";
 import { PROVIDERI, jeSepa } from "./providers";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
 // Datumi dolaze iz baze u ISO obliku; prikazuje se lokalno, bez sekundi.
 const fmtDateTime = (v) => {
@@ -151,7 +152,7 @@ export default function PaymentOrdersPage() {
                 <Alert severity="error" sx={{ mb: 1 }}>{paymentOrdersError || nalogError}</Alert>
             )}
 
-            <Box sx={{ height: "60vh" }}>
+            <VisinaTablice>
                 <DataGrid
                     rows={paymentOrders}
                     getRowId={(r) => r.payment_order_uuid}
@@ -166,7 +167,7 @@ export default function PaymentOrdersPage() {
                     pageSizeOptions={[25, 50, 100]}
                     sx={{ "& .MuiDataGrid-row": { cursor: "pointer" } }}
                 />
-            </Box>
+            </VisinaTablice>
 
             <Dialog open={noviOpen} onClose={() => setNoviOpen(false)} fullWidth maxWidth="xs">
                 <DialogTitle>Novi nalog — {provider.label}</DialogTitle>

@@ -13,6 +13,7 @@ import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function HolidaysPage (){
     const dispatch = useDispatch()
     const backofficeData = useSelector(backofficeSliceData)
@@ -118,19 +119,14 @@ export default function HolidaysPage (){
             <PageTitle>Praznici</PageTitle>
             <>
                 <GridHint text="Klik na redak — uredi praznik. Dupli klik — aktiviraj/deaktiviraj. Neaktivni se ne primjenjuju u voznom redu." />
-                <Box
-                    sx={{
-                        height:"80vh",
-                        minWidth: 1200
-                    }}
-                >
+                <VisinaTablice sx={{ minWidth: 1200 }}>
                     <DataGrid
                         rows={backofficeData.backofficeData.holidays || ''}
                         columns={columns}
                         getRowId={(row) => row.id}
                         {...rowActions}
                     />
-                </Box>                
+                </VisinaTablice>                
             </>
         </Box>    
             <Drawer

@@ -9,6 +9,7 @@ import GridHint from "../../../../helpers/GridHint";
 import { useRowClickActions } from "../../../../helpers/gridRowActions";
 import PageTitle from "../../../../helpers/PageTitle";
 
+import VisinaTablice from "../../../../helpers/VisinaTablice";
 export default function RegionsPage() {
     const dispatch = useDispatch();
     const boatData = useSelector(boatSliceData);
@@ -65,14 +66,14 @@ export default function RegionsPage() {
                     <GridHint withToggle={false} />
                     <Chip label={`${rows.length}`} size="small" />
                 </Stack>
-                <Box sx={{ height: "80vh", minWidth: 700 }}>
+                <VisinaTablice sx={{ minWidth: 700 }}>
                     <DataGrid
                         rows={rows}
                         columns={columns}
                         getRowId={(r) => r.id}
                         {...rowActions}
                     />
-                </Box>
+                </VisinaTablice>
             </Box>
 
             <Stack sx={{ width: "96%", ml: 1, mt: 1 }} alignItems="flex-start">

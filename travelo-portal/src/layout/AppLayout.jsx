@@ -47,7 +47,8 @@ export default function AppLayout() {
     <Box sx={{ minHeight: "100vh", width: "100%", maxWidth: "100vw", overflowX: "hidden", display: "flex", flexDirection: "column" }}>
       <Topbar />
       <Box sx={{ flex: 1, minWidth: 0, overflowX: "auto", px: { xs: 1, sm: 3 }, py: { xs: 1, sm: 3 } }}>
-        <Stack alignItems="center" sx={{ width: "100%", minWidth: 0 }}>
+        {/* data-fill-root: kraj sadržaja stranice, do kojeg helpers/VisinaTablice mjeri. */}
+        <Stack data-fill-root alignItems="center" sx={{ width: "100%", minWidth: 0 }}>
           <Outlet />
         </Stack>
       </Box>
