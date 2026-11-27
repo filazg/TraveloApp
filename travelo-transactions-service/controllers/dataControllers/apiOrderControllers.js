@@ -8,7 +8,8 @@ const { reserveBookings, releaseBookings } = require("../../helpers/bookingClien
 const { izCijeneBezPdv } = require("../../helpers/provizija");
 const { saljeBezPdva } = require("../../helpers/partneri");
 
-const randomTicketCode = () => crypto.randomBytes(8).toString("hex");
+// Broj karte kao u ostalim kanalima: 12 znakova, provjereno da nije zauzet.
+const { jedinstvenBroj } = require("../../helpers/ticketCode");
 
 const fetchRoute = async (route_uuid) => {
     const coreConfig = await getCoreServiceConfigData();
@@ -138,7 +139,7 @@ const apiConfirmOrderController = async (req, res) => {
             const qty = parseInt(item.quantity, 10) || 0;
             for (let i = 0; i < qty; i++) {
                 const ticket_uuid = crypto.randomUUID().replace(/-/g, "");
-                const ticket_code = randomTicketCode();
+                const ticket_code = await jedinstvenBroj(TicketsModel);
                 const ticketRow = {
                     ticket_uuid,
                     ticket_code,
