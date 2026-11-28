@@ -267,11 +267,14 @@ export const autoCloseStaleShiftThunk = createAsyncThunk(
         const granica = granicaZatvaranja(open.shift_start);
         if (granica > new Date()) return { closed: false };
 
-        await dispatch(closeShiftThunk({
+        const res = await dispatch(closeShiftThunk({
             remark: 'Automatski zatvorena u 01:00',
             shift_end: granica.toISOString(),
         }));
-        return { closed: true, shift_uuid: open.shift_uuid };
+        if (res.meta.requestStatus !== 'fulfilled') return { closed: false };
+        // Zatvorena smjena ide natrag radi ispisa zaključka, a granica da se
+        // zna je li operater bio prijavljen kad je prošla.
+        return { closed: true, shift_uuid: open.shift_uuid, shift: res.payload, granica: granica.toISOString() };
     }
 );
 

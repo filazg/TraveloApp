@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors } from '../theme/colors';
 import { authData, autoPairThunk, logoutOperator, restoreTokenThunk, setSessionExpired } from '../store/slices/authSlice';
@@ -10,6 +10,7 @@ import { startSyncStream, stopSyncStream } from '../api/syncStream';
 import { autoCloseStaleShiftThunk, loadCurrentOpenThunk, loadRecentShiftsThunk, shiftsData, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
 import { syncPendingSalesThunk } from '../store/slices/salesSlice';
 import { posaljiKopije } from '../services/ticketCopies';
+import { printShiftReport } from '../device/printSale';
 import { posaljiPokusajeStorna } from '../services/stornoRok';
 import { pruneValidationLog } from '../db/repo';
 import { refreshOpenVoyageTicketsThunk, syncPendingValidationsThunk } from '../store/slices/validationSlice';
@@ -153,27 +154,61 @@ export default function AppNavigator() {
         dispatch(syncPendingShiftsThunk());
     }, [sync.hydrated, auth.operator, sync.basicData, dispatch]);
 
+    // Trenutak prijave operatera — automatsko zatvaranje po njemu zna je li
+    // granica od 01:00 prošla dok je operater bio prijavljen ili prije prijave.
+    const prijavaRef = useRef(null);
+    useEffect(() => {
+        prijavaRef.current = auth.operator ? Date.now() : null;
+    }, [auth.operator]);
+    const zatvaranjeRef = useRef(false);
+
     // Smjena se ne prenosi u sljedeći dan — ono što u 01:00 još stoji otvoreno
     // zatvara se samo. Provjerava se pri pokretanju i povratku u prvi plan, jer
     // je uređaj preko noći najčešće ugašen ili uspavan, pa granica prođe dok
     // aplikacija ne radi. Uz to periodično, za slučaj da ostane upaljen.
     useEffect(() => {
         if (!sync.hydrated || !auth.operator || !sync.basicData) return;
-        // Nakon automatskog zatvaranja vrijedi isto kao kod ručnog: zaostalo
-        // ode u sustav, podaci se osvježe za sljedeću smjenu, a operater se
-        // odjavljuje — uređaj ujutro dočeka prijavni ekran, ne tuđu smjenu.
+        // Nakon automatskog zatvaranja vrijedi isto kao kod ručnog: ispiše se
+        // zaključak smjene, zaostalo ode u sustav i podaci se osvježe.
+        // Odjava ovisi o tome kad je granica prošla:
+        //  - operater je bio prijavljen preko granice (uređaj ostao upaljen) —
+        //    odjavljuje se, uređaj ujutro dočeka prijavni ekran, ne tuđu smjenu;
+        //  - smjena je zatečena otvorena tek pri prijavi (aplikacija ugašena ili
+        //    odjava bez zatvaranja smjene) — operater se upravo prijavio i ostaje
+        //    prijavljen; dobiva poruku i ispis umjesto da ga aplikacija izbaci.
         const provjeri = async () => {
-            const res = await dispatch(autoCloseStaleShiftThunk());
-            if (!res?.payload?.closed) return;
+            if (zatvaranjeRef.current) return;
+            zatvaranjeRef.current = true;
             try {
-                await dispatch(syncPendingSalesThunk());
-                await dispatch(syncPendingShiftsThunk());
-                await dispatch(syncAllThunk());
-            } catch (e) {
-                // Mreža zna biti nedostupna — zaostalo ostaje lokalno i ode
-                // pri sljedećoj prilici; odjava se zbog toga ne zaustavlja.
+                const res = await dispatch(autoCloseStaleShiftThunk());
+                const p = res?.payload;
+                if (!p?.closed) return;
+                const odjavi = !!prijavaRef.current && new Date(p.granica).getTime() > prijavaRef.current;
+                try {
+                    await printShiftReport({ shift: p.shift, basicData: sync.basicData });
+                } catch (e) {
+                    Alert.alert('Ispis', 'Smjena je automatski zatvorena, ali ispis zaključka nije uspio. Može se ponoviti u Smjenama.');
+                }
+                try {
+                    await dispatch(syncPendingSalesThunk());
+                    await dispatch(syncPendingShiftsThunk());
+                    await dispatch(syncAllThunk());
+                } catch (e) {
+                    // Mreža zna biti nedostupna — zaostalo ostaje lokalno i ode
+                    // pri sljedećoj prilici; odjava se zbog toga ne zaustavlja.
+                }
+                if (odjavi) {
+                    dispatch(logoutOperator());
+                } else {
+                    dispatch(loadRecentShiftsThunk());
+                    Alert.alert(
+                        'Smjena zatvorena',
+                        'Prethodna smjena ostala je otvorena pa je automatski zatvorena u 01:00. Zaključak smjene je ispisan. Za prodaju otvorite novu smjenu.',
+                    );
+                }
+            } finally {
+                zatvaranjeRef.current = false;
             }
-            dispatch(logoutOperator());
         };
         provjeri();
         const timer = setInterval(provjeri, 5 * 60 * 1000);
