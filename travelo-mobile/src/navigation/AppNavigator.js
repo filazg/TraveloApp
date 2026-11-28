@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { Alert, AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors } from '../theme/colors';
 import { authData, autoPairThunk, logoutOperator, restoreTokenThunk, setSessionExpired } from '../store/slices/authSlice';
 import { naIstekSesije } from '../api/sessionEvents';
 import SessionExpiredModal from '../components/SessionExpiredModal';
-import { syncBasicDataThunk, syncTransportDataThunk, syncAllThunk, syncData, hydrateFromDbThunk } from '../store/slices/syncSlice';
+import { syncBasicDataThunk, syncTransportDataThunk, syncData, hydrateFromDbThunk } from '../store/slices/syncSlice';
 import { startSyncStream, stopSyncStream } from '../api/syncStream';
 import { autoCloseStaleShiftThunk, loadCurrentOpenThunk, loadRecentShiftsThunk, shiftsData, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
 import { syncPendingSalesThunk } from '../store/slices/salesSlice';
@@ -26,6 +26,8 @@ import ShiftsScreen from '../screens/ShiftsScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
 import SaleScreen from '../screens/SaleScreen';
 import LoadingOverlay from '../components/LoadingOverlay';
+import { posaljiIOsvjeziUPozadini } from '../services/nakonZatvaranjaSmjene';
+import { poruka } from '../components/AppDialog';
 
 // Koliko često terminal sam pokušava gurnuti zaostale prodaje.
 const SYNC_RETRY_MS = 2 * 60 * 1000;
@@ -177,16 +179,9 @@ export default function AppNavigator() {
                 try {
                     await printShiftReport({ shift: p.shift, basicData: sync.basicData });
                 } catch (e) {
-                    Alert.alert('Ispis', 'Smjena je automatski zatvorena, ali ispis zaključka nije uspio. Može se ponoviti u Smjenama.');
+                    poruka('Ispis', 'Smjena je automatski zatvorena, ali ispis zaključka nije uspio. Može se ponoviti u Smjenama.');
                 }
-                try {
-                    await dispatch(syncPendingSalesThunk());
-                    await dispatch(syncPendingShiftsThunk());
-                    await dispatch(syncAllThunk());
-                } catch (e) {
-                    // Mreža zna biti nedostupna — zaostalo ostaje lokalno i ode
-                    // pri sljedećoj prilici; odjava se zbog toga ne zaustavlja.
-                }
+                posaljiIOsvjeziUPozadini(dispatch);
                 dispatch(logoutOperator());
             } finally {
                 zatvaranjeRef.current = false;

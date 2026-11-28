@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    Alert,
     KeyboardAvoidingView,
     NativeModules,
     Platform,
@@ -15,15 +14,16 @@ import { useDispatch, useSelector } from 'react-redux';
 import bcrypt from 'bcryptjs';
 import { authData, setOperator } from '../store/slices/authSlice';
 import { reportDeviceVersion } from '../api/client';
-import { syncAllThunk, syncBasicDataThunk, syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
-import { closeStaleShiftBeforeLoginThunk, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
-import { syncPendingSalesThunk } from '../store/slices/salesSlice';
+import { syncBasicDataThunk, syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
+import { closeStaleShiftBeforeLoginThunk } from '../store/slices/shiftsSlice';
 import { printShiftReport } from '../device/printSale';
 import { colors, shadows } from '../theme/colors';
 import pkg from '../../package.json';
 import BrandMark from '../components/BrandMark';
 import ServiceMenu from '../components/ServiceMenu';
 import LoadingOverlay from '../components/LoadingOverlay';
+import { posaljiIOsvjeziUPozadini } from '../services/nakonZatvaranjaSmjene';
+import { poruka } from '../components/AppDialog';
 
 // Native bcrypt verifier (Kotlin jbcrypt) — ~50-100ms umjesto 0.5-1.5s za pure-JS bcryptjs.
 // Fallback na bcryptjs ako native modul nije dostupan (npr. starije instalacije bez rebuildanog APK-a).
@@ -78,18 +78,11 @@ export default function OperatorLoginScreen() {
                         ispisano = false;
                     }
                 }
-                setZatvaranje('Slanje podataka');
-                try {
-                    await dispatch(syncPendingSalesThunk());
-                    await dispatch(syncPendingShiftsThunk());
-                    await dispatch(syncAllThunk());
-                } catch (e) {
-                    // Bez mreže zaostalo ostaje lokalno i ode pri sljedećoj prilici.
-                }
+                posaljiIOsvjeziUPozadini(dispatch);
             } finally {
                 setZatvaranje('');
             }
-            Alert.alert(
+            poruka(
                 'Smjena zatvorena',
                 'Prethodna smjena ostala je otvorena pa je automatski zatvorena u 01:00. '
                 + (ispisano ? 'Zaključak smjene je ispisan.' : 'Ispis zaključka nije uspio, može se ponoviti u Smjenama.')
@@ -105,7 +98,7 @@ export default function OperatorLoginScreen() {
     const onLogin = async () => {
         if (loggingIn) return;
         if (!sync.users?.length) {
-            Alert.alert('Prijava', 'Nema sinkroniziranih operatera.');
+            poruka('Prijava', 'Nema sinkroniziranih operatera.');
             return;
         }
         setLoggingIn(true);
@@ -116,7 +109,7 @@ export default function OperatorLoginScreen() {
                 const c = String(code || '').trim();
                 const user = sync.users.find((x) => String(x.user_code ?? '').trim() === c && c !== '');
                 if (!user) {
-                    Alert.alert('Prijava', 'Neispravna šifra.');
+                    poruka('Prijava', 'Neispravna šifra.');
                     return;
                 }
                 await udi(user);
@@ -127,12 +120,12 @@ export default function OperatorLoginScreen() {
             const u = String(username || '').trim().toLowerCase();
             const user = sync.users.find((x) => String(x.user_username || '').trim().toLowerCase() === u);
             if (!user) {
-                Alert.alert('Prijava', 'Pogrešno korisničko ime ili lozinka.');
+                poruka('Prijava', 'Pogrešno korisničko ime ili lozinka.');
                 return;
             }
             const ok = await verifyPassword(password, user.user_password);
             if (!ok) {
-                Alert.alert('Prijava', 'Pogrešno korisničko ime ili lozinka.');
+                poruka('Prijava', 'Pogrešno korisničko ime ili lozinka.');
                 return;
             }
             await udi(user);
@@ -167,7 +160,7 @@ export default function OperatorLoginScreen() {
         // Ručno osvježavanje je do sada tiho padalo, pa je izgledalo kao da su
         // podaci povučeni iako uređaj nije ni došao do poslužitelja.
         if (res.meta.requestStatus !== 'fulfilled' || transport.meta.requestStatus !== 'fulfilled') {
-            Alert.alert(
+            poruka(
                 'Osvježavanje',
                 'Podaci nisu osvježeni — nema veze s poslužiteljem. Radi se sa zadnjim spremljenim podacima.',
             );

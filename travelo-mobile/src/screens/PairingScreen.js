@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-    Alert,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -17,6 +16,7 @@ import { DEFAULT_GATEWAY_URL } from '../api/config';
 import { storage } from '../api/client';
 import { colors, shadows } from '../theme/colors';
 import LoadingOverlay from '../components/LoadingOverlay';
+import { poruka } from '../components/AppDialog';
 
 export default function PairingScreen() {
     const dispatch = useDispatch();
@@ -33,7 +33,7 @@ export default function PairingScreen() {
 
     useEffect(() => {
         if (auth.error) {
-            Alert.alert('Pairing', auth.error, [
+            poruka('Pairing', auth.error, [
                 { text: 'OK', onPress: () => dispatch(clearError()) },
             ]);
         }
@@ -47,7 +47,7 @@ export default function PairingScreen() {
         dispatch(allowAutoPair());
         const res = await dispatch(autoPairThunk());
         if (res.payload?.mode !== 'auto') {
-            Alert.alert('Uparivanje', 'Uređaj nije označen za automatsko uparivanje. Upišite TID i OTP.');
+            poruka('Uparivanje', 'Uređaj nije označen za automatsko uparivanje. Upišite TID i OTP.');
         }
     };
 

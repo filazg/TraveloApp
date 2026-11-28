@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { store } from './src/store/store';
 import AppNavigator from './src/navigation/AppNavigator';
+import { AppDialogHost } from './src/components/AppDialog';
 import { reportDeviceVersion } from './src/api/client';
 
 export default function App() {
@@ -16,6 +17,8 @@ export default function App() {
     return (
         <Provider store={store}>
             <AppNavigator />
+            {/* Poruke i potvrde (poruka(...)) iznad svih ekrana. */}
+            <AppDialogHost />
         </Provider>
     );
 }

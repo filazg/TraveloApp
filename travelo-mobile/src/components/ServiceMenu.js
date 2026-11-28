@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-    Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Switch, NativeModules,
+    Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch, NativeModules,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { authData, unpairTerminalThunk } from '../store/slices/authSlice';
@@ -14,6 +14,7 @@ import { ucitajIzracunOstatka, spremiIzracunOstatka } from '../services/izracunO
 import { SOFTPOS_PROVIDERS, ucitajSoftposProvider, spremiSoftposProvider, providerPoPaketu, ucitajIspisZaTrgovca, spremiIspisZaTrgovca } from '../services/softposProvider';
 import { colors } from '../theme/colors';
 import LoadingOverlay from './LoadingOverlay';
+import { poruka } from './AppDialog';
 
 const { SevenPay } = NativeModules;
 
@@ -86,7 +87,7 @@ export default function ServiceMenu({ visible, onClose }) {
                 dispatch(syncPendingShiftsThunk()),
                 dispatch(syncPendingValidationsThunk()),
             ]);
-            Alert.alert('Servis', 'Slanje nespremljenih dokumenata je pokrenuto.');
+            poruka('Servis', 'Slanje nespremljenih dokumenata je pokrenuto.');
         } finally {
             setRadi(false);
         }
@@ -110,7 +111,7 @@ export default function ServiceMenu({ visible, onClose }) {
     };
 
     const ukloniUparivanje = () => {
-        Alert.alert(
+        poruka(
             'Ukloni uparivanje',
             'Uređaj će se odspojiti i tražiti ponovno uparivanje. Lokalni podaci (prodaje) ostaju. Nastaviti?',
             [

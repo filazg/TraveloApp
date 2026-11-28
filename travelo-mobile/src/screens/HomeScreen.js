@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { authData, logoutOperator } from '../store/slices/authSlice';
 import { syncData } from '../store/slices/syncSlice';
@@ -17,6 +17,7 @@ import {
     sunmiPrinterAvailable,
 } from '../device/printer';
 import { colors, shadows } from '../theme/colors';
+import { poruka } from '../components/AppDialog';
 
 export default function HomeScreen() {
     const dispatch = useDispatch();
@@ -28,7 +29,7 @@ export default function HomeScreen() {
 
     const printTest = async () => {
         if (!sunmiPrinterAvailable) {
-            Alert.alert('Printer', 'Sunmi printer nije dostupan na ovom uređaju.');
+            poruka('Printer', 'Sunmi printer nije dostupan na ovom uređaju.');
             return;
         }
         setPrinting(true);
@@ -61,7 +62,7 @@ export default function HomeScreen() {
             await lineWrap(3);
             try { await cutPaper(); } catch (_) { /* V2s doesn't always support cut */ }
         } catch (e) {
-            Alert.alert('Printer greška', String(e?.message || e));
+            poruka('Printer greška', String(e?.message || e));
         } finally {
             setPrinting(false);
         }

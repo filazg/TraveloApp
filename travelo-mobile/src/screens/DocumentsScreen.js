@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import {
-    Alert, FlatList, Modal, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+import { FlatList, Modal, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { resetSection } from '../store/slices/navSlice';
@@ -17,6 +16,7 @@ import { buildLocalStorno } from '../store/localSale';
 import { ucitajSlobodnoStorniranje, polazakZaRok, ocijeniRok, prijaviPokusajeIzvanRoka } from '../services/stornoRok';
 import { colors, shadows, layout } from '../theme/colors';
 import HomeButton from '../components/HomeButton';
+import { poruka } from '../components/AppDialog';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 const fmtDt = (iso) => {
@@ -159,7 +159,7 @@ export default function DocumentsScreen() {
                 isReprint: true,
             });
         } catch (e) {
-            Alert.alert('Greška ispisa', e?.message || String(e));
+            poruka('Greška ispisa', e?.message || String(e));
         } finally {
             setPrinting(false);
         }
@@ -180,16 +180,16 @@ export default function DocumentsScreen() {
         const r = invoiceRaw(selected);
         // Storno račun NE može biti dalje storniran (vidi memoriju "Pravila storna").
         if (selected.is_storno || r.is_storno) {
-            Alert.alert('Storno', 'Storno račun se ne može dalje stornirati.');
+            poruka('Storno', 'Storno račun se ne može dalje stornirati.');
             return;
         }
         if (selected.is_canceled || r.invoice_canceled) {
-            Alert.alert('Storno', 'Račun je već storniran.');
+            poruka('Storno', 'Račun je već storniran.');
             return;
         }
         const stillActive = detailTickets.filter((t) => !t.is_canceled);
         if (!stillActive.length) {
-            Alert.alert('Storno', 'Sve karte su već stornirane.');
+            poruka('Storno', 'Sve karte su već stornirane.');
             return;
         }
         const rokovi = await ocijeniRokove(stillActive);
@@ -203,7 +203,7 @@ export default function DocumentsScreen() {
             salesRoutes: sync.salesRoutes,
         }).catch(() => {});
         if (!uRoku.length) {
-            Alert.alert('Storno', rokovi[stillActive[0].ticket_uuid]?.reason || 'Rok za storno je istekao.');
+            poruka('Storno', rokovi[stillActive[0].ticket_uuid]?.reason || 'Rok za storno je istekao.');
             return;
         }
         const initial = {};
@@ -228,18 +228,18 @@ export default function DocumentsScreen() {
 
     const submitStorno = async () => {
         const ticketUuids = Object.keys(stornoTicketUuids).filter((u) => stornoTicketUuids[u]);
-        if (!ticketUuids.length) { Alert.alert('Storno', 'Odaberite barem jednu kartu.'); return; }
+        if (!ticketUuids.length) { poruka('Storno', 'Odaberite barem jednu kartu.'); return; }
         const pct = Math.max(0, Math.min(100, parseFloat(stornoPct) || 0));
-        if (pct <= 0) { Alert.alert('Storno', 'Odaberite postotak povrata.'); return; }
+        if (pct <= 0) { poruka('Storno', 'Odaberite postotak povrata.'); return; }
         // Postotak mora biti jedan od ponuđenih — slobodan upis više nije dopušten,
         // pa ni vrijednost koja bi ostala iz nekog ranijeg stanja.
         if (!stornoPercentages.some((p) => p.value === pct)) {
-            Alert.alert('Storno', 'Odabrani postotak nije u šifarniku. Osvježite podatke i pokušajte ponovno.');
+            poruka('Storno', 'Odabrani postotak nije u šifarniku. Osvježite podatke i pokušajte ponovno.');
             return;
         }
-        if (!stornoPaymentUuid) { Alert.alert('Storno', 'Odaberite način povrata.'); return; }
+        if (!stornoPaymentUuid) { poruka('Storno', 'Odaberite način povrata.'); return; }
         const terminalUuid = sync.basicData?.billing_device_uuid;
-        if (!terminalUuid) { Alert.alert('Storno', 'Nije postavljen naplatni uređaj.'); return; }
+        if (!terminalUuid) { poruka('Storno', 'Nije postavljen naplatni uređaj.'); return; }
         const rokovi = await ocijeniRokove(detailTickets.filter((t) => stornoTicketUuids[t.ticket_uuid]));
         const izvanRoka = Object.values(rokovi).find((r) => r.allowed === false);
         if (izvanRoka) {
@@ -253,7 +253,7 @@ export default function DocumentsScreen() {
                 },
             ).catch(() => {});
             setStornoRokovi((m) => ({ ...m, ...rokovi }));
-            Alert.alert('Storno', izvanRoka.reason);
+            poruka('Storno', izvanRoka.reason);
             return;
         }
 
@@ -288,7 +288,7 @@ export default function DocumentsScreen() {
             }, { timeout: 10000 });
             const provjera = resp.data?.data ?? resp.data ?? {};
             if (provjera.allowed === false) {
-                Alert.alert('Storno', provjera.message || 'Karta je validirana na ukrcaju — storno nije moguć.');
+                poruka('Storno', provjera.message || 'Karta je validirana na ukrcaju — storno nije moguć.');
                 return;
             }
         } catch (e) {
@@ -439,7 +439,7 @@ export default function DocumentsScreen() {
             // pregledu se vidi po oznakama STORNO / STORNIRAN.
         } catch (e) {
             const msg = e?.response?.data?.data?.message || e?.message || 'Greška u stornu';
-            Alert.alert('Greška', msg);
+            poruka('Greška', msg);
         } finally {
             setStornoSubmitting(false);
         }
@@ -451,9 +451,9 @@ export default function DocumentsScreen() {
             await refresh();
             const reasons = (r.skipReasons || []).join('\n');
             const msg = `Poslano: ${r.pushed}, ostalo: ${r.remaining}` + (reasons ? `\n\nRazlog:\n${reasons}` : '');
-            Alert.alert('Sinkronizacija', msg);
+            poruka('Sinkronizacija', msg);
         } catch (e) {
-            Alert.alert('Greška', e?.message || 'Sinkronizacija nije uspjela');
+            poruka('Greška', e?.message || 'Sinkronizacija nije uspjela');
         }
     };
 

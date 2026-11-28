@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     Keyboard,
     Modal,
     SafeAreaView,
@@ -73,6 +72,7 @@ import { colors, shadows, layout } from '../theme/colors';
 import CashChangeModal from '../components/CashChangeModal';
 import { ucitajIzracunOstatka, jeGotovina } from '../services/izracunOstatka';
 import LoadingOverlay from '../components/LoadingOverlay';
+import { poruka } from '../components/AppDialog';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 
@@ -986,15 +986,15 @@ export default function SaleScreen() {
     // Otvara modal s izborom plaćanja i podacima kupca.
     const onIssue = () => {
         if (!matchingRoute) {
-            Alert.alert('Prodaja', 'Nema rute za odabrane luke.');
+            poruka('Prodaja', 'Nema rute za odabrane luke.');
             return;
         }
         if (!sync.basicData?.billing_device_uuid) {
-            Alert.alert('Prodaja', 'Nedostaje podatak o naplatnom uređaju (basic_data).');
+            poruka('Prodaja', 'Nedostaje podatak o naplatnom uređaju (basic_data).');
             return;
         }
         if (!(sync.paymentMethods || []).length) {
-            Alert.alert('Prodaja', 'Nema sinkroniziranih načina plaćanja.');
+            poruka('Prodaja', 'Nema sinkroniziranih načina plaćanja.');
             return;
         }
         if (!anyQty) return;
@@ -1091,12 +1091,12 @@ export default function SaleScreen() {
             if (!payRes.ok) {
                 setPrinting(false);
                 setPrintingLabel('');
-                Alert.alert('Kartično plaćanje', payRes.message || 'Naplata nije uspjela.');
+                poruka('Kartično plaćanje', payRes.message || 'Naplata nije uspjela.');
                 return;
             }
             cardPaymentDetails = payRes.details || null;
         } else if (cardProvider) {
-            Alert.alert('Kartično plaćanje', `Sredstvo "${pm.name}" naplaćuje ${cardProvider}, što terminal ne podržava.`);
+            poruka('Kartično plaćanje', `Sredstvo "${pm.name}" naplaćuje ${cardProvider}, što terminal ne podržava.`);
             return;
         }
 
@@ -1150,7 +1150,7 @@ export default function SaleScreen() {
                 // izdan i spremljen, pa se prodaja ne prekida — ali operater
                 // mora znati da papir nije izasao.
                 if (!ispisano) {
-                    Alert.alert('Ispis nije uspio', 'Račun je izdan i spremljen. Provjerite papir i ispišite kopiju iz Dokumenata.');
+                    poruka('Ispis nije uspio', 'Račun je izdan i spremljen. Provjerite papir i ispišite kopiju iz Dokumenata.');
                 }
                 setQtyByType({});
                 setExtraQty({});
@@ -1162,7 +1162,7 @@ export default function SaleScreen() {
                 // netko ručno pošalje iz Dokumenata.
                 dispatch(syncPendingSalesThunk());
             } else {
-                Alert.alert('Greška', res.payload?.message || 'Izdavanje nije uspjelo');
+                poruka('Greška', res.payload?.message || 'Izdavanje nije uspjelo');
             }
         } finally {
             setPrinting(false);

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-    Alert,
     SafeAreaView,
     ScrollView,
     StyleSheet,
@@ -15,7 +14,6 @@ import {
     shiftsData,
     openShiftThunk,
     closeShiftThunk,
-    syncPendingShiftsThunk,
     previewCloseShiftThunk,
     loadCurrentOpenThunk,
     loadRecentShiftsThunk,
@@ -23,13 +21,14 @@ import {
     computeShiftBreakdown,
 } from '../store/slices/shiftsSlice';
 import { loadInvoicesForShift } from '../db/repo';
-import { syncAllThunk, syncData } from '../store/slices/syncSlice';
-import { syncPendingSalesThunk } from '../store/slices/salesSlice';
+import { syncData } from '../store/slices/syncSlice';
 import { logoutOperator } from '../store/slices/authSlice';
 import { printShiftReport } from '../device/printSale';
 import { colors, shadows, layout } from '../theme/colors';
 import HomeButton from '../components/HomeButton';
 import LoadingOverlay from '../components/LoadingOverlay';
+import { posaljiIOsvjeziUPozadini } from '../services/nakonZatvaranjaSmjene';
+import { poruka } from '../components/AppDialog';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 const fmtTime = (iso) => {
@@ -64,7 +63,7 @@ export default function ShiftsScreen() {
         const res = await dispatch(openShiftThunk());
         setBusy(false);
         if (res.meta.requestStatus !== 'fulfilled') {
-            Alert.alert('Greška', res.payload?.message || 'Otvaranje smjene nije uspjelo');
+            poruka('Greška', res.payload?.message || 'Otvaranje smjene nije uspjelo');
             return;
         }
         // Smjena se otvara da bi se krenulo prodavati, pa se odmah ide na
@@ -106,12 +105,12 @@ export default function ShiftsScreen() {
         try {
             await printShiftReport({ shift, basicData: sync.basicData, isReprint: true });
         } catch (e) {
-            Alert.alert('Ispis', 'Ispis kopije nije uspio.');
+            poruka('Ispis', 'Ispis kopije nije uspio.');
         }
     };
 
     const handleCloseConfirm = () => {
-        Alert.alert(
+        poruka(
             'Zatvori smjenu?',
             'Smjena će biti zaključena i poslana u sustav. Ova akcija se ne može poništiti.',
             [
@@ -130,27 +129,15 @@ export default function ShiftsScreen() {
                             try {
                                 await printShiftReport({ shift: res.payload, basicData: sync.basicData });
                             } catch (e) {
-                                Alert.alert('Ispis', 'Smjena je zatvorena, ali ispis nije uspio.');
+                                poruka('Ispis', 'Smjena je zatvorena, ali ispis nije uspio.');
                             }
-                            // Zatvaranje smjene je kraj rada na uređaju: prvo se
-                            // gura sve što je ostalo lokalno, pa se povlače svježi
-                            // podaci za sljedeću smjenu, i tek onda odjava.
-                            // Redoslijed je bitan — odjava prekida ekran, a slanje
-                            // zaostalog mora proći prije toga.
-                            setBusy('Slanje podataka');
-                            try {
-                                await dispatch(syncPendingSalesThunk());
-                                await dispatch(syncPendingShiftsThunk());
-                                await dispatch(syncAllThunk());
-                            } catch (e) {
-                                // Mreža zna pasti — zaostalo ostaje lokalno i ode
-                                // pri sljedećoj prilici, odjava se zbog toga ne
-                                // zaustavlja.
-                            }
-                            setBusy(false);
+                            // Zatvaranje smjene je kraj rada na uređaju: zaostalo
+                            // se šalje i podaci osvježavaju u pozadini, a operater
+                            // se odmah odjavljuje.
+                            posaljiIOsvjeziUPozadini(dispatch);
                             dispatch(logoutOperator());
                         } else {
-                            Alert.alert('Greška', res.payload?.message || 'Zatvaranje nije uspjelo');
+                            poruka('Greška', res.payload?.message || 'Zatvaranje nije uspjelo');
                         }
                     },
                 },
