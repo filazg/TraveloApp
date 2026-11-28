@@ -75,11 +75,15 @@ export default function AppNavigator() {
     useEffect(() => {
         const sub = AppState.addEventListener('change', (state) => {
             if (state !== 'active') return;
-            if (auth.token || auth.autoPairing || auth.autoPairSuppressed) return;
+            // Dok traje pokretanje token još nije pročitan iz baze, pa je
+            // auth.token prazan i kod uparenog uređaja. Prijelaz u "active"
+            // stiže baš tada — bez ovog uvjeta svako pokretanje slalo je
+            // uparivanje po serijskom broju i prepisivalo ručno upareni TID.
+            if (auth.booting || auth.token || auth.autoPairing || auth.autoPairSuppressed) return;
             dispatch(autoPairThunk());
         });
         return () => sub.remove();
-    }, [auth.token, auth.autoPairing, auth.autoPairSuppressed, dispatch]);
+    }, [auth.booting, auth.token, auth.autoPairing, auth.autoPairSuppressed, dispatch]);
 
     // Podaci o operaterima (šifre, lozinke, dozvole) mijenjaju se u portalu, a
     // terminal ih samo povlači. Zato pri svakom pokretanju povučemo basic_data i

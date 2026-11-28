@@ -10,6 +10,14 @@ import { getDeviceSerialNumber } from '../../device/printer';
 export const autoPairThunk = createAsyncThunk(
     'auth/autoPair',
     async (_, { rejectWithValue }) => {
+        // Uređaj koji je već uparen ne smije se preupariti po serijskom broju:
+        // odgovor bi prepisao spremljeni TID i token TID-om iz portala (onim
+        // uz koji je upisan SN), pa bi ručno uparen uređaj tiho prešao na
+        // drugi naplatni uređaj, a njegove otvorene smjene ostale pod starim.
+        const postojeci = await storage.getToken();
+        if (postojeci) {
+            return { mode: 'existing', serial: null, token: postojeci, tid: (await storage.getTid()) || null };
+        }
         const serial = await getDeviceSerialNumber();
         if (!serial) return { mode: 'manual', serial: null, tid: null };
         try {
@@ -157,7 +165,7 @@ const authSlice = createSlice({
                 s.autoPairing = false;
                 s.autoPairChecked = true;
                 s.serial = a.payload.serial;
-                if (a.payload.mode === 'auto') {
+                if (a.payload.mode === 'auto' || a.payload.mode === 'existing') {
                     s.token = a.payload.token;
                     s.tid = a.payload.tid;
                 } else {
