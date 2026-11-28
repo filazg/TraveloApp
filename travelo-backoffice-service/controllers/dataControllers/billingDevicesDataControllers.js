@@ -116,35 +116,39 @@ async function findConflictingActiveWebDevice(
 const getBillingDevicesController = async(req,res)=>{
     const { BillingDevicesModel, BillingDevicesPermissionsModel, BillingDevicesPaymentMethodsModel, BillingDevicesExcludedLinesModel } = req.app.locals.models;
     try {
-        let billingDeviceDataToSend = []
         const billingDevicesData = await BillingDevicesModel.findAll({
             attributes: { exclude: ['createdAt','updatedAt'] },
             order: [["id", "ASC"]],
         })
+        // Dozvole, nacini placanja i zabranjene linije dohvate se jednim upitom
+        // po tablici za sve uredaje pa se rasporede po uuid-u. Upit po uredaju
+        // (3 x broj uredaja) prema udaljenoj bazi trajao je i 20-ak sekundi.
+        const uuids = billingDevicesData.map((d) => d.uuid)
+        const poUredaju = async (Model) => {
+            const redovi = uuids.length ? await Model.findAll({
+                where: { billing_device_uuid: { [Op.in]: uuids }, is_active: true },
+                attributes: { exclude: ['createdAt','updatedAt'] },
+                order: [["id", "ASC"]],
+            }) : []
+            const mapa = new Map()
+            for (const r of redovi) {
+                if (!mapa.has(r.billing_device_uuid)) mapa.set(r.billing_device_uuid, [])
+                mapa.get(r.billing_device_uuid).push(r)
+            }
+            return mapa
+        }
+        // Linije koje su uređaju zabranjene. Prazna lista znači da su sve
+        // dozvoljene — to je i zadano stanje.
+        const [dozvole, placanja, zabranjeneLinije] = await Promise.all([
+            poUredaju(BillingDevicesPermissionsModel),
+            poUredaju(BillingDevicesPaymentMethodsModel),
+            poUredaju(BillingDevicesExcludedLinesModel),
+        ])
+        const billingDeviceDataToSend = []
         for(const billingDevice of billingDevicesData){
-            const permissionsForBillingDevice = await BillingDevicesPermissionsModel.findAll({
-                where:{
-                    billing_device_uuid:billingDevice.uuid,
-                    is_active:true
-                },
-                attributes: { exclude: ['createdAt','updatedAt'] }
-            })
-            const paymentMethodsForBillingDevice = await BillingDevicesPaymentMethodsModel.findAll({
-                where:{
-                    billing_device_uuid:billingDevice.uuid,
-                    is_active:true
-                },
-                attributes: { exclude: ['createdAt','updatedAt'] }
-            })
-            // Linije koje su uređaju zabranjene. Prazna lista znači da su sve
-            // dozvoljene — to je i zadano stanje.
-            const excludedLinesForBillingDevice = await BillingDevicesExcludedLinesModel.findAll({
-                where:{
-                    billing_device_uuid:billingDevice.uuid,
-                    is_active:true
-                },
-                attributes: { exclude: ['createdAt','updatedAt'] }
-            })
+            const permissionsForBillingDevice = dozvole.get(billingDevice.uuid) || []
+            const paymentMethodsForBillingDevice = placanja.get(billingDevice.uuid) || []
+            const excludedLinesForBillingDevice = zabranjeneLinije.get(billingDevice.uuid) || []
             const dataTaAdd = {
                 id:billingDevice.id,
                 uuid:billingDevice.uuid,
@@ -179,7 +183,7 @@ const getBillingDevicesController = async(req,res)=>{
                 payment:paymentMethodsForBillingDevice,
                 excluded_lines:excludedLinesForBillingDevice
             }
-            billingDeviceDataToSend = [...billingDeviceDataToSend, dataTaAdd]
+            billingDeviceDataToSend.push(dataTaAdd)
         }
         res.send({
             status:200,
