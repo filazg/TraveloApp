@@ -185,9 +185,11 @@ export const previewCloseShiftThunk = createAsyncThunk(
 // brojanog/uplaćenog po vrsti plaćanja (manjak/višak ide u remark).
 export const closeShiftThunk = createAsyncThunk(
     'shifts/close',
-    async ({ remark, actuals, shift_end } = {}, { getState, rejectWithValue }) => {
+    async ({ remark, actuals, shift_end, shift } = {}, { getState, rejectWithValue }) => {
         const { shifts } = getState();
-        const open = shifts.currentOpen;
+        // `shift` zadaje smjenu izvana — zatvaranje zaostale smjene pri prijavi,
+        // kad operater još nije prijavljen pa currentOpen nije učitan.
+        const open = shift || shifts.currentOpen;
         if (!open) return rejectWithValue({ message: 'Nema otvorene smjene' });
 
         const invoices = await loadInvoicesForShift(open.shift_uuid);
@@ -257,24 +259,35 @@ export const granicaZatvaranja = (pocetak) => {
     return granica;
 };
 
+const zatvoriAkoJeProslaGranica = async (open, dispatch) => {
+    if (!open) return { closed: false };
+    const granica = granicaZatvaranja(open.shift_start);
+    if (granica > new Date()) return { closed: false };
+    const res = await dispatch(closeShiftThunk({
+        remark: 'Automatski zatvorena u 01:00',
+        shift_end: granica.toISOString(),
+        shift: open,
+    }));
+    if (res.meta.requestStatus !== 'fulfilled') return { closed: false };
+    // Zatvorena smjena ide natrag radi ispisa zaključka.
+    return { closed: true, shift_uuid: open.shift_uuid, shift: res.payload };
+};
+
+// Operater prijavljen preko granice (uređaj ostao upaljen).
 export const autoCloseStaleShiftThunk = createAsyncThunk(
     'shifts/autoCloseStale',
-    async (_, { getState, dispatch }) => {
-        const { shifts } = getState();
-        const open = shifts.currentOpen;
-        if (!open) return { closed: false };
+    async (_, { getState, dispatch }) => zatvoriAkoJeProslaGranica(getState().shifts.currentOpen, dispatch)
+);
 
-        const granica = granicaZatvaranja(open.shift_start);
-        if (granica > new Date()) return { closed: false };
-
-        const res = await dispatch(closeShiftThunk({
-            remark: 'Automatski zatvorena u 01:00',
-            shift_end: granica.toISOString(),
-        }));
-        if (res.meta.requestStatus !== 'fulfilled') return { closed: false };
-        // Zatvorena smjena ide natrag radi ispisa zaključka, a granica da se
-        // zna je li operater bio prijavljen kad je prošla.
-        return { closed: true, shift_uuid: open.shift_uuid, shift: res.payload, granica: granica.toISOString() };
+// Pri prijavi, prije ulaska u glavni izbornik: smjena operatera koja je ostala
+// otvorena preko granice (aplikacija ugašena, odjava bez zatvaranja) zatvara se
+// odmah, pa operater ne uđe u izbornik sa smjenom od prošlog dana.
+export const closeStaleShiftBeforeLoginThunk = createAsyncThunk(
+    'shifts/closeStaleBeforeLogin',
+    async ({ operatorUuid }, { getState, dispatch }) => {
+        if (!operatorUuid) return { closed: false };
+        const open = await loadOpenShiftFor(operatorUuid, getState().sync.basicData?.billing_device_uuid);
+        return zatvoriAkoJeProslaGranica(open, dispatch);
     }
 );
 

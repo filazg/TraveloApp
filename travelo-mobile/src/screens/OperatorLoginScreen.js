@@ -16,7 +16,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import bcrypt from 'bcryptjs';
 import { authData, setOperator } from '../store/slices/authSlice';
 import { reportDeviceVersion } from '../api/client';
-import { syncBasicDataThunk, syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
+import { syncAllThunk, syncBasicDataThunk, syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
+import { closeStaleShiftBeforeLoginThunk, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
+import { syncPendingSalesThunk } from '../store/slices/salesSlice';
+import { printShiftReport } from '../device/printSale';
 import { colors, shadows } from '../theme/colors';
 import pkg from '../../package.json';
 import BrandMark from '../components/BrandMark';
@@ -54,6 +57,40 @@ export default function OperatorLoginScreen() {
     // Servisni izbornik — otvara ga podrška dugim pritiskom na logo.
     const [servisVidljiv, setServisVidljiv] = useState(false);
 
+    // Ulazak u aplikaciju nakon provjerenih podataka za prijavu. Smjena koja
+    // je ostala otvorena preko granice od 01:00 prvo se zatvori i ispiše se
+    // zaključak; kao kod ručnog zatvaranja operater nakon toga ostaje odjavljen
+    // i prijavljuje se ponovno. Tek bez takve smjene ulazi se u glavni izbornik.
+    const udi = async (user) => {
+        const res = await dispatch(closeStaleShiftBeforeLoginThunk({ operatorUuid: user.user_uuid || user.uuid }));
+        const p = res?.payload;
+        if (p?.closed) {
+            let ispisano = true;
+            try {
+                await printShiftReport({ shift: p.shift, basicData: sync.basicData });
+            } catch (e) {
+                ispisano = false;
+            }
+            try {
+                await dispatch(syncPendingSalesThunk());
+                await dispatch(syncPendingShiftsThunk());
+                await dispatch(syncAllThunk());
+            } catch (e) {
+                // Bez mreže zaostalo ostaje lokalno i ode pri sljedećoj prilici.
+            }
+            Alert.alert(
+                'Smjena zatvorena',
+                'Prethodna smjena ostala je otvorena pa je automatski zatvorena u 01:00. '
+                + (ispisano ? 'Zaključak smjene je ispisan.' : 'Ispis zaključka nije uspio, može se ponoviti u Smjenama.')
+                + ' Prijavite se ponovno.',
+            );
+            return false;
+        }
+        dispatch(setOperator(user));
+        reportDeviceVersion(user.user_username); // heartbeat pri prijavi (fire-and-forget)
+        return true;
+    };
+
     const onLogin = async () => {
         if (loggingIn) return;
         if (!sync.users?.length) {
@@ -71,8 +108,7 @@ export default function OperatorLoginScreen() {
                     Alert.alert('Prijava', 'Neispravna šifra.');
                     return;
                 }
-                dispatch(setOperator(user));
-                reportDeviceVersion(user.user_username); // heartbeat pri prijavi (fire-and-forget)
+                await udi(user);
                 setCode('');
                 return;
             }
@@ -88,8 +124,7 @@ export default function OperatorLoginScreen() {
                 Alert.alert('Prijava', 'Pogrešno korisničko ime ili lozinka.');
                 return;
             }
-            dispatch(setOperator(user));
-            reportDeviceVersion(user.user_username); // heartbeat pri prijavi (fire-and-forget)
+            await udi(user);
         } finally {
             setLoggingIn(false);
         }

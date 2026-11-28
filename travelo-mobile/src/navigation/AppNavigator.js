@@ -154,12 +154,6 @@ export default function AppNavigator() {
         dispatch(syncPendingShiftsThunk());
     }, [sync.hydrated, auth.operator, sync.basicData, dispatch]);
 
-    // Trenutak prijave operatera — automatsko zatvaranje po njemu zna je li
-    // granica od 01:00 prošla dok je operater bio prijavljen ili prije prijave.
-    const prijavaRef = useRef(null);
-    useEffect(() => {
-        prijavaRef.current = auth.operator ? Date.now() : null;
-    }, [auth.operator]);
     const zatvaranjeRef = useRef(false);
 
     // Smjena se ne prenosi u sljedeći dan — ono što u 01:00 još stoji otvoreno
@@ -169,13 +163,9 @@ export default function AppNavigator() {
     useEffect(() => {
         if (!sync.hydrated || !auth.operator || !sync.basicData) return;
         // Nakon automatskog zatvaranja vrijedi isto kao kod ručnog: ispiše se
-        // zaključak smjene, zaostalo ode u sustav i podaci se osvježe.
-        // Odjava ovisi o tome kad je granica prošla:
-        //  - operater je bio prijavljen preko granice (uređaj ostao upaljen) —
-        //    odjavljuje se, uređaj ujutro dočeka prijavni ekran, ne tuđu smjenu;
-        //  - smjena je zatečena otvorena tek pri prijavi (aplikacija ugašena ili
-        //    odjava bez zatvaranja smjene) — operater se upravo prijavio i ostaje
-        //    prijavljen; dobiva poruku i ispis umjesto da ga aplikacija izbaci.
+        // zaključak smjene, zaostalo ode u sustav, podaci se osvježe i operater
+        // se odjavljuje. Ovdje stiže operater prijavljen preko granice; smjenu
+        // zatečenu otvorenu pri prijavi zatvara već ekran prijave.
         const provjeri = async () => {
             if (zatvaranjeRef.current) return;
             zatvaranjeRef.current = true;
@@ -183,7 +173,6 @@ export default function AppNavigator() {
                 const res = await dispatch(autoCloseStaleShiftThunk());
                 const p = res?.payload;
                 if (!p?.closed) return;
-                const odjavi = !!prijavaRef.current && new Date(p.granica).getTime() > prijavaRef.current;
                 try {
                     await printShiftReport({ shift: p.shift, basicData: sync.basicData });
                 } catch (e) {
@@ -197,15 +186,7 @@ export default function AppNavigator() {
                     // Mreža zna biti nedostupna — zaostalo ostaje lokalno i ode
                     // pri sljedećoj prilici; odjava se zbog toga ne zaustavlja.
                 }
-                if (odjavi) {
-                    dispatch(logoutOperator());
-                } else {
-                    dispatch(loadRecentShiftsThunk());
-                    Alert.alert(
-                        'Smjena zatvorena',
-                        'Prethodna smjena ostala je otvorena pa je automatski zatvorena u 01:00. Zaključak smjene je ispisan. Za prodaju otvorite novu smjenu.',
-                    );
-                }
+                dispatch(logoutOperator());
             } finally {
                 zatvaranjeRef.current = false;
             }
