@@ -154,7 +154,7 @@ export default function ShiftsScreen() {
                     <Row label="Početak" value={fmtTime(open.shift_start)} />
                     <Row label="Uređaj" value={open.billing_device_fiscal_mark || '–'} />
                     {!open._synced && <Text style={styles.pendingTag}>● Čeka sinkronizaciju</Text>}
-                    <TouchableOpacity style={[styles.btn, styles.btnDanger]} onPress={handlePreviewClose} disabled={busy}>
+                    <TouchableOpacity style={[styles.btn, styles.btnDanger]} onPress={handlePreviewClose} disabled={!!busy}>
                         <Text style={styles.btnText}>Detalji smjene</Text>
                     </TouchableOpacity>
                 </View>
@@ -164,7 +164,7 @@ export default function ShiftsScreen() {
                     <Text style={styles.muted}>
                         Za prodaju i validaciju karata morate otvoriti smjenu.
                     </Text>
-                    <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleOpen} disabled={busy}>
+                    <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleOpen} disabled={!!busy}>
                         <Text style={styles.btnText}>Otvori smjenu</Text>
                     </TouchableOpacity>
                 </View>
@@ -278,14 +278,14 @@ export default function ShiftsScreen() {
                 <TouchableOpacity
                     style={[styles.btn, styles.btnSecondary, { flex: 1 }]}
                     onPress={() => { setView('home'); dispatch(clearShiftPreview()); }}
-                    disabled={busy}
+                    disabled={!!busy}
                 >
                     <Text style={[styles.btnText, styles.btnSecondaryText]}>Natrag</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.btn, styles.btnDanger, { flex: 1 }]}
                     onPress={handleCloseConfirm}
-                    disabled={busy}
+                    disabled={!!busy}
                 >
                     <Text style={styles.btnText}>Zaključi smjenu</Text>
                 </TouchableOpacity>
