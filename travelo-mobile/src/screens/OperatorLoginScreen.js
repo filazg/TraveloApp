@@ -24,6 +24,7 @@ import { colors, shadows } from '../theme/colors';
 import pkg from '../../package.json';
 import BrandMark from '../components/BrandMark';
 import ServiceMenu from '../components/ServiceMenu';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 // Native bcrypt verifier (Kotlin jbcrypt) — ~50-100ms umjesto 0.5-1.5s za pure-JS bcryptjs.
 // Fallback na bcryptjs ako native modul nije dostupan (npr. starije instalacije bez rebuildanog APK-a).
@@ -54,6 +55,9 @@ export default function OperatorLoginScreen() {
     const [password, setPassword] = useState('');
     const [code, setCode] = useState('');
     const [loggingIn, setLoggingIn] = useState(false);
+    // Zatvaranje zaostale smjene pri prijavi (ispis zaključka, slanje) traje —
+    // tada ide puni ekran kao kod ispisa u prodaji, ne spinner na gumbu.
+    const [zatvaranje, setZatvaranje] = useState('');
     // Servisni izbornik — otvara ga podrška dugim pritiskom na logo.
     const [servisVidljiv, setServisVidljiv] = useState(false);
 
@@ -66,19 +70,25 @@ export default function OperatorLoginScreen() {
         const p = res?.payload;
         if (p?.closed) {
             let ispisano = true;
-            for (const smjena of p.shifts) {
-                try {
-                    await printShiftReport({ shift: smjena, basicData: sync.basicData });
-                } catch (e) {
-                    ispisano = false;
-                }
-            }
             try {
-                await dispatch(syncPendingSalesThunk());
-                await dispatch(syncPendingShiftsThunk());
-                await dispatch(syncAllThunk());
-            } catch (e) {
-                // Bez mreže zaostalo ostaje lokalno i ode pri sljedećoj prilici.
+                setZatvaranje('Ispis zaključka smjene');
+                for (const smjena of p.shifts) {
+                    try {
+                        await printShiftReport({ shift: smjena, basicData: sync.basicData });
+                    } catch (e) {
+                        ispisano = false;
+                    }
+                }
+                setZatvaranje('Slanje podataka');
+                try {
+                    await dispatch(syncPendingSalesThunk());
+                    await dispatch(syncPendingShiftsThunk());
+                    await dispatch(syncAllThunk());
+                } catch (e) {
+                    // Bez mreže zaostalo ostaje lokalno i ode pri sljedećoj prilici.
+                }
+            } finally {
+                setZatvaranje('');
             }
             Alert.alert(
                 'Smjena zatvorena',
@@ -298,6 +308,7 @@ export default function OperatorLoginScreen() {
             <Text style={styles.poweredBy}>powered by Tech4beeZ</Text>
 
             <ServiceMenu visible={servisVidljiv} onClose={() => setServisVidljiv(false)} />
+            {!!zatvaranje && <LoadingOverlay title="ZATVARANJE SMJENE" label={zatvaranje} />}
         </KeyboardAvoidingView>
     );
 }
