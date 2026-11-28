@@ -742,6 +742,22 @@ export async function loadOpenShiftFor(operatorUuid, billingDeviceUuid) {
     return null;
 }
 
+// Sve otvorene smjene operatera na ovom uređaju, bez obzira na naplatni uređaj
+// (TID) pod kojim su otvorene. Lokalna baza pripada samo ovom telefonu, a nakon
+// ponovnog uparivanja pod drugim TID-om stara smjena bi inače ostala otvorena
+// zauvijek — loadOpenShiftFor je više ne vidi.
+export async function loadAllOpenShiftsFor(operatorUuid) {
+    const rows = await queryAll(
+        `SELECT totals, synced FROM shifts WHERE closed_at IS NULL AND operator_uuid = ? ORDER BY opened_at ASC;`,
+        [operatorUuid]
+    );
+    return rows.map((r) => {
+        const p = JSON.parse(r.totals);
+        p._synced = !!r.synced;
+        return p;
+    });
+}
+
 export async function loadRecentShifts(operatorUuid, limit = 30) {
     const rows = operatorUuid
         ? await queryAll(

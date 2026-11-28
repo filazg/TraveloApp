@@ -66,10 +66,12 @@ export default function OperatorLoginScreen() {
         const p = res?.payload;
         if (p?.closed) {
             let ispisano = true;
-            try {
-                await printShiftReport({ shift: p.shift, basicData: sync.basicData });
-            } catch (e) {
-                ispisano = false;
+            for (const smjena of p.shifts) {
+                try {
+                    await printShiftReport({ shift: smjena, basicData: sync.basicData });
+                } catch (e) {
+                    ispisano = false;
+                }
             }
             try {
                 await dispatch(syncPendingSalesThunk());

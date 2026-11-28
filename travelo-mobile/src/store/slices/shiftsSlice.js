@@ -4,6 +4,7 @@ import { ENDPOINTS } from '../../api/config';
 import {
     saveShiftLocal,
     loadOpenShiftFor,
+    loadAllOpenShiftsFor,
     loadRecentShifts,
     loadPendingShifts,
     markShiftSynced,
@@ -279,15 +280,20 @@ export const autoCloseStaleShiftThunk = createAsyncThunk(
     async (_, { getState, dispatch }) => zatvoriAkoJeProslaGranica(getState().shifts.currentOpen, dispatch)
 );
 
-// Pri prijavi, prije ulaska u glavni izbornik: smjena operatera koja je ostala
-// otvorena preko granice (aplikacija ugašena, odjava bez zatvaranja) zatvara se
-// odmah, pa operater ne uđe u izbornik sa smjenom od prošlog dana.
+// Pri prijavi, prije ulaska u glavni izbornik: smjene operatera koje su ostale
+// otvorene preko granice (aplikacija ugašena, odjava bez zatvaranja) zatvaraju
+// se odmah, pa operater ne uđe u izbornik sa smjenom od prošlog dana. Gledaju
+// se sve njegove smjene na uređaju, i one otvorene pod ranijim TID-om.
 export const closeStaleShiftBeforeLoginThunk = createAsyncThunk(
     'shifts/closeStaleBeforeLogin',
-    async ({ operatorUuid }, { getState, dispatch }) => {
-        if (!operatorUuid) return { closed: false };
-        const open = await loadOpenShiftFor(operatorUuid, getState().sync.basicData?.billing_device_uuid);
-        return zatvoriAkoJeProslaGranica(open, dispatch);
+    async ({ operatorUuid }, { dispatch }) => {
+        if (!operatorUuid) return { closed: false, shifts: [] };
+        const zatvorene = [];
+        for (const open of await loadAllOpenShiftsFor(operatorUuid)) {
+            const r = await zatvoriAkoJeProslaGranica(open, dispatch);
+            if (r.closed) zatvorene.push(r.shift);
+        }
+        return { closed: zatvorene.length > 0, shifts: zatvorene };
     }
 );
 
