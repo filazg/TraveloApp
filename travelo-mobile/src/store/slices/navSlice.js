@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { logoutOperator, setOperator } from './authSlice';
 
 // Top-level section the operator is in, after login.
 //   null — main menu
@@ -11,6 +12,13 @@ const navSlice = createSlice({
     reducers: {
         setSection(state, action) { state.section = action.payload; },
         resetSection(state) { state.section = null; },
+    },
+    // Svaka prijava počinje od glavnog izbornika. Bez ovoga je operater nakon
+    // odjave (npr. zatvaranjem smjene) i nove prijave ostajao na ekranu na
+    // kojem je prethodni rad završio.
+    extraReducers: (b) => {
+        b.addCase(setOperator, (state) => { state.section = null; });
+        b.addCase(logoutOperator, (state) => { state.section = null; });
     },
 });
 

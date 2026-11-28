@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { todayDmy } from '../../api/config';
+import { logoutOperator, setOperator } from './authSlice';
 
 // Selected voyage (polazak) for the device session.
 // A voyage is identified by (timetable_uuid, sequence, departure_date) — matches
@@ -36,6 +37,17 @@ const voyageSlice = createSlice({
             state.date = action.payload;
             state.selected = null;
         },
+    },
+    // Nova prijava ne nastavlja na liniji i polasku prethodnog operatera, a
+    // dan prodaje se vraća na današnji.
+    extraReducers: (b) => {
+        const ocisti = (state) => {
+            state.selectedLine = null;
+            state.selected = null;
+            state.date = todayDmy();
+        };
+        b.addCase(setOperator, ocisti);
+        b.addCase(logoutOperator, ocisti);
     },
 });
 
