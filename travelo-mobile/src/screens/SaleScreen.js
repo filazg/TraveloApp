@@ -72,6 +72,7 @@ import {
 import { colors, shadows, layout } from '../theme/colors';
 import CashChangeModal from '../components/CashChangeModal';
 import { ucitajIzracunOstatka, jeGotovina } from '../services/izracunOstatka';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 
@@ -1003,6 +1004,7 @@ export default function SaleScreen() {
     };
 
     const [printing, setPrinting] = useState(false);
+    const [rucnoOsvjezavanje, setRucnoOsvjezavanje] = useState(false);
     const [printingLabel, setPrintingLabel] = useState('');
 
     // Finalizira sale s odabranim plaćanjem i (opcionalno) podacima kupca iz modala.
@@ -1290,10 +1292,19 @@ export default function SaleScreen() {
                     scanResult={scanResult}
                     onScan={handleScan}
                     onClearScan={() => setScanResult(null)}
-                    onRefresh={() => dispatch(fetchVoyageTicketsThunk({
-                        date: v.departure_date,
-                        routeUuids: voyageRouteUuids,
-                    }))}
+                    onRefresh={async () => {
+                        // Puni ekran samo za ručno osvježavanje; pozadinsko
+                        // (promjena s drugog uređaja) ne smije prekrivati validaciju.
+                        setRucnoOsvjezavanje(true);
+                        try {
+                            await dispatch(fetchVoyageTicketsThunk({
+                                date: v.departure_date,
+                                routeUuids: voyageRouteUuids,
+                            }));
+                        } finally {
+                            setRucnoOsvjezavanje(false);
+                        }
+                    }}
                     onTicketTap={(ticketUuid) => processScan(ticketUuid)}
                     userTypingRef={userTypingRef}
                     fromHarbor={fromHarbor}
@@ -1476,9 +1487,7 @@ export default function SaleScreen() {
                         disabled={!anyQty || sales.finalizing}
                         onPress={onIssue}
                     >
-                        {sales.finalizing
-                            ? <ActivityIndicator color={colors.textOnPrimary} />
-                            : <Text style={styles.issueBtnText}>Izdaj račun</Text>}
+                        <Text style={styles.issueBtnText}>Izdaj račun</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -1629,13 +1638,6 @@ export default function SaleScreen() {
                             </View>
                         )}
 
-                        {islandChecking && (
-                            <View style={islandStyles.checking}>
-                                <ActivityIndicator size="large" color={colors.primary} />
-                                <Text style={islandStyles.checkingText}>PROVJERA ISKAZNICE…</Text>
-                                <Text style={islandStyles.checkingSub}>Pričekaj trenutak</Text>
-                            </View>
-                        )}
 
 
                         {islandResult && !(islandResult.smije_se_prodati ?? islandResult.ima_pravo) && (
@@ -1851,6 +1853,7 @@ export default function SaleScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
+                    {islandChecking && <LoadingOverlay title="PROVJERA ISKAZNICE" label="Pričekaj trenutak" />}
                 </View>
             </Modal>
             <ExtraTicketsModal
@@ -1860,6 +1863,8 @@ export default function SaleScreen() {
                 onSave={(v) => { setExtraQty(v); setExtrasZa(null); }}
                 onClose={() => setExtrasZa(null)}
             />
+            {sales.finalizing && !printing && <LoadingOverlay title="IZDAVANJE RAČUNA" label="Pričekaj…" />}
+            {rucnoOsvjezavanje && <LoadingOverlay title="OSVJEŽAVANJE" label="Karte za polazak" />}
         </SafeAreaView>
     );
 }
@@ -2324,11 +2329,7 @@ function IssueReceiptModal({ total, paymentMethods, initialPaymentUuid, finalizi
                             disabled={!validOib(buyerOib) || sudregLoading}
                             onPress={handleSudregLookup}
                         >
-                            {sudregLoading ? (
-                                <ActivityIndicator size="small" color={colors.textOnPrimary} />
-                            ) : (
-                                <Text style={issueStyles.sudregBtnText}>Provjeri OIB</Text>
-                            )}
+                            <Text style={issueStyles.sudregBtnText}>Provjeri OIB</Text>
                         </TouchableOpacity>
                         {sudregMsg ? <Text style={issueStyles.sudregMsg}>{sudregMsg}</Text> : null}
                         <Text style={issueStyles.fieldLabel}>Adresa</Text>
@@ -2399,12 +2400,11 @@ function IssueReceiptModal({ total, paymentMethods, initialPaymentUuid, finalizi
                         onPress={handleSubmit}
                         disabled={!canIssue || finalizing}
                     >
-                        {finalizing
-                            ? <ActivityIndicator color={colors.textOnPrimary} />
-                            : <Text style={issueStyles.actionBtnText}>Izdaj</Text>}
+                        <Text style={issueStyles.actionBtnText}>Izdaj</Text>
                     </TouchableOpacity>
                 </View>
             </ScrollView>
+            {sudregLoading && <LoadingOverlay title="PROVJERA OIB-a" label="Sudski registar" />}
         </View>
     );
 }
@@ -2976,9 +2976,7 @@ function ValidationPanel({ voyage, validation, scanResult, onScan, onClearScan, 
                     onPress={onRefresh}
                     disabled={validation.loading}
                 >
-                    {validation.loading
-                        ? <ActivityIndicator color={colors.textOnPrimary} />
-                        : <Text style={vs.refreshText}>↻ Osvježi</Text>}
+                    <Text style={vs.refreshText}>↻ Osvježi</Text>
                 </TouchableOpacity>
             </View>
 

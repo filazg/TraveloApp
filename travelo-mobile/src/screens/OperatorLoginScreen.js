@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
     NativeModules,
@@ -250,11 +249,7 @@ export default function OperatorLoginScreen() {
                         onPress={onLogin}
                         disabled={!canLogin}
                     >
-                        {loggingIn ? (
-                            <ActivityIndicator color={colors.textOnPrimary} />
-                        ) : (
-                            <Text style={styles.btnText}>Prijava</Text>
-                        )}
+                        <Text style={styles.btnText}>Prijava</Text>
                     </TouchableOpacity>
 
                     {/* I plovidbeni red, ne samo sync.loading: basic_data zavrsi prije
@@ -265,14 +260,7 @@ export default function OperatorLoginScreen() {
                         onPress={onRefresh}
                         disabled={osvjezavanje}
                     >
-                        {osvjezavanje ? (
-                            <View style={styles.btnLinkRow}>
-                                <ActivityIndicator color={colors.primary} size="small" />
-                                <Text style={[styles.btnLinkText, { marginLeft: 8 }]}>Osvježavanje…</Text>
-                            </View>
-                        ) : (
-                            <Text style={styles.btnLinkText}>Osvježi podatke</Text>
-                        )}
+                        <Text style={styles.btnLinkText}>Osvježi podatke</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -308,7 +296,10 @@ export default function OperatorLoginScreen() {
             <Text style={styles.poweredBy}>powered by Tech4beeZ</Text>
 
             <ServiceMenu visible={servisVidljiv} onClose={() => setServisVidljiv(false)} />
-            {!!zatvaranje && <LoadingOverlay title="ZATVARANJE SMJENE" label={zatvaranje} />}
+            {zatvaranje ? <LoadingOverlay title="ZATVARANJE SMJENE" label={zatvaranje} />
+                : loggingIn ? <LoadingOverlay title="PRIJAVA" label="Provjera podataka" />
+                : osvjezavanje ? <LoadingOverlay title="OSVJEŽAVANJE" label="Podaci s poslužitelja" />
+                : null}
         </KeyboardAvoidingView>
     );
 }

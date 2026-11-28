@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
 import {
-    ActivityIndicator,
     FlatList,
     RefreshControl,
     SafeAreaView,
@@ -17,6 +16,7 @@ import DatumProdaje from '../components/DatumProdaje';
 import { resetSection } from '../store/slices/navSlice';
 import { colors, shadows, layout } from '../theme/colors';
 import HomeButton from '../components/HomeButton';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 export default function LineSelectScreen() {
     const dispatch = useDispatch();
@@ -81,9 +81,7 @@ export default function LineSelectScreen() {
             <Text style={styles.sub}>Linije aktivne {dan}</Text>
 
             {ucitavanje || (sync.transportLoading && !lines.length) ? (
-                <View style={styles.center}>
-                    <ActivityIndicator color={colors.primary} size="large" />
-                </View>
+                <LoadingOverlay title="UČITAVANJE" label="Linije" />
             ) : (
                 <FlatList
                     data={lines}

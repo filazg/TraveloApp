@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors } from '../theme/colors';
 import { authData, reauthWithOtpThunk } from '../store/slices/authSlice';
+import LoadingOverlay from './LoadingOverlay';
 
 // Kredencijali uređaja su istekli (poslužitelj odbija token, a obnova nije
 // uspjela). Umjesto pada na uparivanje — gdje bi se upisivao i TID, pa bi s
@@ -66,12 +67,11 @@ export default function SessionExpiredModal({ onRestored }) {
                                 <Text style={styles.ghostText}>Kasnije</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[styles.primary, auth.reauthing && styles.off]} disabled={auth.reauthing} onPress={potvrdi}>
-                                {auth.reauthing
-                                    ? <ActivityIndicator color={colors.textOnPrimary} />
-                                    : <Text style={styles.primaryText}>Potvrdi</Text>}
+                                <Text style={styles.primaryText}>Potvrdi</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
+                    {auth.reauthing && <LoadingOverlay title="PRIJAVA UREĐAJA" label="Provjera OTP-a" />}
                 </View>
             </Modal>
         </>

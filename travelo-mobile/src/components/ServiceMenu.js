@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-    Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Switch, NativeModules,
+    Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Switch, NativeModules,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { authData, unpairTerminalThunk } from '../store/slices/authSlice';
@@ -13,6 +13,7 @@ import { ucitajSlobodnoStorniranje, spremiSlobodnoStorniranje, ROK_NAKON_POLASKA
 import { ucitajIzracunOstatka, spremiIzracunOstatka } from '../services/izracunOstatka';
 import { SOFTPOS_PROVIDERS, ucitajSoftposProvider, spremiSoftposProvider, providerPoPaketu, ucitajIspisZaTrgovca, spremiIspisZaTrgovca } from '../services/softposProvider';
 import { colors } from '../theme/colors';
+import LoadingOverlay from './LoadingOverlay';
 
 const { SevenPay } = NativeModules;
 
@@ -248,7 +249,7 @@ export default function ServiceMenu({ visible, onClose }) {
                             </View>
 
                             <TouchableOpacity style={[styles.action, radi && styles.btnDisabled]} disabled={radi} onPress={posaljiNespremljeno}>
-                                {radi ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.actionText}>Pošalji nespremljeno</Text>}
+                                <Text style={styles.actionText}>Pošalji nespremljeno</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[styles.action, styles.actionDanger]} onPress={ukloniUparivanje}>
                                 <Text style={styles.actionText}>Ukloni uparivanje</Text>
@@ -260,6 +261,7 @@ export default function ServiceMenu({ visible, onClose }) {
                         </ScrollView>
                     )}
                 </View>
+                {radi && <LoadingOverlay title="SLANJE PODATAKA" label="Šalje se nespremljeno" />}
             </View>
         </Modal>
     );

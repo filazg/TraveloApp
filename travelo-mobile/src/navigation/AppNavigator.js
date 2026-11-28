@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { Alert, AppState, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors } from '../theme/colors';
 import { authData, autoPairThunk, logoutOperator, restoreTokenThunk, setSessionExpired } from '../store/slices/authSlice';
@@ -25,6 +25,7 @@ import VoyageSelectScreen from '../screens/VoyageSelectScreen';
 import ShiftsScreen from '../screens/ShiftsScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
 import SaleScreen from '../screens/SaleScreen';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 // Koliko često terminal sam pokušava gurnuti zaostale prodaje.
 const SYNC_RETRY_MS = 2 * 60 * 1000;
@@ -252,7 +253,7 @@ export default function AppNavigator() {
         return (
             <View style={styles.center}>
                 <StatusBar barStyle="light-content" />
-                <ActivityIndicator color={colors.primary} size="large" />
+                <LoadingOverlay title="POKRETANJE" label={auth.autoPairing ? 'Uparivanje uređaja' : 'Učitavanje podataka'} />
             </View>
         );
     }

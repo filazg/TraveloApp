@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
 import {
-    ActivityIndicator,
     FlatList,
     RefreshControl,
     SafeAreaView,
@@ -15,6 +14,7 @@ import { syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
 import { setVoyage, clearLine, voyageData } from '../store/slices/voyageSlice';
 import { colors, shadows, layout } from '../theme/colors';
 import HomeButton from '../components/HomeButton';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 // "DD.MM.YYYY. HH:mm" → "HH:mm". Vremena su tekst i new Date() ih ne parsira.
 const timeOnly = (s) => {
@@ -141,10 +141,7 @@ export default function VoyageSelectScreen() {
             </View>
 
             {sync.transportLoading && !voyages.length ? (
-                <View style={styles.center}>
-                    <ActivityIndicator color={colors.primary} size="large" />
-                    <Text style={styles.hint}>Učitavanje polazaka…</Text>
-                </View>
+                <LoadingOverlay title="UČITAVANJE" label="Polasci" />
             ) : (
                 <FlatList
                     data={voyages}

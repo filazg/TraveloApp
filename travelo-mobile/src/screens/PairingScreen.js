@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
     Platform,
@@ -17,6 +16,7 @@ import { syncBasicDataThunk } from '../store/slices/syncSlice';
 import { DEFAULT_GATEWAY_URL } from '../api/config';
 import { storage } from '../api/client';
 import { colors, shadows } from '../theme/colors';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 export default function PairingScreen() {
     const dispatch = useDispatch();
@@ -108,11 +108,7 @@ export default function PairingScreen() {
                         onPress={onSubmit}
                         disabled={!tid || !otp || auth.pairing}
                     >
-                        {auth.pairing ? (
-                            <ActivityIndicator color={colors.textOnPrimary} />
-                        ) : (
-                            <Text style={styles.btnText}>Upari uređaj</Text>
-                        )}
+                        <Text style={styles.btnText}>Upari uređaj</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -120,14 +116,13 @@ export default function PairingScreen() {
                         onPress={onRetryAuto}
                         disabled={auth.autoPairing}
                     >
-                        {auth.autoPairing ? (
-                            <ActivityIndicator color={colors.primary} />
-                        ) : (
-                            <Text style={styles.btnGhostText}>Pokušaj automatsko uparivanje</Text>
-                        )}
+                        <Text style={styles.btnGhostText}>Pokušaj automatsko uparivanje</Text>
                     </TouchableOpacity>
                 </View>
             </ScrollView>
+            {(auth.pairing || auth.autoPairing) && (
+                <LoadingOverlay title="UPARIVANJE" label={auth.autoPairing ? 'Automatsko uparivanje' : 'Provjera TID-a i OTP-a'} />
+            )}
         </KeyboardAvoidingView>
     );
 }

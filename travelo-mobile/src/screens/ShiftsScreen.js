@@ -8,7 +8,6 @@ import {
     TextInput,
     TouchableOpacity,
     View,
-    ActivityIndicator,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { resetSection } from '../store/slices/navSlice';
@@ -30,6 +29,7 @@ import { logoutOperator } from '../store/slices/authSlice';
 import { printShiftReport } from '../device/printSale';
 import { colors, shadows, layout } from '../theme/colors';
 import HomeButton from '../components/HomeButton';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 const fmtTime = (iso) => {
@@ -60,7 +60,7 @@ export default function ShiftsScreen() {
     const open = shifts.currentOpen;
 
     const handleOpen = async () => {
-        setBusy(true);
+        setBusy('Otvaranje smjene');
         const res = await dispatch(openShiftThunk());
         setBusy(false);
         if (res.meta.requestStatus !== 'fulfilled') {
@@ -74,7 +74,7 @@ export default function ShiftsScreen() {
     };
 
     const handlePreviewClose = async () => {
-        setBusy(true);
+        setBusy('Priprema zaključka');
         await dispatch(previewCloseShiftThunk());
         setBusy(false);
         setActuals({});
@@ -120,7 +120,7 @@ export default function ShiftsScreen() {
                     text: 'Zatvori',
                     style: 'destructive',
                     onPress: async () => {
-                        setBusy(true);
+                        setBusy('Zatvaranje smjene');
                         const res = await dispatch(closeShiftThunk({ remark, actuals }));
                         setBusy(false);
                         if (res.meta.requestStatus === 'fulfilled') {
@@ -137,7 +137,7 @@ export default function ShiftsScreen() {
                             // podaci za sljedeću smjenu, i tek onda odjava.
                             // Redoslijed je bitan — odjava prekida ekran, a slanje
                             // zaostalog mora proći prije toga.
-                            setBusy(true);
+                            setBusy('Slanje podataka');
                             try {
                                 await dispatch(syncPendingSalesThunk());
                                 await dispatch(syncPendingShiftsThunk());
@@ -168,7 +168,7 @@ export default function ShiftsScreen() {
                     <Row label="Uređaj" value={open.billing_device_fiscal_mark || '–'} />
                     {!open._synced && <Text style={styles.pendingTag}>● Čeka sinkronizaciju</Text>}
                     <TouchableOpacity style={[styles.btn, styles.btnDanger]} onPress={handlePreviewClose} disabled={busy}>
-                        {busy ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.btnText}>Detalji smjene</Text>}
+                        <Text style={styles.btnText}>Detalji smjene</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -178,7 +178,7 @@ export default function ShiftsScreen() {
                         Za prodaju i validaciju karata morate otvoriti smjenu.
                     </Text>
                     <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleOpen} disabled={busy}>
-                        {busy ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.btnText}>Otvori smjenu</Text>}
+                        <Text style={styles.btnText}>Otvori smjenu</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -300,7 +300,7 @@ export default function ShiftsScreen() {
                     onPress={handleCloseConfirm}
                     disabled={busy}
                 >
-                    {busy ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.btnText}>Zaključi smjenu</Text>}
+                    <Text style={styles.btnText}>Zaključi smjenu</Text>
                 </TouchableOpacity>
             </View>
         </ScrollView>
@@ -321,6 +321,7 @@ export default function ShiftsScreen() {
                 </View>
             </View>
             {view === 'home' ? renderHome() : renderClose()}
+            {!!busy && <LoadingOverlay title="SMJENA" label={busy} />}
         </SafeAreaView>
     );
 }
