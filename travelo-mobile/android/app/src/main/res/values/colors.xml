@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ista boja kao colors.primaryDark u src/theme/colors.js (ekran ucitavanja),
+         da prijelaz sa splasha na "POKRETANJE" ne bljesne. -->
+    <color name="splash_bg">#0F4BA8</color>
+</resources>
