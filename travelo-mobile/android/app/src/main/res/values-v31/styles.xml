@@ -1,0 +1,11 @@
+<resources>
+
+    <!-- Android 12+: sistemski pocetni ekran (plava + ikona aplikacije), zatim isti plavi ekran s logom (windowBackground) -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+    </style>
+
+</resources>

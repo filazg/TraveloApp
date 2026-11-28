@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash: pozadina prozora dok se aplikacija pokrece (prije nego React nacrta
-     prvi ekran). Brand plava + slovo T iz ikone aplikacije, bijelo. -->
+<!-- Pocetni ekran (dok se ucitava JS): brand plava podloga + logo TraveloAPP BOAT
+     u sredini, kao u TraveloApp Bus mobilnoj. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_bg" />
     <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/ic_launcher_foreground"
-            android:tint="#FFFFFF" />
+        <bitmap android:gravity="center" android:src="@drawable/splash_logo" />
     </item>
 </layer-list>

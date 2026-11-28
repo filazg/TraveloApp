@@ -4,10 +4,10 @@
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
-        <!-- Splash: bez ovoga je dok se aplikacija pokrece nekoliko sekundi
-             prazan bijeli ekran. Ekrani aplikacije imaju svoje pozadine, pa se
-             ovo vidi samo do prvog crtanja. -->
+        <!-- Pocetni ekran: vidi se od pokretanja dok React ne iscrta sucelje
+             (bez njega je nekoliko sekundi prazan bijeli ekran). -->
         <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
     </style>
 
 </resources>
