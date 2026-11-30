@@ -5,7 +5,6 @@ import {
     Box,
     Button,
     Chip,
-    Divider,
     IconButton,
     MenuItem,
     Paper,
@@ -14,7 +13,6 @@ import {
     Tabs,
     Tooltip,
     TextField,
-    Typography,
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 // Stilizirani SheetJS — obicni `xlsx` zapisuje vrijednosti, ali stilove tiho
@@ -544,12 +542,18 @@ export default function TicketsOverviewPage() {
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
             <PageTitle sx={{ mb: 1 }}>Pregled karata</PageTitle>
-            {/* Tražilica: polja su grupirana po tome što opisuju — kada i kamo
-                se putuje, pa tko je i čime prodao. Prije su svi filtri stajali u
-                jednom redu koji se lomio, pa se nije vidjelo što ide s čim. */}
+            {/* Tražilica u dva reda, šest jednakih stupaca: prvi red je kada i
+                kamo se putuje (+ kanal), drugi tko je i čime prodao, šifra karte
+                i radnje. Na užem ekranu stupci se sami prelamaju. */}
             <Paper ref={traziliceRef} variant="outlined" sx={{ p: 1.25, my: 1, borderRadius: 2 }}>
-                <Typography variant="overline" color="text.secondary" sx={{ display: "block", lineHeight: 1.6 }}>Polazak i relacija</Typography>
-                <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 1, mt: 0.25 }}>
+                <Box
+                    sx={{
+                        display: "grid",
+                        gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", lg: "repeat(6, minmax(0, 1fr))" },
+                        gap: 1,
+                        alignItems: "center",
+                    }}
+                >
                     <TextField
                         size="small"
                         type="date"
@@ -576,9 +580,8 @@ export default function TicketsOverviewPage() {
                         label="Polazak"
                         value={ticketsFilters.departure_key || ""}
                         onChange={(e) => dispatch(setTicketsFilter({ path: "departure_key", value: e.target.value }))}
-                        helperText={!polasci.length ? "nema polazaka za taj dan" : " "}
                     >
-                        <MenuItem value="">— svi —</MenuItem>
+                        <MenuItem value="">{polasci.length ? "— svi —" : "— nema polazaka za taj dan —"}</MenuItem>
                         {polasci.map((p) => (
                             <MenuItem key={p.key} value={p.key}>{p.vrijeme} · {p.line_code}</MenuItem>
                         ))}
@@ -607,12 +610,6 @@ export default function TicketsOverviewPage() {
                             <MenuItem key={h.uuid || h.code} value={h.code}>{h.name}</MenuItem>
                         ))}
                     </TextField>
-                </Box>
-
-                {/* Bez crte i s manjim razmakom — naslovi skupina dovoljno
-                    razdvajaju "kada i kamo" od "tko i čime je prodao". */}
-                <Typography variant="overline" color="text.secondary" sx={{ display: "block", lineHeight: 1.6, mt: 0.75 }}>Prodaja</Typography>
-                <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 1, mt: 0.25 }}>
                     <TextField
                         size="small"
                         select
@@ -632,6 +629,8 @@ export default function TicketsOverviewPage() {
                             <MenuItem key={k.key} value={k.key}>{k.label}</MenuItem>
                         ))}
                     </TextField>
+
+                    {/* Drugi red. Partner zauzme mjesto uređaja i sredstva. */}
                     {ticketsFilters.channel === "PARTNER" ? (
                         <TextField
                             size="small"
@@ -639,6 +638,7 @@ export default function TicketsOverviewPage() {
                             label="Partner"
                             value={ticketsFilters.partner_uuid || ""}
                             onChange={(e) => dispatch(setTicketsFilter({ path: "partner_uuid", value: e.target.value }))}
+                            sx={{ gridColumn: "span 2" }}
                         >
                             <MenuItem value="">— svi partneri —</MenuItem>
                             {partnersList.filter((p) => p.is_active !== false).map((p) => (
@@ -675,34 +675,37 @@ export default function TicketsOverviewPage() {
                             </TextField>
                         </>
                     )}
-                </Box>
-
-                {/* Ova crta ostaje: odvaja filtre od same pretrage. */}
-                <Divider sx={{ my: 1 }} />
-
-                {/* Šifra karte nadjačava sve ostalo — stoji odvojeno da se vidi da
-                    ostali filtri tada ne vrijede. */}
-                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                    <TextField
-                        size="small"
-                        label="Šifra karte"
-                        value={ticketsFilters.ticket_code}
-                        onChange={(e) => dispatch(setTicketsFilter({ path: "ticket_code", value: e.target.value.toUpperCase() }))}
-                        sx={{ width: 200 }}
-                        helperText={ticketsFilters.ticket_code ? "traži se samo po šifri" : "nadjačava ostale filtre"}
-                    />
-                    <Box sx={{ flex: 1 }} />
-                    <Chip label={`${tickets.length} karata`} />
-                    <Button onClick={ocistiFiltre} disabled={ticketsLoading}>Očisti</Button>
-                    <Button
-                        variant="contained"
-                        startIcon={<SearchIcon />}
-                        onClick={handleSearch}
-                        disabled={ticketsLoading}
+                    {/* Šifra karte nadjačava sve ostalo — kad je upisana, polje
+                        ostaje istaknuto narančasto. */}
+                    <Tooltip title="Šifra karte nadjačava ostale filtre — traži se samo po njoj">
+                        <TextField
+                            size="small"
+                            label="Šifra karte"
+                            value={ticketsFilters.ticket_code}
+                            onChange={(e) => dispatch(setTicketsFilter({ path: "ticket_code", value: e.target.value.toUpperCase() }))}
+                            color={ticketsFilters.ticket_code ? "warning" : "primary"}
+                            focused={ticketsFilters.ticket_code ? true : undefined}
+                        />
+                    </Tooltip>
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        alignItems="center"
+                        justifyContent="flex-end"
+                        sx={{ gridColumn: { xs: "span 2", md: "span 3", lg: "span 3" } }}
                     >
-                        Pretraži
-                    </Button>
-                </Stack>
+                        <Chip label={`${tickets.length} karata`} />
+                        <Button onClick={ocistiFiltre} disabled={ticketsLoading}>Očisti</Button>
+                        <Button
+                            variant="contained"
+                            startIcon={<SearchIcon />}
+                            onClick={handleSearch}
+                            disabled={ticketsLoading}
+                        >
+                            Pretraži
+                        </Button>
+                    </Stack>
+                </Box>
             </Paper>
             {ticketsError && <Alert severity="error" sx={{ mb: 2 }}>{ticketsError}</Alert>}
 
