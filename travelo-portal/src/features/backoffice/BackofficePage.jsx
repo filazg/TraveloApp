@@ -23,7 +23,7 @@ function TileCard({ icon: Icon, title, subtitle, onClick }) {
         <Card
             variant="outlined"
             sx={{
-                width: 300,
+                width: "100%",
                 minHeight: 96,
                 borderRadius: 2,
                 borderColor: "rgba(15,23,42,0.08)",

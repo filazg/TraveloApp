@@ -48,7 +48,8 @@ const getMenuSections = (feature, lang) => {
       icon: i.icon,
       path: i.path,
     })),
-  }));
+    // Grupa kojoj su sve stavke skrivene se ne prikazuje (kao u bus portalu).
+  })).filter((s) => s.items.length > 0);
 };
 
 export default function Topbar() {
@@ -135,13 +136,17 @@ export default function Topbar() {
             PaperProps={{
               sx: {
                 mt: 1,
-                borderRadius: 3,
-                // Na mobitelu fiksnih 320px zna prijeći širinu ekrana; ograniči na
-                // vidljivi dio i dopusti da bude uži na malim uređajima.
-                width: { xs: "92vw", sm: 360 },
-                maxWidth: "100vw",
-                maxHeight: "78vh",
-                overflow: "hidden",
+                // Izgled kao u bus portalu: ravniji kutevi, blago plavo-siva
+                // pozadina (različita od pozadine stranice) i rub.
+                borderRadius: 1,
+                minWidth: 320,
+                // Na mobitelu 320px zna prijeći širinu ekrana.
+                maxWidth: "92vw",
+                bgcolor: "#DCE6F4",
+                border: "1px solid #B9C9E2",
+                // Na manjim ekranima popis se skrola (prije se odrezivao ispod 78 % visine).
+                maxHeight: "calc(100vh - 80px)",
+                overflowY: "auto",
                 boxShadow: "0 16px 40px rgba(15,23,42,0.18)",
               },
             }}
@@ -149,12 +154,7 @@ export default function Topbar() {
             anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
             transformOrigin={{ vertical: "top", horizontal: "left" }}
           >
-            {/* Zaglavlje: naziv modula u boji modula */}
-            <Box sx={{ px: 2, py: 1.25, display: "flex", alignItems: "center", gap: 1.25, background: accent, color: "white" }}>
-              {(() => { const FI = iconsMap[feature?.icon]; return FI ? <FI sx={{ fontSize: 22 }} /> : null; })()}
-              <Typography sx={{ fontWeight: 800, fontSize: 15 }}>{featureTitle}</Typography>
-            </Box>
-
+            {/* Naziv modula se ne ponavlja u izborniku — vidi se na gumbu izbornika. */}
             {menuSections.map((section, si)=>(
               <Box key={section.label} sx={{ py: 0.5 }}>
                 <ListSubheader
@@ -191,7 +191,7 @@ export default function Topbar() {
                         dispatch(setAuthData({path:'loading', value:true}))
                       }}
                       sx={{
-                        borderRadius: 1.5, mx: 1, my: 0.25, py: 0.6,
+                        borderRadius: 0.5, mx: 1, my: 0.25, py: 0.6,
                         "&.Mui-selected": { background: `${accent}14` },
                         "&.Mui-selected:hover": { background: `${accent}22` },
                       }}
