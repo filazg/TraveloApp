@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import NaplataPanel from "../NaplataPanel";
+import InvoiceTicketsPanel from "./InvoiceTicketsPanel";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import {
     downloadInvoicePdf,
@@ -83,7 +84,7 @@ const DocStyles = {
     },
 };
 
-export default function InvoicePreviewDrawer({ invoice: invoiceFromList, onClose }) {
+export default function InvoicePreviewDrawer({ invoice: invoiceFromList, onClose, onChanged }) {
     const dispatch = useDispatch();
     const { invoiceDetails, invoiceDetailsLoading } = useSelector(financeSliceData);
 
@@ -153,6 +154,17 @@ export default function InvoicePreviewDrawer({ invoice: invoiceFromList, onClose
             </Box>
 
             <NaplataPanel key={invoice.invoice_uuid} vrsta="racun" uuid={invoice.invoice_uuid} invoice={invoice} />
+
+            {/* Karte s računa — storno svih ili odabranih. Nakon storna se
+                račun i popis računa osvježe (nastao je storno račun). */}
+            <InvoiceTicketsPanel
+                key={`karte-${invoice.invoice_uuid}`}
+                invoiceUuid={invoice.invoice_uuid}
+                onStornirano={() => {
+                    dispatch(fetchInvoiceDetailsThunk(invoice.invoice_uuid));
+                    if (onChanged) onChanged();
+                }}
+            />
 
             {/* The document — styled to resemble the generated PDF */}
             <Box sx={{ flex: 1, overflow: "auto", bgcolor: "#f2f2f2", py: 3 }}>

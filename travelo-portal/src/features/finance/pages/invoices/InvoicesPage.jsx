@@ -351,6 +351,7 @@ export default function InvoicesPage({ title } = {}) {
                 <InvoicePreviewDrawer
                     invoice={selectedInvoice}
                     onClose={() => setSelectedInvoice(null)}
+                    onChanged={handleSearch}
                 />
             </Drawer>
         </Box>

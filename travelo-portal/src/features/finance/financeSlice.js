@@ -168,6 +168,14 @@ export const dohvatiKarteNarudzbe = async (order_uuid) => {
     return payload?.tickets || [];
 };
 
+// Sve karte jednog računa (karte blagajne po računu, web karte po narudžbi)
+// — za storno s pregleda računa.
+export const dohvatiKarteRacuna = async (invoice_uuid) => {
+    const resp = await api.get("/portal/transactions/tickets_search", { params: { invoice_uuid } });
+    const payload = unwrapBff(resp);
+    return payload?.tickets || [];
+};
+
 // Račun karte za detalje u Pregledu karata — mimo storea, jer ga Računi
 // (invoiceDetails) drže za svoj pregled.
 export const dohvatiRacun = async (invoice_uuid) => {

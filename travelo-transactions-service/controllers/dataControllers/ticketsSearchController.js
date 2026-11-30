@@ -58,6 +58,7 @@ const listTicketsController = async (req, res) => {
             ticket_code,
             ticket_uuid,
             order_uuid,
+            invoice_uuid,          // sve karte jednog računa (pregled računa u portalu)
             partner_uuid,
             route_uuids, // CSV — koristi mobile validacija za sve karte odabranog polaska
             // Filtri koji se čitaju s računa, ne s karte:
@@ -85,6 +86,21 @@ const listTicketsController = async (req, res) => {
             // oznaka se s papira prepisuje rukom. `iLike` bez zamjenskih znakova
             // je i dalje točno podudaranje, samo ne pada na veličini slova.
             where.ticket_code = { [Op.iLike]: String(ticket_code).trim() };
+        } else if (invoice_uuid) {
+            // Karte blagajne nose račun na sebi; web karte ne — one se vežu
+            // preko narudžbe koju račun nosi (jedna ili više, odvojene zarezom).
+            const racun = await req.app.locals.models.InvoiceModel.findOne({
+                where: { invoice_uuid },
+                attributes: ["invoice_uuid", "order_uuid"],
+            });
+            if (!racun) {
+                return res.status(404).json({ status: 404, data: { message: "račun ne postoji", tickets: [], total: 0 } });
+            }
+            const narudzbe = String(racun.order_uuid || "").split(",").map((x) => x.trim()).filter(Boolean);
+            where[Op.or] = [
+                { invoice_uuid },
+                ...(narudzbe.length ? [{ order_uuid: { [Op.in]: narudzbe } }] : []),
+            ];
         } else if (order_uuid) {
             where.order_uuid = order_uuid;
         } else {
