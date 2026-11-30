@@ -1,4 +1,4 @@
-const { provjeriPPP } = require('./provjeriPPP');
+const { provjeriPPP } = require('./seopApi');
 
 const provjeriPPPController = async (req, res) => {
     try {

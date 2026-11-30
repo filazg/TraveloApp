@@ -1,6 +1,6 @@
 const {
     dojaviProdajuOPK, dojaviProdajuPPK, dojaviCvikanje, ponistiCvikanje, dojaviIsplovljenje,
-} = require('./seopDojave');
+} = require('./seopApi');
 const { dojaviUtrosak } = require('../mosi/mosiDojave');
 
 // HTTP omotač oko dojava. Pozivatelj je transactions servis; ovdje se samo

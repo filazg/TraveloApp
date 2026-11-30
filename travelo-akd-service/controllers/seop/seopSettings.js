@@ -19,6 +19,7 @@ const izConfiga = () => {
     return {
         environment: cfg.environment || 'mock',
         brodarev_oib: cfg.brodarev_oib || null,
+        lozinka: cfg.lozinka || null,
         enabled: false,
         send_opk: true,
         send_ppk: true,
@@ -82,7 +83,9 @@ function ocistiSpremnik() {
 // URL prema okolini. `mock` nema svoj URL — u toj okolini se ništa ne šalje.
 function urlZaOkolinu(postavke) {
     const cfg = getIntegrationsConfigData()?.akd?.seop || {};
-    return postavke.environment === 'prod' ? cfg.url_prod : cfg.url_test;
+    const rest = cfg.protokol !== 'soap';
+    if (postavke.environment === 'prod') return rest ? cfg.rest_url_prod : cfg.url_prod;
+    return rest ? cfg.rest_url_test : cfg.url_test;
 }
 
 // Smije li se konkretna dojava poslati. Jedno mjesto za sve provjere, da se

@@ -1,4 +1,4 @@
-const { provjeriPPP } = require("../seop/provjeriPPP");
+const { provjeriPPP } = require("../seop/seopApi");
 const { pravilaZaLiniju } = require("./pravilaLinije");
 const { seopOtociRute } = require("./harboriSeop");
 const { pravoJeRezidentsko, opisPrava, razredPrava } = require("./katalogPrava");

@@ -7,6 +7,8 @@ const { getCoreServiceConfigData } = require('../configSyncController');
 const { resetP12Cache } = require('./seopCrypto');
 const { dohvatiPostavke, ocistiSpremnik, urlZaOkolinu } = require('./seopSettings');
 const { pozoviSeop } = require('./restClient');
+const { koristiSoap } = require('./seopProtokol');
+const soapTestVeze = require('./soap/testVeze');
 
 // Certifikati za SEOP. Ured ih učitava iz portala; datoteke ostaju na stroju na
 // kojem radi ovaj servis, jer se privatni ključ ne šalje dalje niti sprema u
@@ -139,7 +141,8 @@ const seopCertInfoController = async (_req, res) => {
 // POST /seop/test-veze — dijagnostičke metode SEOP-a (diagnostix/db i diagnostix/auth).
 // Vraća vrijeme iz njihove baze, pa je najjeftiniji dokaz da certifikat,
 // mreža i okolina rade prije nego se pošalje ijedna prava dojava.
-const seopTestVezeController = async (_req, res) => {
+const seopTestVezeController = async (req, res) => {
+    if (koristiSoap()) return soapTestVeze.seopTestVezeController(req, res);
     try {
         const postavke = await dohvatiPostavke({ svjeze: true });
         if (postavke.environment === 'mock') {

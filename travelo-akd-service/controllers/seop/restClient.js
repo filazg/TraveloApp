@@ -30,10 +30,10 @@ const ROK_MS = 30000;
 async function osnovniUrl(postavke) {
     const cfg = getIntegrationsConfigData()?.akd?.seop || {};
     const env = postavke.environment === 'prod' ? 'prod' : 'test';
-    const url = env === 'prod' ? cfg.url_prod : cfg.url_test;
-    if (!url) throw new Error(`akd.seop.url_${env} nije postavljen u integrations_configs`);
+    const url = env === 'prod' ? cfg.rest_url_prod : cfg.rest_url_test;
+    if (!url) throw new Error(`akd.seop.rest_url_${env} nije postavljen u integrations_configs`);
     if (/\.svc/i.test(url)) {
-        throw new Error(`akd.seop.url_${env} još pokazuje na stari SOAP servis (${url}) — treba REST adresa`);
+        throw new Error(`akd.seop.rest_url_${env} još pokazuje na stari SOAP servis (${url}) — treba REST adresa`);
     }
     return { env, url: url.replace(/\/+$/, '') };
 }

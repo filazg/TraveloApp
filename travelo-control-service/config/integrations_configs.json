@@ -20,9 +20,15 @@
     "akd": {
         "seop": {
             "environment": "mock",
-            "url_test": "https://demo-seop.akd.hr/plovkarte/api/v1/plovkarte",
-            "url_prod": "",
+            "protokol": "rest",
+            "rest_url_test": "https://demo-seop.akd.hr/plovkarte/api/v1/plovkarte",
+            "rest_url_prod": "",
+            "url_test": "https://seop.akd.hr:9444/PlovKarte.svc",
+            "url_prod": "https://seop.akd.hr:7444/PlovKarte.svc",
+            "wsdl_test": "https://seop.akd.hr:9444/PlovKarte.svc?singleWsdl",
+            "wsdl_prod": "https://seop.akd.hr:7444/PlovKarte.svc?singleWsdl",
             "brodarev_oib": "",
+            "lozinka": "",
             "p12_path": "../travelo-akd-service/cert/kapetan-luka-krilo.p12",
             "p12_password": "123456",
             "akd_ca_cert_path": "",
