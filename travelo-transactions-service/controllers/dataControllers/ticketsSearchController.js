@@ -26,6 +26,29 @@ const datePrefixes = (isoDate) => {
     return [...new Set(out)];
 };
 
+// Dani od `od` do `doDana` (uključivo) kao YYYY-MM-DD. Bez `doDana` samo jedan
+// dan. null za neispravan ili predug unos — svaki dan dodaje desetak LIKE
+// uvjeta, pa razdoblje mora imati granicu.
+const MAX_DANA = 92;
+const daniRazdoblja = (od, doDana) => {
+    if (!doDana || doDana === od) return [od];
+    const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const a = re.exec(String(od));
+    const b = re.exec(String(doDana));
+    if (!a || !b) return null;
+    // UTC podne — dodavanje dana ne ovisi o zoni ni o pomaku sata.
+    let d = Date.UTC(+a[1], +a[2] - 1, +a[3], 12);
+    const kraj = Date.UTC(+b[1], +b[2] - 1, +b[3], 12);
+    if (kraj < d) return null;
+    const out = [];
+    while (d <= kraj) {
+        out.push(new Date(d).toISOString().slice(0, 10));
+        if (out.length > MAX_DANA) return null;
+        d += 24 * 60 * 60 * 1000;
+    }
+    return out;
+};
+
 // Status karte pišu tri servisa i dva klijenta, svaki svojim zapisom:
 //   POS/boat-desk → ISSUED | VALIDATE | CANCELED
 //   validateTicketController → validated
@@ -51,6 +74,7 @@ const listTicketsController = async (req, res) => {
         const {
             date,
             date_from,
+            date_to,               // s date_from: razdoblje polaska (najviše MAX_DANA dana)
             line_code,
             departure_harbor_id,
             arrival_harbor_id,
@@ -111,7 +135,16 @@ const listTicketsController = async (req, res) => {
                     data: { message: "date required unless ticket_code/order_uuid provided" },
                 });
             }
-            const prefixes = datePrefixes(dIso);
+            // Razdoblje (date_from + date_to): polazak je tekst u više zapisa,
+            // pa se umjesto usporedbe traže prefiksi svakog dana razdoblja.
+            const dani = daniRazdoblja(dIso, date_to);
+            if (dani === null) {
+                return res.status(400).json({
+                    status: 400,
+                    data: { message: `razdoblje mora biti YYYY-MM-DD, date_to ne prije date_from, najviše ${MAX_DANA} dana` },
+                });
+            }
+            const prefixes = dani.flatMap(datePrefixes);
             where[Op.or] = prefixes.map((p) => ({
                 departure_planed: { [Op.like]: `${p}%` },
             }));

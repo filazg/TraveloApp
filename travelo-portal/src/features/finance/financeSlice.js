@@ -719,7 +719,10 @@ const financeSlice = createSlice({
         purchaseReportError: null,
         purchaseReportMonth: new Date().toISOString().slice(0, 7),
         ticketsFilters: {
+            // "dan" = jedan dan polaska (date), "period" = od date do date_to.
+            date_mode: "dan",
             date: new Date().toISOString().slice(0, 10),
+            date_to: "",
             line_code: "",
             departure_harbor_id: "",
             arrival_harbor_id: "",
@@ -921,6 +924,9 @@ const financeSlice = createSlice({
             .addCase(fetchTicketsThunk.fulfilled, (s, a) => {
                 s.ticketsLoading = false;
                 s.tickets = a.payload.tickets || [];
+                // Ukupno pronađenih — veće od broja učitanih znači da je popis
+                // skraćen na granicu dohvata.
+                s.ticketsTotal = a.payload.total || 0;
             })
             .addCase(fetchTicketsThunk.rejected, (s, a) => {
                 s.ticketsLoading = false;

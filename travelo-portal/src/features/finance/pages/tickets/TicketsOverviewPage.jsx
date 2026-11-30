@@ -123,6 +123,7 @@ export default function TicketsOverviewPage() {
     const dispatch = useDispatch();
     const {
         tickets,
+        ticketsTotal = 0,
         ticketsLoading,
         ticketsError,
         ticketsFilters,
@@ -191,9 +192,30 @@ export default function TicketsOverviewPage() {
         // gumbi radnji iznad tablice, pa se vrh tablice pomakne.
     }, [tab]);
 
+    // Pretraga po jednom danu polaska ili po razdoblju (od – do). U razdoblju
+    // nema izbora polaska — polazak je vezan uz jedan dan.
+    const razdoblje = ticketsFilters.date_mode === "period";
+    // Poslužitelj prima najviše 92 dana (svaki dan je skup uvjeta nad tekstom
+    // polaska), pa se to provjerava i ovdje, prije slanja.
+    const danaURazdoblju = razdoblje && ticketsFilters.date && ticketsFilters.date_to
+        ? Math.round((Date.parse(ticketsFilters.date_to) - Date.parse(ticketsFilters.date)) / 86400000) + 1
+        : 0;
+    const periodNeispravan = razdoblje
+        && (!ticketsFilters.date || !ticketsFilters.date_to || ticketsFilters.date_to < ticketsFilters.date || danaURazdoblju > 92);
+    const fmtDan = (iso) => (iso || "").split("-").reverse().join(".");
+    const opisDatuma = razdoblje
+        ? `Razdoblje: ${fmtDan(ticketsFilters.date)} – ${fmtDan(ticketsFilters.date_to)}`
+        : `Datum: ${fmtDan(ticketsFilters.date)}`;
+    // Razdoblje vraća više karata pa ide s većom granicom dohvata.
+    const datumParams = () => (razdoblje
+        ? { date_from: ticketsFilters.date, date_to: ticketsFilters.date_to, limit: 5000 }
+        : { date: ticketsFilters.date });
+
     // Datum se ne čisti — bez njega pretraga ne radi, pa se vraća na danas.
     const ocistiFiltre = () => {
         dispatch(setTicketsFilter({ path: "date", value: new Date().toISOString().slice(0, 10) }));
+        dispatch(setTicketsFilter({ path: "date_mode", value: "dan" }));
+        dispatch(setTicketsFilter({ path: "date_to", value: "" }));
         for (const p of ["line_code", "departure_harbor_id", "arrival_harbor_id", "ticket_code",
             "departure_key", "channel", "billing_device_uuid", "payment_method_uuid", "partner_uuid"]) {
             dispatch(setTicketsFilter({ path: p, value: "" }));
@@ -237,7 +259,7 @@ export default function TicketsOverviewPage() {
         const filtri = [
             ticketsFilters.ticket_code
                 ? `Šifra karte: ${ticketsFilters.ticket_code}`
-                : `Datum: ${ticketsFilters.date}`,
+                : opisDatuma,
             ticketsFilters.line_code && `Linija: ${ticketsFilters.line_code}`,
             polazak && `Polazak: ${polazak.vrijeme}`,
             ticketsFilters.departure_harbor_id && `Od: ${luka(ticketsFilters.departure_harbor_id)}`,
@@ -250,16 +272,17 @@ export default function TicketsOverviewPage() {
         const knjiga = buildKarteWorkbook(redci, { kartica: kartica.label, filtri });
         XLSX.writeFile(knjiga, karteFileName({
             sifra: ticketsFilters.ticket_code,
-            datum: ticketsFilters.date,
+            datum: razdoblje ? `${ticketsFilters.date}_${ticketsFilters.date_to}` : ticketsFilters.date,
             karticaKey: kartica.key,
         }));
     });
     const handleSearch = async () => {
+        if (!ticketsFilters.ticket_code && periodNeispravan) return;
         const params = {};
         if (ticketsFilters.ticket_code) {
             params.ticket_code = ticketsFilters.ticket_code;
         } else {
-            params.date = ticketsFilters.date;
+            Object.assign(params, datumParams());
             if (ticketsFilters.line_code) params.line_code = ticketsFilters.line_code;
             if (ticketsFilters.departure_harbor_id) params.departure_harbor_id = ticketsFilters.departure_harbor_id;
             if (ticketsFilters.arrival_harbor_id) params.arrival_harbor_id = ticketsFilters.arrival_harbor_id;
@@ -310,7 +333,7 @@ export default function TicketsOverviewPage() {
     // vise ruta — trazi se po svima, jer karta nosi svoju relaciju.
     const polasci = useMemo(() => {
         const d = ticketsFilters.date;
-        if (!d) return [];
+        if (!d || razdoblje) return [];
         const dmy = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
         if (!dmy) return [];
         const trazeni = `${dmy[3]}/${dmy[2]}/${dmy[1]}`;
@@ -325,7 +348,7 @@ export default function TicketsOverviewPage() {
             if ((r.departure_time || "") < (g.vrijeme || "")) g.vrijeme = r.departure_time;
         }
         return [...m.values()].sort((a, b) => String(a.vrijeme).localeCompare(String(b.vrijeme)));
-    }, [salesRoutes, ticketsFilters.date, ticketsFilters.line_code]);
+    }, [salesRoutes, ticketsFilters.date, ticketsFilters.line_code, razdoblje]);
 
     // ——— izvještaj o otkazanim kartama za partnere —————————————————————————
     // Partnerske karte se ne naplaćuju po prodaji nego zbirnim računom, pa otkaz
@@ -343,6 +366,8 @@ export default function TicketsOverviewPage() {
     // zaglavlju partner ne zna na što se popis odnosi, pa se bez njih ne radi.
     const partnerRazlog = !ticketsFilters.date || ticketsFilters.ticket_code
         ? "Odaberi datum (pretraga po šifri karte ne daje polazak)"
+        : razdoblje
+        ? "Izvještaj je za jedan polazak — odaberi pretragu po danu"
         : !ticketsFilters.line_code
         ? "Odaberi liniju"
         : !odabraniPolazak
@@ -408,7 +433,7 @@ export default function TicketsOverviewPage() {
         if (ticketsFilters.ticket_code) {
             params.ticket_code = ticketsFilters.ticket_code;
         } else {
-            params.date = ticketsFilters.date;
+            Object.assign(params, datumParams());
             if (ticketsFilters.line_code) params.line_code = ticketsFilters.line_code;
             if (ticketsFilters.departure_harbor_id) params.departure_harbor_id = ticketsFilters.departure_harbor_id;
             if (ticketsFilters.arrival_harbor_id) params.arrival_harbor_id = ticketsFilters.arrival_harbor_id;
@@ -513,7 +538,7 @@ export default function TicketsOverviewPage() {
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
             <PageTitle sx={{ mb: 1 }}>Pregled karata</PageTitle>
             {/* Tražilica u dva reda, šest jednakih stupaca: prvi red je kada i
-                kamo se putuje (+ kanal), drugi tko je i čime prodao, šifra karte
+                kamo se putuje, drugi kanal, tko je i čime prodao, šifra karte
                 i radnje. Na užem ekranu stupci se sami prelamaju. */}
             <Paper ref={traziliceRef} variant="outlined" sx={{ p: 1.25, my: 1, borderRadius: 2 }}>
                 <Box
@@ -524,14 +549,55 @@ export default function TicketsOverviewPage() {
                         alignItems: "center",
                     }}
                 >
+                    {/* Prvi red: dan → Pretraga, Datum, Linija, Polazak, Od, Do;
+                        razdoblje → Pretraga, Od datuma, Do datuma, Linija, Od, Do.
+                        Kanal je prvi u drugom redu. */}
+                    <TextField
+                        size="small"
+                        select
+                        label="Pretraga"
+                        value={ticketsFilters.date_mode || "dan"}
+                        onChange={(e) => {
+                            const nacin = e.target.value;
+                            dispatch(setTicketsFilter({ path: "date_mode", value: nacin }));
+                            if (nacin === "period") {
+                                // Polazak vrijedi za jedan dan; razdoblje počinje
+                                // kao taj isti dan, pa se samo pomakne kraj.
+                                dispatch(setTicketsFilter({ path: "departure_key", value: "" }));
+                                if (!ticketsFilters.date_to || ticketsFilters.date_to < ticketsFilters.date) {
+                                    dispatch(setTicketsFilter({ path: "date_to", value: ticketsFilters.date }));
+                                }
+                            }
+                        }}
+                    >
+                        <MenuItem value="dan">Po danu polaska</MenuItem>
+                        <MenuItem value="period">Po razdoblju</MenuItem>
+                    </TextField>
                     <TextField
                         size="small"
                         type="date"
-                        label="Datum polaska"
+                        label={razdoblje ? "Polazak od" : "Datum polaska"}
                         InputLabelProps={{ shrink: true }}
                         value={ticketsFilters.date}
                         onChange={(e) => dispatch(setTicketsFilter({ path: "date", value: e.target.value }))}
                     />
+                    {razdoblje && (
+                        <Tooltip title={
+                            danaURazdoblju > 92 ? `Razdoblje ima ${danaURazdoblju} dana — najviše 92`
+                                : periodNeispravan ? "Kraj razdoblja je prije početka"
+                                : "Najviše 92 dana"
+                        }>
+                            <TextField
+                                size="small"
+                                type="date"
+                                label="Polazak do"
+                                InputLabelProps={{ shrink: true }}
+                                value={ticketsFilters.date_to || ""}
+                                error={periodNeispravan}
+                                onChange={(e) => dispatch(setTicketsFilter({ path: "date_to", value: e.target.value }))}
+                            />
+                        </Tooltip>
+                    )}
                     <TextField
                         size="small"
                         select
@@ -544,6 +610,7 @@ export default function TicketsOverviewPage() {
                             <MenuItem key={l.uuid || l.code} value={l.code}>{l.code} · {l.name}</MenuItem>
                         ))}
                     </TextField>
+                    {!razdoblje && (
                     <TextField
                         size="small"
                         select
@@ -556,6 +623,7 @@ export default function TicketsOverviewPage() {
                             <MenuItem key={p.key} value={p.key}>{p.vrijeme} · {p.line_code}</MenuItem>
                         ))}
                     </TextField>
+                    )}
                     <TextField
                         size="small"
                         select
@@ -662,7 +730,7 @@ export default function TicketsOverviewPage() {
                         spacing={1}
                         alignItems="center"
                         justifyContent="flex-end"
-                        sx={{ gridColumn: { xs: "span 2", md: "span 3", lg: "span 3" } }}
+                        sx={{ gridColumn: { xs: "span 2", md: "span 2", lg: "span 2" } }}
                     >
                         <Chip label={`${tickets.length} karata`} />
                         <Button onClick={ocistiFiltre} disabled={ticketsLoading}>Očisti</Button>
@@ -670,7 +738,7 @@ export default function TicketsOverviewPage() {
                             variant="contained"
                             startIcon={<SearchIcon />}
                             onClick={handleSearch}
-                            disabled={ticketsLoading}
+                            disabled={ticketsLoading || (!ticketsFilters.ticket_code && periodNeispravan)}
                         >
                             Pretraži
                         </Button>
@@ -678,6 +746,11 @@ export default function TicketsOverviewPage() {
                 </Box>
             </Paper>
             {ticketsError && <Alert severity="error" sx={{ mb: 2 }}>{ticketsError}</Alert>}
+            {ticketsTotal > tickets.length && (
+                <Alert severity="warning" sx={{ mb: 1 }}>
+                    Pronađeno je {ticketsTotal} karata, prikazano prvih {tickets.length} — suzite razdoblje ili dodajte filtar.
+                </Alert>
+            )}
 
             <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 1 }}>
                 <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
