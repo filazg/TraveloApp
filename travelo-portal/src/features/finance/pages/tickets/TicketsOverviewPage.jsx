@@ -44,6 +44,7 @@ import CancelTicketsModal from "./CancelTicketsModal";
 import TransferTicketsModal from "./TransferTicketsModal";
 import TransferResultDialog from "./TransferResultDialog";
 import StornoResultDialog from "./StornoResultDialog";
+import TicketDetailsDrawer from "./TicketDetailsDrawer";
 import PageTitle from "../../../../helpers/PageTitle";
 
 // Kanali prodaje odgovaraju tipovima poslovnog prostora. Karta sama ne nosi
@@ -113,6 +114,27 @@ const STATUS_DISPLAY = {
     canceled: { label: "Stornirana", fg: "#b71c1c", bg: "#ffcdd2" },
 };
 
+// Obojena oznaka statusa — u tablici i u detaljima karte.
+const statusOznaka = (row) => {
+    const cfg = STATUS_DISPLAY[normStatus(row)] || { label: row?.status || "—", fg: "#5c646a", bg: "#f0f0f0" };
+    return (
+        <Box
+            component="span"
+            sx={{
+                display: "inline-block",
+                width: "100%",
+                textAlign: "center",
+                fontWeight: 600,
+                color: cfg.fg,
+                backgroundColor: cfg.bg,
+                px: 1,
+            }}
+        >
+            {cfg.label}
+        </Box>
+    );
+};
+
 const TAB_FILTERS = [
     // Na "Sve" se namjerno ne nudi ništa: u istom popisu stoje karte svih
     // statusa, pa bi radnja nad odabirom bila nagađanje.
@@ -166,6 +188,14 @@ export default function TicketsOverviewPage() {
     const [transferOpen, setTransferOpen] = useState(false);
     const [transferResult, setTransferResult] = useState(null);
     const [stornoResult, setStornoResult] = useState(null);
+    // Karta otvorena u detaljima (klik na redak tablice).
+    const [detalji, setDetalji] = useState(null);
+
+    // Partnerska karta nema račun, pa se umjesto prostora prikazuje partner
+    // koji ju je prodao.
+    const kanalKarte = (row) => (row?.partner_uuid
+        ? (partnersList.find((p) => p.uuid === row.partner_uuid)?.partner_name || "Partner")
+        : (row?.business_premise_name || ""));
 
     useEffect(() => {
         dispatch(setAuthData({ path: "loading", value: false }));
@@ -475,9 +505,7 @@ export default function TicketsOverviewPage() {
                 width: 140,
                 // Partnerska karta nema račun, pa se umjesto prostora
                 // prikazuje partner koji ju je prodao.
-                valueGetter: (v, row) => (row.partner_uuid
-                    ? (partnersList.find((p) => p.uuid === row.partner_uuid)?.partner_name || "Partner")
-                    : v),
+                valueGetter: (v, row) => kanalKarte(row),
             },
             { field: "billing_device_mark", headerName: "NU", width: 70 },
             { field: "payment_method_name", headerName: "Plaćanje", width: 120 },
@@ -490,23 +518,7 @@ export default function TicketsOverviewPage() {
                 width: 130,
                 // Boja i naziv idu po normaliziranom statusu, da POS-ov "ISSUED" i
                 // backendov "issued" izgledaju isto.
-                renderCell: (p) => {
-                    const s = normStatus(p.row);
-                    const cfg = STATUS_DISPLAY[s] || { label: p.value || "—", fg: "#5c646a", bg: "#f0f0f0" };
-                    return (
-                        <Box
-                            sx={{
-                                width: "100%",
-                                textAlign: "center",
-                                fontWeight: 600,
-                                color: cfg.fg,
-                                backgroundColor: cfg.bg,
-                            }}
-                        >
-                            {cfg.label}
-                        </Box>
-                    );
-                },
+                renderCell: (p) => statusOznaka(p.row),
             },
             // Prikaz same karte — onako kako je putnik dobio. Otvara se u novoj
             // kartici i ne broji se kao kopija: ovo je uvid, ne ponovni ispis.
@@ -537,7 +549,9 @@ export default function TicketsOverviewPage() {
             },
             { field: "order_uuid", headerName: "Order UUID", flex: 1, minWidth: 280 },
         ],
-        []
+        // Naziv partnera u stupcu Kanal stiže s popisom partnera.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [partnersList]
     );
 
     return (
@@ -767,6 +781,14 @@ export default function TicketsOverviewPage() {
                     pageSizeOptions={[25, 50, 100, 250]}
                     disableRowSelectionOnClick
                     checkboxSelection
+                    // Klik na redak otvara detalje karte i karte kupljene
+                    // zajedno s njom. Kućica za odabir i gumb za prikaz karte
+                    // rade svoje, bez otvaranja detalja.
+                    onCellClick={(p) => {
+                        if (p.field === "__check__" || p.field === "prikaz") return;
+                        setDetalji(p.row);
+                    }}
+                    sx={{ "& .MuiDataGrid-row": { cursor: "pointer" } }}
                     onRowSelectionModelChange={(model) => {
                         if (model instanceof Set) setSelectedIds([...model]);
                         else if (Array.isArray(model)) setSelectedIds(model);
@@ -837,6 +859,16 @@ export default function TicketsOverviewPage() {
             <TransferResultDialog result={transferResult} onClose={() => setTransferResult(null)} />
 
             <StornoResultDialog result={stornoResult} onClose={() => setStornoResult(null)} />
+
+            <TicketDetailsDrawer
+                ticket={detalji}
+                onClose={() => setDetalji(null)}
+                onSelect={setDetalji}
+                renderStatus={statusOznaka}
+                kanal={kanalKarte}
+                fmtEUR={fmtEUR}
+                fmtIzdano={fmtIzdano}
+            />
         </Box>
     );
 }

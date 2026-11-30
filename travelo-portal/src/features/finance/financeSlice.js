@@ -160,6 +160,14 @@ export const fetchGeneratedCommissionReportsThunk = createAsyncThunk(
 
 // Detalji obracuna se ne drze u stanju: dohvacaju se u trenutku preuzimanja i
 // odmah zavrse u datoteci, pa nema smisla puniti store s nekoliko tisuca redaka.
+// Karte kupljene zajedno (isti order_uuid) — za detalje karte u Pregledu
+// karata. Ne ide u store, da ne pregazi popis rezultata pretrage.
+export const dohvatiKarteNarudzbe = async (order_uuid) => {
+    const resp = await api.get("/portal/transactions/tickets_search", { params: { order_uuid } });
+    const payload = unwrapBff(resp);
+    return payload?.tickets || [];
+};
+
 export const dohvatiDetaljeProvizije = async (params = {}) => {
     const resp = await api.get("/portal/transactions/partner_commission_details", { params });
     const payload = unwrapBff(resp);
