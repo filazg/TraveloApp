@@ -401,6 +401,17 @@ export default function SalesPage() {
         [sales.cart]
     );
 
+    // Sredstva plaćanja su po naplatnom uređaju — bez odabranog uređaja stupac
+    // Plaćanje ostaje prazan. Zato se uređaj odabere sam (prvi iz prostora tipa
+    // URED, ili jedini), a mijenja se dolje uz Moju prodaju. Isto i kad
+    // zapamćeni uređaj više ne postoji među uredskima.
+    useEffect(() => {
+        if (!officeDevices.length) return;
+        if (!officeDevices.some((bd) => bd.uuid === sales.selectedTerminal)) {
+            dispatch(setTerminal(officeDevices[0].uuid));
+        }
+    }, [officeDevices, sales.selectedTerminal, dispatch]);
+
     const selectedBD = officeDevices.find((bd) => bd.uuid === sales.selectedTerminal);
     const paymentMethods = (selectedBD?.payment || selectedBD?.payment_methods || []).filter((pm) => pm.is_active);
 
@@ -811,10 +822,11 @@ export default function SalesPage() {
                                 >
                                     R1 RAČUN
                                 </Button>
-                                {!sales.selectedTerminal && (
-                                    <Typography variant="caption" color="text.secondary" align="center">
-                                        Odaberi naplatni uređaj (dolje lijevo) — sredstva plaćanja su po uređaju.
-                                    </Typography>
+                                {sales.selectedTerminal && !paymentMethods.length && (
+                                    <Alert severity="warning">Odabrani naplatni uređaj nema aktivnih sredstava plaćanja.</Alert>
+                                )}
+                                {!officeDevices.length && (
+                                    <Alert severity="warning">Nema naplatnog uređaja u prostoru tipa URED.</Alert>
                                 )}
                                 {paymentMethods.map((pm) => (
                                     <Button
