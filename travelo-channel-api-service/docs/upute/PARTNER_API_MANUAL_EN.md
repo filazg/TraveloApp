@@ -91,7 +91,7 @@ Requests that move money or create an obligation are signed with the
 | Endpoint | What is concatenated |
 | --- | --- |
 | `/search_trip` | `k` + `travel_from` + `travel_date` + `travel_to` |
-| `/order` | `k` + `order_number` + number of items + sum of `total_item_price` |
+| `/order` | `k` + `order_number` + number of lines in `order_items` + sum of `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
@@ -110,6 +110,21 @@ decimal form**: no trailing zeros, and no decimal point for whole amounts.
 `50.00` or `12.50` in the code give `400 Invalid control_code`. Round a sum of
 amounts to two decimals before writing it, to avoid floating-point remainders
 (`12.299999999999999` instead of `12.3`).
+
+The number of items for `/order` is the number of **lines** in `order_items`,
+not the total of the `quantity` values.
+
+`total_amount` for confirmation, cancellation, order details and the PDF is the
+sum of `total_item_price` over the order lines, rounded to two decimals. The
+`/order` response returns it, so you do not need to compute it yourself.
+
+Worked example — order `110400` with two lines (Redovna, quantity 3,
+`total_item_price` 63.72; Djeca 3-12, quantity 1, `total_item_price` 13.27):
+
+| Endpoint | String that is hashed |
+| --- | --- |
+| `/order` | `k` + `110400` + `2` + `76.99` |
+| `/confirm_order`, `/cancel_order` | `k` + `order_uuid` + `110400` + `76.99` |
 
 For confirmation, cancellation, order details and the PDF you **do not send** `order_number` and
 `total_amount` — we take them from the order on our side, while you put them
@@ -253,12 +268,15 @@ Authorization: Bearer <token>
   "msg": "order created",
   "order_uuid": "f0a1…",
   "order_number": "BW-2026-000123",
-  "order_items": [ … ]
+  "order_items": [ … ],
+  "total_amount": 50
 }
 ```
 
 `order_number` is **your** order number; it identifies the order later on the
-settlement. `order_uuid` is ours — store it, you need it for confirmation,
+settlement. `total_amount` is the amount of the order rounded to two decimals —
+the value you put into the control code for confirmation, cancellation, order
+details and the PDF. `order_uuid` is ours — store it, you need it for confirmation,
 cancellation, order details and the ticket PDF.
 
 ---

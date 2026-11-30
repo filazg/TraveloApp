@@ -89,7 +89,7 @@ vrijednostima polja **točno ovim redoslijedom**:
 | Endpoint | Što se spaja |
 | --- | --- |
 | `/search_trip` | `k` + `travel_from` + `travel_date` + `travel_to` |
-| `/order` | `k` + `order_number` + broj stavaka + zbroj `total_item_price` |
+| `/order` | `k` + `order_number` + broj redaka u `order_items` + zbroj `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
@@ -108,6 +108,21 @@ zapisu**: bez nula na kraju i bez decimalne točke kad je iznos cijeli.
 `50.00` ili `12.50` u kodu daju `400 Invalid control_code`. Zbroj iznosa
 zaokruži na dvije decimale prije zapisivanja, da se izbjegne ostatak
 računanja s decimalnim brojevima (`12.299999999999999` umjesto `12.3`).
+
+Broj stavaka za `/order` je broj **redaka** u `order_items`, a ne zbroj
+vrijednosti `quantity`.
+
+`total_amount` za potvrdu, storno, podatke o narudžbi i PDF je zbroj
+`total_item_price` po recima narudžbe, zaokružen na dvije decimale. Vraća ga
+odgovor na `/order`, pa ga ne moraš sam računati.
+
+Razrađeni primjer — narudžba `110400` s dva retka (Redovna, količina 3,
+`total_item_price` 63,72; Djeca 3-12, količina 1, `total_item_price` 13,27):
+
+| Endpoint | Tekst koji se hashira |
+| --- | --- |
+| `/order` | `k` + `110400` + `2` + `76.99` |
+| `/confirm_order`, `/cancel_order` | `k` + `order_uuid` + `110400` + `76.99` |
 
 Kod potvrde, storna, podataka o narudžbi i PDF-a `order_number` i
 `total_amount` **ne šalješ** — uzimamo ih
@@ -250,12 +265,14 @@ Authorization: Bearer <token>
   "msg": "order created",
   "order_uuid": "f0a1…",
   "order_number": "BW-2026-000123",
-  "order_items": [ … ]
+  "order_items": [ … ],
+  "total_amount": 50
 }
 ```
 
 `order_number` je **tvoj** broj narudžbe; po njemu se poslije prepoznaje na
-obračunu. `order_uuid` je naš — čuvaj ga, treba za potvrdu, storno, podatke o
+obračunu. `total_amount` je iznos narudžbe zaokružen na dvije decimale — taj
+broj ulazi u kontrolni kod za potvrdu, storno, podatke o narudžbi i PDF. `order_uuid` je naš — čuvaj ga, treba za potvrdu, storno, podatke o
 narudžbi i PDF karata.
 
 ---

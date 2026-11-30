@@ -218,7 +218,8 @@
               "const order_number = pm.variables.get('order_number');",
               "let items = [];",
               "try { items = JSON.parse(pm.variables.get('order_items') || '[]'); } catch (e) {}",
-              "const sum = items.reduce((s, i) => s + Number(i.total_item_price || 0), 0);",
+              "// Zbroj na dvije decimale, najkraci zapis (45.13, 50, 12.5).",
+              "const sum = Math.round((items.reduce((s, i) => s + Number(i.total_item_price || 0), 0) + Number.EPSILON) * 100) / 100;",
               "const raw = k + order_number + items.length + sum;",
               "const body = { order_number, order_items: items, control_code: CryptoJS.SHA512(raw).toString() };",
               "pm.variables.set('reqBody', JSON.stringify(body, null, 2));"
@@ -233,10 +234,9 @@
               "const r = pm.response.json();",
               "if (r && r.order_uuid) pm.collectionVariables.set('order_uuid', r.order_uuid);",
               "if (r && r.order_number) pm.collectionVariables.set('order_number', r.order_number);",
-              "// total_amount za confirm/cancel control_code (= suma stavki narudzbe).",
-              "let items = [];",
-              "try { items = JSON.parse(pm.variables.get('order_items') || '[]'); } catch (e) {}",
-              "pm.collectionVariables.set('total_amount', items.reduce((s, i) => s + Number(i.total_item_price || 0), 0));"
+              "// total_amount za confirm/cancel control_code: vraca ga odgovor na /order",
+              "// (iznos narudzbe na dvije decimale).",
+              "if (r && r.total_amount !== undefined) pm.collectionVariables.set('total_amount', r.total_amount);"
             ]
           }
         }

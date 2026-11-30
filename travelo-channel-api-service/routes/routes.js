@@ -23,11 +23,26 @@ const searchTripCode = validateControlCode([
 ]);
 
 // SHA512(k + order_number + order_items.length + subtotal_total_item_prices)
-const orderCode = validateControlCode([
-    (b) => b.order_number,
-    (b) => (Array.isArray(b.order_items) ? b.order_items.length : 0),
-    (b) => (Array.isArray(b.order_items) ? b.order_items.reduce((s, i) => s + Number(i.total_item_price || 0), 0) : 0),
-]);
+//
+// Broj stavki je broj redaka u order_items, ne zbroj količina. Zbroj se po
+// uputama zaokružuje na dvije decimale i piše u najkraćem obliku (45.13, 50,
+// 12.5). Dok se nije zaokruživao, vrijedio je samo goli zbroj s ostatkom
+// (45.129999999999995) — i on se i dalje prima, jer ga partneri koji su se
+// spojili prije ispravka tako šalju.
+const brojStavki = (b) => (Array.isArray(b.order_items) ? b.order_items.length : 0);
+const zbrojStavki = (b) => (Array.isArray(b.order_items) ? b.order_items.reduce((s, i) => s + Number(i.total_item_price || 0), 0) : 0);
+const orderCode = validateControlCode(
+    [
+        (b) => b.order_number,
+        brojStavki,
+        (b) => Math.round((zbrojStavki(b) + Number.EPSILON) * 100) / 100,
+    ],
+    [
+        (b) => b.order_number,
+        brojStavki,
+        zbrojStavki,
+    ],
+);
 
 // SHA512(k + order_uuid + order_number + total_amount) — order_number/total_amount fetched server-side
 // (partner only sends order_uuid + control_code per spec).

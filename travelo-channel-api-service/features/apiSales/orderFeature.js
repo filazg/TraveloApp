@@ -19,7 +19,10 @@ const handleOrderFeature = async (req, res) => {
             return res.status(400).json({ msg: "Ticket type not available via API" });
         }
 
-        const subtotal = order_items.reduce((sum, item) => sum + Number(item.total_item_price || 0), 0);
+        // Iznos narudžbe na dvije decimale — isti broj ulazi u control_code za
+        // confirm/cancel/order_details/tickets_pdf, pa se vraća i partneru.
+        const zbroj = order_items.reduce((sum, item) => sum + Number(item.total_item_price || 0), 0);
+        const subtotal = Math.round((zbroj + Number.EPSILON) * 100) / 100;
 
         const result = await apiCreateOrder({
             partner_uuid: req.partner.partner_uuid,
@@ -38,6 +41,7 @@ const handleOrderFeature = async (req, res) => {
             order_uuid: result.data.order_uuid,
             order_number,
             order_items,
+            total_amount: subtotal,
         });
     } catch (error) {
         console.log("orderFeature error:", error?.message || error);
