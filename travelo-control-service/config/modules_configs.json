@@ -275,7 +275,8 @@
                 "en": "Used tickets by day or period"
               },
               "path": "/finance/validated_tickets",
-              "icon": "HowToReg"
+              "icon": "HowToReg",
+              "hidden": true
             },
             {
               "key": "PAYMENT_ORDERS",

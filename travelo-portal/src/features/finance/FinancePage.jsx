@@ -85,7 +85,8 @@ const CARDS = [
     { label: "Partner računi", subtitle: "Fakture partnerima", icon: HandshakeIcon, path: "/finance/partner_invoices", enabled: true },
     { label: "Provizija partnera", subtitle: "Obračun za partnerska prodajna mjesta", icon: PercentIcon, path: "/finance/partner_commission", enabled: true },
     { label: "Pregled karata", subtitle: "Sve prodane karte", icon: ConfirmationNumberIcon, path: "/finance/tickets", enabled: true },
-    { label: "Pregled validiranih karata", subtitle: "Iskorištene karte po danu ili razdoblju", icon: HowToRegIcon, path: "/finance/validated_tickets", enabled: true },
+    // Skriveno (za sada ne treba) — stranica i ruta ostaju, vraća se brisanjem `hidden`.
+    { label: "Pregled validiranih karata", subtitle: "Iskorištene karte po danu ili razdoblju", icon: HowToRegIcon, path: "/finance/validated_tickets", enabled: true, hidden: true },
     { label: "Lučke uprave", subtitle: "Izvještaj naplata luka", icon: AnchorIcon, path: "/finance/harbor_tax_report", enabled: true },
     { label: "Smjene", subtitle: "Zaključci smjena", icon: AccessTimeIcon, path: "/finance/shifts", enabled: true },
     { label: "Konta", subtitle: "Šifarnik i mapiranja", icon: AccountTreeIcon, path: "/finance/accounts", enabled: true },
@@ -118,7 +119,7 @@ export default function FinancePage() {
                     gap: 2,
                 }}
             >
-                {CARDS.map((c) => (
+                {CARDS.filter((c) => !c.hidden).map((c) => (
                     <TileCard
                         key={c.label}
                         icon={c.icon}

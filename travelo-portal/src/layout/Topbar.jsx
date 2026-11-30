@@ -40,7 +40,9 @@ const getMenuSections = (feature, lang) => {
   return sections.map((s) => ({
     label: pickLabel(s.label, lang),
     icon: s.icon,
-    items: (s.items || []).map((i) => ({
+    // "hidden": true u modules_configs skriva stavku bez brisanja (stranica
+    // i ruta ostaju).
+    items: (s.items || []).filter((i) => !i.hidden).map((i) => ({
       label: pickLabel(i.label, lang),
       subtitle: pickLabel(i.subtitle, lang),
       icon: i.icon,
