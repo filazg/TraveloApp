@@ -254,6 +254,21 @@ const salesSlice = createSlice({
         addCartItem(state, action) {
             state.cart.push(action.payload);
         },
+        // Kao na desku: košarica je jedini izvor količine. +/- i ručni upis
+        // postavljaju količinu stavke (relacija + vrsta karte); 0 je uklanja,
+        // a stavka koje nema se doda.
+        setCartQty(state, action) {
+            const { item, qty } = action.payload;
+            const broj = Math.max(0, Math.min(999, parseInt(qty, 10) || 0));
+            const i = state.cart.findIndex((c) =>
+                c.route?.route_uuid === item.route?.route_uuid && c.ticket_type_uuid === item.ticket_type_uuid);
+            if (broj === 0) {
+                if (i >= 0) state.cart.splice(i, 1);
+                return;
+            }
+            if (i >= 0) state.cart[i].qty = broj;
+            else state.cart.push({ ...item, qty: broj });
+        },
         removeCartItem(state, action) {
             state.cart = state.cart.filter((_, i) => i !== action.payload);
         },
@@ -314,7 +329,7 @@ const salesSlice = createSlice({
 
 export const {
     setFilter, resetDepartureChain, setDeparture,
-    addCartItem, removeCartItem, clearCart,
+    addCartItem, setCartQty, removeCartItem, clearCart,
     setTerminal, setPaymentMethod,
     setBuyerField, setBuyer, clearBuyer, clearLastInvoice,
 } = salesSlice.actions;

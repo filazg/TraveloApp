@@ -47,7 +47,7 @@ import {
     setFilter,
     resetDepartureChain,
     setDeparture,
-    addCartItem,
+    setCartQty,
     removeCartItem,
     clearCart,
     setTerminal,
@@ -137,7 +137,6 @@ export default function SalesPage() {
     const [pickerOpen, setPickerOpen] = useState(false);
     const [saveToAddressbook, setSaveToAddressbook] = useState(false);
     const [pickerSearch, setPickerSearch] = useState("");
-    const [qtyByType, setQtyByType] = useState({});
     const [mySalesOpen, setMySalesOpen] = useState(false);
     const today = new Date().toISOString().slice(0, 10);
     const [mySalesFrom, setMySalesFrom] = useState(today);
@@ -256,7 +255,7 @@ export default function SalesPage() {
     }, [sales.routes, sales.filters.departure]);
 
     const [selectedArrival, setSelectedArrival] = useState(null);
-    useEffect(() => { setSelectedArrival(null); setQtyByType({}); }, [sales.filters.departure]);
+    useEffect(() => { setSelectedArrival(null); }, [sales.filters.departure]);
 
     // When a new invoice pops up, prefill email form with buyer email (if any) and defaults.
     useEffect(() => {
@@ -411,35 +410,52 @@ export default function SalesPage() {
         sales.selectedTerminal &&
         sales.selectedPaymentMethod;
 
-    const bumpQty = (uuid, delta) =>
-        setQtyByType((q) => ({ ...q, [uuid]: Math.max(0, (q[uuid] || 0) + delta) }));
-
-    const handleAddToCart = () => {
+    // Kao na desku: košarica je jedini izvor količine — +/- i ručni upis pišu
+    // ravno u nju, bez zasebnog brojača i gumba "Dodaj u košaricu". Broj uz
+    // vrstu karte je ono što za odabrano odredište već stoji u košarici.
+    const rutaOdabranog = (a) => ({
+        route_uuid: a.uuid,
+        line_code: a.line_code,
+        line_name: a.line_name,
+        departure_harbor_id: a.departure_harbor_id,
+        departure_harbor_name: a.departure_harbor_name,
+        arrival_harbor_id: a.arrival_harbor_id,
+        arrival_harbor_name: a.arrival_harbor_name,
+        departure_planned: `${a.departure_date} ${a.departure_time || ""}`.trim(),
+        arrival_planned: a.actual_arrival || "",
+    });
+    const kolicinaUKosarici = (p) => {
+        if (!selectedArrival) return 0;
+        return sales.cart.find((c) => c.route?.route_uuid === selectedArrival.uuid && c.ticket_type_uuid === p.ticket_type_uuid)?.qty || 0;
+    };
+    // Slobodna mjesta već oduzimaju košaricu, pa je gornja granica trenutna
+    // količina + ono što je još slobodno.
+    const postaviKolicinu = (p, nova) => {
         if (!selectedArrival) return;
-        const route = {
-            route_uuid: selectedArrival.uuid,
-            line_code: selectedArrival.line_code,
-            line_name: selectedArrival.line_name,
-            departure_harbor_id: selectedArrival.departure_harbor_id,
-            departure_harbor_name: selectedArrival.departure_harbor_name,
-            arrival_harbor_id: selectedArrival.arrival_harbor_id,
-            arrival_harbor_name: selectedArrival.arrival_harbor_name,
-            departure_planned: `${selectedArrival.departure_date} ${selectedArrival.departure_time || ""}`.trim(),
-            arrival_planned: selectedArrival.actual_arrival || "",
-        };
-        for (const p of pricesForArrival) {
-            const qty = qtyByType[p.ticket_type_uuid] || 0;
-            if (!qty) continue;
-            dispatch(addCartItem({
+        const sada = kolicinaUKosarici(p);
+        const free = freeForTicketType(p.ticket_type_uuid);
+        let broj = Math.max(0, parseInt(nova, 10) || 0);
+        if (free != null) broj = Math.min(broj, sada + free);
+        dispatch(setCartQty({
+            item: {
                 ticket_type_uuid: p.ticket_type_uuid,
                 ticket_type_name: p.ticket_type_name,
-                qty,
                 unit_price: Number(p.price),
-                route,
-            }));
-        }
-        setQtyByType({});
+                route: rutaOdabranog(selectedArrival),
+            },
+            qty: broj,
+        }));
     };
+    // Ručni upis količine — klik na broj otvara polje (do 50 karata inače treba
+    // pedeset klikova). Drži se koja se stavka upisuje i što je utipkano.
+    const [uredjujeSe, setUredjujeSe] = useState(null);
+    const [upisano, setUpisano] = useState("");
+    const zavrsiUnos = (spremi) => {
+        if (uredjujeSe) spremi(upisano);
+        setUredjujeSe(null);
+        setUpisano("");
+    };
+
 
     const handleIssue = async () => {
         const op = auth?.loggedUserData || {};
@@ -640,20 +656,7 @@ export default function SalesPage() {
                         </StupacProdaje>
 
                         {/* KARTE */}
-                        <StupacProdaje
-                            naslov="Karte"
-                            podnozje={pricesForArrival.length > 0 ? (
-                                <Button
-                                    variant="contained"
-                                    fullWidth
-                                    sx={{ height: 56, fontWeight: 800, borderRadius: 1 }}
-                                    onClick={handleAddToCart}
-                                    disabled={!Object.values(qtyByType).some((q) => q > 0)}
-                                >
-                                    DODAJ U KOŠARICU
-                                </Button>
-                            ) : null}
-                        >
+                        <StupacProdaje naslov="Karte">
                             {!selectedArrival && (
                                 <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>Odaberi odredište.</Typography>
                             )}
@@ -661,9 +664,12 @@ export default function SalesPage() {
                                 <Alert severity="warning" sx={{ mt: 1 }}>Nema cjenika za ovu relaciju.</Alert>
                             )}
                             {pricesForArrival.map((p) => {
-                                const q = qtyByType[p.ticket_type_uuid] || 0;
+                                // q je količina u košarici; slobodna mjesta je već
+                                // oduzimaju, pa "+" staje kad slobodnih više nema.
+                                const q = kolicinaUKosarici(p);
                                 const free = freeForTicketType(p.ticket_type_uuid);
-                                const atLimit = free != null && q >= free;
+                                const atLimit = free != null && free <= 0;
+                                const kljucUnosa = `karte|${p.ticket_type_uuid}`;
                                 const unmapped = !categoryByTicketType.get(p.ticket_type_uuid);
                                 return (
                                     <Box key={p.uuid || p.id} sx={{ ...DESK.kartica, my: 0.75, p: 1.25 }}>
@@ -681,16 +687,40 @@ export default function SalesPage() {
                                                 color={free === 0 ? "error.main" : free <= 5 ? "warning.main" : "text.secondary"}
                                                 sx={{ display: "block", fontWeight: 600 }}
                                             >
-                                                {free === 0 ? "RASPRODANO" : `${free} slobodno`}
+                                                {free === 0 && q === 0 ? "RASPRODANO" : `${free} slobodno`}
                                             </Typography>
                                         ) : null}
                                         <Stack direction="row" justifyContent="center" sx={{ mt: 1 }}>
                                             <ButtonGroup>
-                                                <Button variant="outlined" color="error" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => bumpQty(p.ticket_type_uuid, -1)} disabled={q === 0}>
+                                                <Button variant="outlined" color="error" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => postaviKolicinu(p, q - 1)} disabled={q === 0}>
                                                     <RemoveIcon />
                                                 </Button>
-                                                <Button variant="outlined" sx={{ height: 48, minWidth: 90, fontSize: "1.25rem", bgcolor: "background.paper", pointerEvents: "none" }}>{q}</Button>
-                                                <Button variant="outlined" color="success" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => bumpQty(p.ticket_type_uuid, 1)} disabled={atLimit}>
+                                                {uredjujeSe === kljucUnosa ? (
+                                                    <TextField
+                                                        autoFocus
+                                                        value={upisano}
+                                                        onChange={(e) => setUpisano(e.target.value.replace(/[^0-9]/g, ""))}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onBlur={() => zavrsiUnos((v) => postaviKolicinu(p, v))}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === "Enter") zavrsiUnos((v) => postaviKolicinu(p, v));
+                                                            if (e.key === "Escape") { setUredjujeSe(null); setUpisano(""); }
+                                                        }}
+                                                        inputProps={{ inputMode: "numeric", style: { textAlign: "center", fontSize: "1.25rem", height: 48, padding: 0 } }}
+                                                        sx={{ width: 90, bgcolor: "background.paper", "& .MuiOutlinedInput-root": { height: 48, borderRadius: 0 } }}
+                                                    />
+                                                ) : (
+                                                    <Tooltip title="Klikni za upis količine">
+                                                        <Button
+                                                            variant="outlined"
+                                                            sx={{ height: 48, minWidth: 90, fontSize: "1.25rem", bgcolor: "background.paper" }}
+                                                            onClick={() => { setUredjujeSe(kljucUnosa); setUpisano(q ? String(q) : ""); }}
+                                                        >
+                                                            {q}
+                                                        </Button>
+                                                    </Tooltip>
+                                                )}
+                                                <Button variant="outlined" color="success" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => postaviKolicinu(p, q + 1)} disabled={atLimit}>
                                                     <AddIcon />
                                                 </Button>
                                             </ButtonGroup>
@@ -731,7 +761,31 @@ export default function SalesPage() {
                                             {g.stavke.map((it) => (
                                                 <Box key={it.indeks} sx={{ display: "contents" }}>
                                                     <Typography sx={{ fontSize: 14, wordBreak: "break-word" }}>{it.ticket_type_name}</Typography>
-                                                    <Typography sx={{ fontSize: 14 }} align="right">{it.qty}</Typography>
+                                                    {/* Količina se i ovdje mijenja upisom, kao na desku. */}
+                                                    {uredjujeSe === `kos|${it.indeks}` ? (
+                                                        <TextField
+                                                            autoFocus
+                                                            size="small"
+                                                            value={upisano}
+                                                            onChange={(e) => setUpisano(e.target.value.replace(/[^0-9]/g, ""))}
+                                                            onFocus={(e) => e.target.select()}
+                                                            onBlur={() => zavrsiUnos((v) => dispatch(setCartQty({ item: it, qty: v })))}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === "Enter") zavrsiUnos((v) => dispatch(setCartQty({ item: it, qty: v })));
+                                                                if (e.key === "Escape") { setUredjujeSe(null); setUpisano(""); }
+                                                            }}
+                                                            inputProps={{ inputMode: "numeric", style: { textAlign: "right", padding: "2px 4px", fontSize: 14 } }}
+                                                        />
+                                                    ) : (
+                                                        <Typography
+                                                            sx={{ fontSize: 14, cursor: "pointer", textDecoration: "underline dotted" }}
+                                                            align="right"
+                                                            title="Klikni za upis količine"
+                                                            onClick={() => { setUredjujeSe(`kos|${it.indeks}`); setUpisano(String(it.qty)); }}
+                                                        >
+                                                            {it.qty}
+                                                        </Typography>
+                                                    )}
                                                     <Typography sx={{ fontSize: 14 }} align="right">{Number(it.unit_price || 0).toFixed(2)}</Typography>
                                                     <Typography sx={{ fontSize: 14, fontWeight: 700 }} align="right">{(Number(it.qty || 0) * Number(it.unit_price || 0)).toFixed(2)}</Typography>
                                                     <IconButton size="small" color="error" onClick={() => dispatch(removeCartItem(it.indeks))}>
