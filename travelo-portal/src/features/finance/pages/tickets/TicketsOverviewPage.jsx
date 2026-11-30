@@ -571,7 +571,7 @@ export default function TicketsOverviewPage() {
                         alignItems: "center",
                     }}
                 >
-                    {/* Prvi red: dan → Dan/Razdoblje, Datum, Linija, Polazak (2 stupca), Od, Do;
+                    {/* Prvi red: dan → Dan/Razdoblje, Datum (2 stupca), Linija, Polazak, Od, Do;
                         razdoblje → Dan/Razdoblje, Od datuma, Do datuma, Linija, Polazak, Od, Do.
                         Kanal je prvi u drugom redu. */}
                     {/* Isti prekidač kao na Pregledu validiranih karata. */}
@@ -603,6 +603,9 @@ export default function TicketsOverviewPage() {
                         InputLabelProps={{ shrink: true }}
                         value={ticketsFilters.date}
                         onChange={(e) => dispatch(setTicketsFilter({ path: "date", value: e.target.value }))}
+                        // U danu datum zauzme i mjesto polja "Polazak do", pa
+                        // ostala polja stoje na istom mjestu u oba načina.
+                        sx={{ gridColumn: { md: razdoblje ? "auto" : "span 2", lg: razdoblje ? "auto" : "span 2" } }}
                     />
                     {razdoblje && (
                         <Tooltip title={
@@ -643,7 +646,6 @@ export default function TicketsOverviewPage() {
                         value={ticketsFilters.departure_key || ""}
                         onChange={(e) => dispatch(setTicketsFilter({ path: "departure_key", value: e.target.value }))}
                         error={previseRuta}
-                        sx={{ gridColumn: { lg: razdoblje ? "auto" : "span 2" } }}
                     >
                         <MenuItem value="">{polasci.length ? "— svi —" : (razdoblje ? "— nema polazaka u razdoblju —" : "— nema polazaka za taj dan —")}</MenuItem>
                         {polasci.map((p) => (
