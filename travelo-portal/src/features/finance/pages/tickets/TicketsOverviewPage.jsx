@@ -13,6 +13,8 @@ import {
     Tabs,
     Tooltip,
     TextField,
+    ToggleButton,
+    ToggleButtonGroup,
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 // Stilizirani SheetJS — obicni `xlsx` zapisuje vrijednosti, ali stilove tiho
@@ -549,16 +551,17 @@ export default function TicketsOverviewPage() {
                         alignItems: "center",
                     }}
                 >
-                    {/* Prvi red: dan → Pretraga, Datum, Linija, Polazak, Od, Do;
-                        razdoblje → Pretraga, Od datuma, Do datuma, Linija, Od, Do.
+                    {/* Prvi red: dan → Dan/Razdoblje, Datum, Linija, Polazak, Od, Do;
+                        razdoblje → Dan/Razdoblje, Od datuma, Do datuma, Linija, Od, Do.
                         Kanal je prvi u drugom redu. */}
-                    <TextField
+                    {/* Isti prekidač kao na Pregledu validiranih karata. */}
+                    <ToggleButtonGroup
                         size="small"
-                        select
-                        label="Pretraga"
+                        exclusive
+                        fullWidth
                         value={ticketsFilters.date_mode || "dan"}
-                        onChange={(e) => {
-                            const nacin = e.target.value;
+                        onChange={(_, nacin) => {
+                            if (!nacin) return;
                             dispatch(setTicketsFilter({ path: "date_mode", value: nacin }));
                             if (nacin === "period") {
                                 // Polazak vrijedi za jedan dan; razdoblje počinje
@@ -569,10 +572,11 @@ export default function TicketsOverviewPage() {
                                 }
                             }
                         }}
+                        sx={{ height: 40 }}
                     >
-                        <MenuItem value="dan">Po danu polaska</MenuItem>
-                        <MenuItem value="period">Po razdoblju</MenuItem>
-                    </TextField>
+                        <ToggleButton value="dan">Dan</ToggleButton>
+                        <ToggleButton value="period">Razdoblje</ToggleButton>
+                    </ToggleButtonGroup>
                     <TextField
                         size="small"
                         type="date"
