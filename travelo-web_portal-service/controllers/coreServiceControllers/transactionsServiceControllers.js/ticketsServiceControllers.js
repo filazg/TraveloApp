@@ -60,4 +60,15 @@ const transferTicketsBackendController = async (data) => {
         return { status: 500, body: { data: { message: error.message } } };
     }
 };
-module.exports = { searchTicketsController, cancelTicketsBackendController, transferTicketsBackendController, getTicketsPdfController };
+// Validirane karte po danu/razdoblju validacije. Status i poruka (npr. 400 za
+// krivi datum) prenose se portalu.
+const validatedTicketsController = async (params = {}) => {
+    const coreConfigData = await getCoreServiceConfigData();
+    const response = await axios.get(
+        coreConfigData.services.transactions.url + '/validated_tickets',
+        { params, validateStatus: () => true }
+    );
+    return { status: response.status, body: response.data };
+};
+
+module.exports = { validatedTicketsController, searchTicketsController, cancelTicketsBackendController, transferTicketsBackendController, getTicketsPdfController };

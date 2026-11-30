@@ -14,6 +14,7 @@ import DirectionsBusIcon from "@mui/icons-material/DirectionsBus";
 import AirlineSeatReclineNormalIcon from "@mui/icons-material/AirlineSeatReclineNormal";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import ConfirmationNumberIcon from "@mui/icons-material/ConfirmationNumber";
+import HowToRegIcon from "@mui/icons-material/HowToReg";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
 import SellIcon from "@mui/icons-material/Sell";
@@ -72,6 +73,7 @@ export const iconsMap = {
   AirlineSeatReclineNormal: AirlineSeatReclineNormalIcon,
   Assignment: AssignmentIcon,
   ConfirmationNumber: ConfirmationNumberIcon,
+  HowToReg: HowToRegIcon,
   ReceiptLong: ReceiptLongIcon,
   Inventory2: Inventory2Icon,
   Sell: SellIcon,

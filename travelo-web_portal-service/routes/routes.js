@@ -28,7 +28,7 @@ const { handleGetInvoicesFeature, handleGetInvoicePdfFeature, handleGetInvoiceDe
 const { handleGetManagementReportFeature } = require('../features/transactions/managementReportHandlers');
 const { handleGetCommissionReportPdfFeature, handleGetPartnerInvoicePdfFeature, handleGetPartnerInvoicesFeature, handleGetPartnerInvoiceDetailsFeature, handleGetPartnerCommissionFeature, handleGetPartnerCommissionDetailsFeature, handleGetPartnerCommissionReportsFeature, handleGetPartnerCommissionReportDetailsFeature } = require('../features/transactions/partnerInvoicesHandlers');
 const { handleGetConflictTypesFeature, handleGetTicketCopyConflictsFeature, handleGetTicketValidationsFeature, handleGetTicketCopyPrintsFeature, handleGetSeopCardErrorsFeature, handleGetSeopOfflineSalesFeature, handleGetTicketStornosFeature, handleGetF2ErrorsFeature, handleResendF2Feature } = require('../features/transactions/ticketControlHandlers');
-const { handleSearchTicketsFeature, handleCancelTicketsFeature, handleTransferTicketsFeature, handleGetTicketsPdfFeature } = require('../features/transactions/ticketsHandlers');
+const { handleValidatedTicketsFeature, handleSearchTicketsFeature, handleCancelTicketsFeature, handleTransferTicketsFeature, handleGetTicketsPdfFeature } = require('../features/transactions/ticketsHandlers');
 const { handleGetHarborTaxReportFeature, handleGetHarborTaxReportPdfFeature } = require('../features/transactions/harborTaxReportHandler');
 const { handleFinalizeTerminalSaleFeature, handleGetSalesRoutesFeature, handleGetSalesPricesFeature } = require('../features/transactions/terminalSaleHandler');
 const { handleCancelSailingFeature, handleRestoreSailingFeature, handleRescheduleSailingFeature, handleSendSailingMessageFeature } = require('../features/transactions/dispatcherHandler');
@@ -381,6 +381,10 @@ router
 router
     .route('/transactions/tickets_search')
     .get(handleSearchTicketsFeature)
+
+router
+    .route('/transactions/validated_tickets')
+    .get(handleValidatedTicketsFeature)
 
 router
     .route('/transactions/tickets_pdf/:order_uuid')

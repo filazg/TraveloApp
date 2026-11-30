@@ -24,6 +24,7 @@ const {
     generatePartnerCommissionReportsController,
 } = require('../controllers/dataControllers/partnerCommissionReportsController');
 const { listTicketsController } = require('../controllers/dataControllers/ticketsSearchController');
+const { listValidatedTicketsController } = require('../controllers/dataControllers/validatedTicketsController');
 const { cancelTicketsController } = require('../controllers/dataControllers/cancelTicketsController');
 const { stornoCheckController, stornoAttemptController, listTicketStornosController } = require('../controllers/dataControllers/ticketStornoControllers');
 const { harborTaxReportController } = require('../controllers/dataControllers/harborTaxReportController');
@@ -220,6 +221,11 @@ router
 router
     .route('/tickets_search')
     .get(listTicketsController)
+
+// Pregled validiranih karata po danu/razdoblju validacije (portal, Financije).
+router
+    .route('/validated_tickets')
+    .get(listValidatedTicketsController)
 
 // Signali za osvjezavanje uredaja — brojac po vrsti podatka.
 router

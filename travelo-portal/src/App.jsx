@@ -30,6 +30,7 @@ import PartnerInvoicesPage from './features/finance/pages/partner_invoices/Partn
 import PartnerCommissionPage from './features/finance/pages/partner_commission/PartnerCommissionPage';
 import CountriesPage from './features/backoffice/pages/countries/CountriesPage';
 import TicketsOverviewPage from './features/finance/pages/tickets/TicketsOverviewPage';
+import ValidatedTicketsPage from './features/finance/pages/validated_tickets/ValidatedTicketsPage';
 import HarborTaxReportPage from './features/finance/pages/harbor_tax/HarborTaxReportPage';
 import ShiftsPage from './features/finance/pages/shifts/ShiftsPage';
 import AccountsPage from './features/finance/pages/accounts/AccountsPage';
@@ -109,6 +110,7 @@ function App() {
                 <Route path='finance/partner_invoices' element={<PartnerInvoicesPage/>}></Route>
                 <Route path='finance/partner_commission' element={<PartnerCommissionPage/>}></Route>
                 <Route path='finance/tickets' element={<TicketsOverviewPage/>}></Route>
+                <Route path='finance/validated_tickets' element={<ValidatedTicketsPage/>}></Route>
                 <Route path='finance/harbor_tax_report' element={<HarborTaxReportPage/>}></Route>
                 <Route path='finance/shifts' element={<ShiftsPage/>}></Route>
                 <Route path='finance/accounts' element={<AccountsPage/>}></Route>

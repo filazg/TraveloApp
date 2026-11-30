@@ -8,6 +8,7 @@ import AnchorIcon from "@mui/icons-material/Anchor";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import PercentIcon from "@mui/icons-material/Percent";
+import HowToRegIcon from "@mui/icons-material/HowToReg";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -84,6 +85,7 @@ const CARDS = [
     { label: "Partner računi", subtitle: "Fakture partnerima", icon: HandshakeIcon, path: "/finance/partner_invoices", enabled: true },
     { label: "Provizija partnera", subtitle: "Obračun za partnerska prodajna mjesta", icon: PercentIcon, path: "/finance/partner_commission", enabled: true },
     { label: "Pregled karata", subtitle: "Sve prodane karte", icon: ConfirmationNumberIcon, path: "/finance/tickets", enabled: true },
+    { label: "Pregled validiranih karata", subtitle: "Iskorištene karte po danu ili razdoblju", icon: HowToRegIcon, path: "/finance/validated_tickets", enabled: true },
     { label: "Lučke uprave", subtitle: "Izvještaj naplata luka", icon: AnchorIcon, path: "/finance/harbor_tax_report", enabled: true },
     { label: "Smjene", subtitle: "Zaključci smjena", icon: AccessTimeIcon, path: "/finance/shifts", enabled: true },
     { label: "Konta", subtitle: "Šifarnik i mapiranja", icon: AccountTreeIcon, path: "/finance/accounts", enabled: true },

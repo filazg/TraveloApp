@@ -265,6 +265,19 @@
               "icon": "ConfirmationNumber"
             },
             {
+              "key": "VALIDATED_TICKETS",
+              "label": {
+                "hr": "Pregled validiranih karata",
+                "en": "Validated tickets"
+              },
+              "subtitle": {
+                "hr": "Iskorištene karte po danu ili razdoblju",
+                "en": "Used tickets by day or period"
+              },
+              "path": "/finance/validated_tickets",
+              "icon": "HowToReg"
+            },
+            {
               "key": "PAYMENT_ORDERS",
               "label": {
                 "hr": "Platni nalozi",

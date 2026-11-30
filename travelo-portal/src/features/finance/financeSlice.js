@@ -168,6 +168,18 @@ export const dohvatiKarteNarudzbe = async (order_uuid) => {
     return payload?.tickets || [];
 };
 
+// Validirane karte po danu ili razdoblju validacije (Pregled validiranih
+// karata). params: { date_from, date_to?, line_code? }.
+export const dohvatiValidiraneKarte = async (params) => {
+    try {
+        const resp = await api.get("/portal/transactions/validated_tickets", { params });
+        const payload = unwrapBff(resp);
+        return { tickets: payload?.tickets || [], truncated: !!payload?.truncated, limit: payload?.limit };
+    } catch (err) {
+        throw new Error(err?.response?.data?.data?.message || err.message);
+    }
+};
+
 // Sve karte jednog računa (karte blagajne po računu, web karte po narudžbi)
 // — za storno s pregleda računa.
 export const dohvatiKarteRacuna = async (invoice_uuid) => {

@@ -1,4 +1,4 @@
-const { searchTicketsController, cancelTicketsBackendController, transferTicketsBackendController, getTicketsPdfController } = require('../../controllers/coreServiceControllers/transactionsServiceControllers.js/ticketsServiceControllers');
+const { validatedTicketsController, searchTicketsController, cancelTicketsBackendController, transferTicketsBackendController, getTicketsPdfController } = require('../../controllers/coreServiceControllers/transactionsServiceControllers.js/ticketsServiceControllers');
 
 const handleSearchTicketsFeature = async (req, res) => {
     try {
@@ -55,4 +55,13 @@ const handleTransferTicketsFeature = async (req, res) => {
     const { status, body } = await transferTicketsBackendController(payload);
     res.status(status).send(body);
 };
-module.exports = { handleSearchTicketsFeature, handleCancelTicketsFeature, handleTransferTicketsFeature, handleGetTicketsPdfFeature };
+const handleValidatedTicketsFeature = async (req, res) => {
+    try {
+        const { status, body } = await validatedTicketsController(req.query || {});
+        res.status(status).send(body);
+    } catch (error) {
+        res.status(500).send({ status: 500, data: { message: error.message } });
+    }
+};
+
+module.exports = { handleValidatedTicketsFeature, handleSearchTicketsFeature, handleCancelTicketsFeature, handleTransferTicketsFeature, handleGetTicketsPdfFeature };
