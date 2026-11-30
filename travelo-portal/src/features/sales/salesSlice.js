@@ -131,6 +131,7 @@ export const fetchInitialPosDataThunk = createAsyncThunk(
             dispatch(fetchAddressbookThunk()),
             dispatch(fetchPosCountriesThunk()),
             dispatch(fetchPosTicketTypeMappingsThunk()),
+            dispatch(fetchPosTicketTypeExtrasThunk()),
         ]);
         return true;
     }
@@ -182,6 +183,59 @@ export const emailInvoiceTicketsThunk = createAsyncThunk(
     }
 );
 
+// Dodatne karte po vrsti karte (npr. Redovna → dojenče), kao uređaji dobivaju
+// u basic_data (channel-terminals): iz vrsta karata, uz naziv i SEOP namjenu
+// dodatne, jer dodatna u cjeniku relacije ne mora postojati.
+export const fetchPosTicketTypeExtrasThunk = createAsyncThunk("sales/fetchTicketTypeExtras", async (_, { rejectWithValue }) => {
+    try {
+        const resp = await api.get("/portal/boat/tickets_types");
+        const payload = unwrapBff(resp);
+        const vrste = Array.isArray(payload) ? payload : payload?.ticketTypes || payload?.tickets_types || [];
+        const poUuid = new Map(vrste.map((v) => [v.uuid, v]));
+        const out = [];
+        for (const v of vrste) {
+            if (v.is_active === false || !Array.isArray(v.extra_tickets)) continue;
+            for (const d of v.extra_tickets) {
+                const dodatna = poUuid.get(d.ticket_type_uuid);
+                if (!dodatna || dodatna.is_active === false) continue;
+                out.push({
+                    parent_ticket_type_uuid: v.uuid,
+                    ticket_type_uuid: dodatna.uuid,
+                    ticket_type_name: dodatna.name,
+                    seop_type: dodatna.seop_type || null,
+                    max_qty: Number(d.max_qty) || 1,
+                });
+            }
+        }
+        return out;
+    } catch (err) { return rejectWithValue(err.response?.data || { message: err.message }); }
+});
+
+// Stavka košarice: relacija + vrsta karte, a dodatna i po vrsti roditelja —
+// inače bi se spojila s istom vrstom prodanom normalno.
+const istaStavka = (a, b) =>
+    a.route?.route_uuid === b.route?.route_uuid
+    && a.ticket_type_uuid === b.ticket_type_uuid
+    && (a.dodatna?.roditelj_tip || "") === (b.dodatna?.roditelj_tip || "");
+
+// Koliko je karata roditelja te vrste na relaciji.
+export const kolicinaRoditelja = (cart, routeUuid, tip) =>
+    (cart || [])
+        .filter((c) => c.route?.route_uuid === routeUuid && c.ticket_type_uuid === tip && !c.dodatna)
+        .reduce((z, c) => z + (Number(c.qty) || 0), 0);
+
+// Kao uskladiDodatne na desku: dodatnih ne smije biti više od "max po karti ×
+// broj karata roditelja"; kad se roditelj smanji ili ukloni, višak nestaje.
+const uskladiDodatne = (state) => {
+    state.cart = state.cart
+        .map((c) => {
+            if (!c.dodatna) return c;
+            const dopusteno = (Number(c.dodatna.max_qty) || 1) * kolicinaRoditelja(state.cart, c.route?.route_uuid, c.dodatna.roditelj_tip);
+            return c.qty > dopusteno ? { ...c, qty: dopusteno } : c;
+        })
+        .filter((c) => (Number(c.qty) || 0) > 0);
+};
+
 export const finalizePosSaleThunk = createAsyncThunk("sales/finalize", async (payload, { rejectWithValue }) => {
     try {
         const resp = await api.post("/portal/transactions/finalize_terminal_sale", payload);
@@ -217,6 +271,7 @@ const salesSlice = createSlice({
         routes: [],
         routesError: null,
         prices: [],
+        ticketTypeExtras: [],
         billingDevices: [],
         businessPremises: [],
         addressbook: [],
@@ -260,17 +315,20 @@ const salesSlice = createSlice({
         setCartQty(state, action) {
             const { item, qty } = action.payload;
             const broj = Math.max(0, Math.min(999, parseInt(qty, 10) || 0));
-            const i = state.cart.findIndex((c) =>
-                c.route?.route_uuid === item.route?.route_uuid && c.ticket_type_uuid === item.ticket_type_uuid);
+            const i = state.cart.findIndex((c) => istaStavka(c, item));
             if (broj === 0) {
                 if (i >= 0) state.cart.splice(i, 1);
-                return;
+            } else if (i >= 0) {
+                state.cart[i].qty = broj;
+            } else {
+                const { indeks, ...cista } = item;
+                state.cart.push({ ...cista, qty: broj });
             }
-            if (i >= 0) state.cart[i].qty = broj;
-            else state.cart.push({ ...item, qty: broj });
+            uskladiDodatne(state);
         },
         removeCartItem(state, action) {
             state.cart = state.cart.filter((_, i) => i !== action.payload);
+            uskladiDodatne(state);
         },
         clearCart(state) { state.cart = []; },
         setTerminal(state, action) {
@@ -301,6 +359,7 @@ const salesSlice = createSlice({
                 s.routesError = a.payload?.message || a.error?.message || "Plovidbeni red nije dohvaćen";
             })
             .addCase(fetchPosPricesThunk.fulfilled, (s, a) => { s.prices = a.payload || []; })
+            .addCase(fetchPosTicketTypeExtrasThunk.fulfilled, (s, a) => { s.ticketTypeExtras = a.payload || []; })
             .addCase(fetchPosBillingDevicesThunk.fulfilled, (s, a) => { s.billingDevices = a.payload || []; })
             .addCase(fetchPosBusinessPremisesThunk.fulfilled, (s, a) => { s.businessPremises = a.payload || []; })
             .addCase(fetchPosVoyageBookingsThunk.fulfilled, (s, a) => {

@@ -65,6 +65,7 @@ import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import EuroIcon from "@mui/icons-material/Euro";
 import VisinaTablice from "../../helpers/VisinaTablice";
+import ExtraTicketsDialog from "./ExtraTicketsDialog";
 import EmailIcon from "@mui/icons-material/Email";
 import { Checkbox, Drawer, FormControlLabel } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
@@ -383,6 +384,7 @@ export default function SalesPage() {
                 p.harbor_from_code === selectedArrival.departure_harbor_id &&
                 p.harbor_to_code === selectedArrival.arrival_harbor_id &&
                 p.is_active &&
+                p.is_island !== true &&
                 visible(p)
         );
         if (p1.length) return p1;
@@ -392,6 +394,7 @@ export default function SalesPage() {
                 p.harbor_to_code === selectedArrival.departure_harbor_id &&
                 p.harbor_from_code === selectedArrival.arrival_harbor_id &&
                 p.is_active &&
+                p.is_island !== true &&
                 visible(p)
         );
     }, [selectedArrival, sales.prices, categoryByTicketType]);
@@ -437,7 +440,7 @@ export default function SalesPage() {
     });
     const kolicinaUKosarici = (p) => {
         if (!selectedArrival) return 0;
-        return sales.cart.find((c) => c.route?.route_uuid === selectedArrival.uuid && c.ticket_type_uuid === p.ticket_type_uuid)?.qty || 0;
+        return sales.cart.find((c) => c.route?.route_uuid === selectedArrival.uuid && c.ticket_type_uuid === p.ticket_type_uuid && !c.dodatna)?.qty || 0;
     };
     // Slobodna mjesta već oduzimaju košaricu, pa je gornja granica trenutna
     // količina + ono što je još slobodno.
@@ -460,6 +463,10 @@ export default function SalesPage() {
     // Ručni upis količine — klik na broj otvara polje (do 50 karata inače treba
     // pedeset klikova). Drži se koja se stavka upisuje i što je utipkano.
     const [uredjujeSe, setUredjujeSe] = useState(null);
+    // Dodatne karte (dojenče): relacija i vrste roditelja za koje je otvoren odabir.
+    const [dodatneZa, setDodatneZa] = useState(null);
+    const tipoviSDodatnima = new Set((sales.ticketTypeExtras || []).map((v) => v.parent_ticket_type_uuid));
+    const imaDodatne = (tip) => tipoviSDodatnima.has(tip);
     const [upisano, setUpisano] = useState("");
     const zavrsiUnos = (spremi) => {
         if (uredjujeSe) spremi(upisano);
@@ -472,8 +479,29 @@ export default function SalesPage() {
         const op = auth?.loggedUserData || {};
         dispatch(setAuthData({ path: "loadingMessage", value: "Izdavanje računa" }));
         dispatch(setAuthData({ path: "loading", value: true }));
+        // Karte se šalju unaprijed s uuid-ima (redom stavki × količina, kako ih
+        // poslužitelj čita), da se dodatna karta (dojenče) veže uz kartu
+        // roditelja: prvih max_qty uz prvu kartu roditelja, sljedeće uz drugu…
+        // Isto radi desk (invoiceDataService).
+        const noviUuid = () => crypto.randomUUID().replace(/-/g, "");
+        const jedinice = sales.cart.map((it) => Array.from({ length: Number(it.qty) || 0 }, () => ({ ticket_uuid: noviUuid() })));
+        sales.cart.forEach((it, i) => {
+            if (!it.dodatna) return;
+            const roditelji = sales.cart.flatMap((c, j) => (
+                c.route?.route_uuid === it.route?.route_uuid && c.ticket_type_uuid === it.dodatna.roditelj_tip && !c.dodatna
+            ) ? jedinice[j] : []);
+            const max = Math.max(1, Number(it.dodatna.max_qty) || 1);
+            jedinice[i].forEach((karta, k) => {
+                karta.extra_of_ticket_uuid = (roditelji[Math.floor(k / max)] || roditelji[0])?.ticket_uuid || null;
+            });
+        });
         const res = await dispatch(finalizePosSaleThunk({
-            items: sales.cart,
+            items: sales.cart.map((it) => ({
+                ...it,
+                is_extra: !!it.dodatna,
+                seop_namjena: it.dodatna?.seop_type || it.seop_namjena || null,
+            })),
+            tickets: jedinice.flat(),
             terminal_uuid: sales.selectedTerminal,
             payment_method_uuid: sales.selectedPaymentMethod,
             operator: {
@@ -507,6 +535,18 @@ export default function SalesPage() {
         if (!g) { g = { kljuc, route: it.route || {}, stavke: [] }; kosaricaPoRelaciji.push(g); }
         g.stavke.push({ ...it, indeks: i });
     });
+    // Dodatne karte se prikazuju odmah ispod karte roditelja (kao na desku).
+    for (const g of kosaricaPoRelaciji) {
+        const roditelji = g.stavke.filter((s) => !s.dodatna);
+        const dodatne = g.stavke.filter((s) => s.dodatna);
+        const poredano = [];
+        for (const rod of roditelji) {
+            poredano.push(rod);
+            poredano.push(...dodatne.filter((d) => d.dodatna.roditelj_tip === rod.ticket_type_uuid));
+        }
+        poredano.push(...dodatne.filter((d) => !roditelji.some((rod) => rod.ticket_type_uuid === d.dodatna.roditelj_tip)));
+        g.stavke = poredano;
+    }
     const imaKupca = !!(sales.buyer.buyer_oib || sales.buyer.buyer_name || sales.buyer.buyer_company_name);
 
     return (
@@ -771,7 +811,30 @@ export default function SalesPage() {
                                             <span />
                                             {g.stavke.map((it) => (
                                                 <Box key={it.indeks} sx={{ display: "contents" }}>
-                                                    <Typography sx={{ fontSize: 14, wordBreak: "break-word" }}>{it.ticket_type_name}</Typography>
+                                                    {/* Dodatna karta (dojenče) stoji ispod roditelja kao "+ naziv";
+                                                        klik na nju ili na "+ dodatne" uz roditelja otvara odabir. */}
+                                                    {it.dodatna ? (
+                                                        <Typography
+                                                            sx={{ fontSize: 14, pl: 2, color: "text.secondary", cursor: "pointer", wordBreak: "break-word" }}
+                                                            onClick={() => setDodatneZa({ route: g.route, tipovi: [it.dodatna.roditelj_tip] })}
+                                                        >
+                                                            + {it.ticket_type_name}
+                                                        </Typography>
+                                                    ) : (
+                                                        <Box sx={{ minWidth: 0 }}>
+                                                            <Typography sx={{ fontSize: 14, wordBreak: "break-word" }}>{it.ticket_type_name}</Typography>
+                                                            {imaDodatne(it.ticket_type_uuid) && (
+                                                                <Typography
+                                                                    variant="caption"
+                                                                    color="primary"
+                                                                    sx={{ cursor: "pointer", fontWeight: 700 }}
+                                                                    onClick={() => setDodatneZa({ route: g.route, tipovi: [it.ticket_type_uuid] })}
+                                                                >
+                                                                    + dodatne karte
+                                                                </Typography>
+                                                            )}
+                                                        </Box>
+                                                    )}
                                                     {/* Količina se i ovdje mijenja upisom, kao na desku. */}
                                                     {uredjujeSe === `kos|${it.indeks}` ? (
                                                         <TextField
@@ -813,15 +876,6 @@ export default function SalesPage() {
                         {/* PLAĆANJE */}
                         <StupacProdaje naslov="Plaćanje">
                             <Stack spacing={1} sx={{ mt: 0.5 }}>
-                                <Button
-                                    variant="contained"
-                                    color={imaKupca ? "success" : "primary"}
-                                    startIcon={<ReceiptLongIcon />}
-                                    sx={DESK.velikiGumb}
-                                    onClick={() => setBuyerOpen(true)}
-                                >
-                                    R1 RAČUN
-                                </Button>
                                 {sales.selectedTerminal && !paymentMethods.length && (
                                     <Alert severity="warning">Odabrani naplatni uređaj nema aktivnih sredstava plaćanja.</Alert>
                                 )}
@@ -910,6 +964,14 @@ export default function SalesPage() {
                     {sales.error && <Alert severity="error" sx={{ mt: 2 }}>{sales.error}</Alert>}
                 </Box>
             </Paper>
+
+            <ExtraTicketsDialog
+                za={dodatneZa}
+                cart={sales.cart}
+                veze={sales.ticketTypeExtras}
+                onSpremi={(stavke) => stavke.forEach((s) => dispatch(setCartQty(s)))}
+                onClose={() => setDodatneZa(null)}
+            />
 
             {/* BUYER EDIT DIALOG */}
             <Dialog open={buyerOpen} onClose={() => setBuyerOpen(false)} fullWidth maxWidth="sm">
