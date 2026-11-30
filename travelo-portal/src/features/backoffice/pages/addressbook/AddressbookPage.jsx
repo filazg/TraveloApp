@@ -432,7 +432,7 @@ export default function AddressbookPage (){
                         >
                         {t('backoffice.addressbook.edit_title')}
                     </Typography>
-                    <Button  onClick={()=>setSelectedRow(null)}>{t('backoffice.business_premises.close')}</Button>
+                    <Button  onClick={()=>setSelectedRow(null)}>{t('backoffice.addressbook.close')}</Button>
                 </Stack>
                     <TextField
                     type="text"

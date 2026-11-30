@@ -47,7 +47,7 @@
             "add_new_subtitle":"Unos podataka o novom poslovnom prostoru",
             "add_button":"Dodaj poslovni prostor",
             "edit_title":"Uređivanje poslovnog prostora",
-            "edit_button":"Ažurirajj podatke",
+            "edit_button":"Ažuriraj podatke",
             "close":"zatvori"
         },
         "billing_devices": {
@@ -81,7 +81,7 @@
               "add_new_subtitle": "Unesite podatke o novom terminalu",
               "add_button": "Dodaj Terminal" ,
               "edit_title":"Uređivanje naplatnog uređaja",
-              "edit_button":"Ažurirajj podatke",
+              "edit_button":"Ažuriraj podatke",
             "close":"zatvori"
             },
          "users": {
@@ -111,7 +111,7 @@
               "add_new_subtitle":"Unesite podatke o zaposleniku",
               "add_button": "Dodaj Djelatnika",
               "edit_title":"Uređivanje zaposlenika",
-              "edit_button":"Ažurirajj podatke",
+              "edit_button":"Ažuriraj podatke",
                 "close":"zatvori"
             },
          "payment_methods": {
@@ -236,7 +236,7 @@
             "add_new_subtitle": "Unesite podatke o terminalu",
 
             "add_button":"Dodaj Terminal",
-            "edit_button":"Ažurirajj podatke",
+            "edit_button":"Ažuriraj podatke",
             "close":"zatvori"
         },
         "lines":{
@@ -258,7 +258,7 @@
             "is_active": "Aktivna",
             "actions": "Akcije",
             "add_line":"Dodaj Liniju",
-            "add_new_title":"Dodavanje nove Liniju" ,
+            "add_new_title":"Dodavanje nove linije" ,
             "add_new_subtitle":"Unesite podatke o liniji",
             "add_button":"Dodaj liniju" ,
             "edit_button":"Ažuriraj podatke",

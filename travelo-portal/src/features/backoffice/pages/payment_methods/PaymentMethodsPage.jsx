@@ -227,7 +227,7 @@ export default function PaymentMethodsPage (){
                         sx={{ height: 60, mt: 2, width: "100%" }}
                         variant="contained"
                         >
-                            {t('backoffice.business_premises.add_button')}
+                            {t('backoffice.payment_methods.add_button')}
                     </Button>
                 </Box>
             </Drawer>
@@ -253,7 +253,7 @@ export default function PaymentMethodsPage (){
                         >
                         {t('backoffice.payment_methods.edit_title')}
                     </Typography>
-                    <Button  onClick={()=>setSelectedRow(null)}>{t('backoffice.business_premises.close')}</Button>
+                    <Button  onClick={()=>setSelectedRow(null)}>{t('backoffice.payment_methods.close')}</Button>
                 </Stack>
                     <TextField
                         type="text"

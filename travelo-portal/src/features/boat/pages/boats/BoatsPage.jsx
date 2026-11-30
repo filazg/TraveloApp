@@ -117,9 +117,9 @@ export default function BoatsPage (){
                         variant="h5"
                         fontWeight="bold"
                         >
-                        {t('boat.lines.add_new_title')}
+                        {t('boat.boats.addnewtitle')}
                     </Typography>
-                    <Button onClick={()=>setOpenAdd(false)}>{t('boat.lines.close')}</Button>
+                    <Button onClick={()=>setOpenAdd(false)}>{t('boat.boats.close')}</Button>
                 </Stack>
                     <TextField
                         type="text"
@@ -224,7 +224,7 @@ export default function BoatsPage (){
                         sx={{ height: 60, mt: 2, width: "100%" }}
                         variant="contained"
                         >
-                            {t('boat.lines.add_button')}
+                            {t('boat.boats.add_boat')}
                     </Button>
                 </Box>
             </Drawer>
@@ -250,7 +250,7 @@ export default function BoatsPage (){
                         >
                         {t('boat.boats.edit_title')}
                     </Typography>
-                    <Button onClick={()=>setSelectedRow(null)}>{t('backoffice.business_premises.close')}</Button>
+                    <Button onClick={()=>setSelectedRow(null)}>{t('boat.boats.close')}</Button>
                 </Stack>
                     <TextField
                         type="text"

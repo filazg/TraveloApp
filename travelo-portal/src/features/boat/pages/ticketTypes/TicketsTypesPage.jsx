@@ -303,7 +303,7 @@ export default function TicketsTypesPage() {
                         <Typography variant="h5" fontWeight="bold">
                             {t("boat.tickets_types.edit_title")}
                         </Typography>
-                        <Button onClick={() => setSelectedRow(null)}>{t("backoffice.business_premises.close")}</Button>
+                        <Button onClick={() => setSelectedRow(null)}>{t("boat.tickets_types.close")}</Button>
                     </Stack>
                     <TextField fullWidth required label={t("boat.tickets_types.name")} value={editedData?.name || ""} onChange={handleChangeEdit} name="name" />
                     <TextField fullWidth label={t("boat.tickets_types.name_eng")} value={editedData?.name_eng || ""} onChange={handleChangeEdit} name="name_eng" sx={{ mt: 1 }} />
@@ -365,7 +365,7 @@ export default function TicketsTypesPage() {
                         sx={{ height: 60, mt: 2, width: "100%" }}
                         variant="contained"
                     >
-                        {t("boat.harbors.edit_button")}
+                        {t("boat.tickets_types.edit_button")}
                     </Button>
                 </Box>
             </Drawer>

@@ -262,7 +262,7 @@ export default function LinesPage (){
                         >
                         {t('boat.lines.edit_title')}
                     </Typography>
-                    <Button onClick={()=>setSelectedRow(null)}>{t('backoffice.business_premises.close')}</Button>
+                    <Button onClick={()=>setSelectedRow(null)}>{t('boat.lines.close')}</Button>
                 </Stack>
                     <TextField
                         type="text"

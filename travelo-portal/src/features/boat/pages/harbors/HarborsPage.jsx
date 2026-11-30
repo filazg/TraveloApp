@@ -322,7 +322,7 @@ export default function HarborsPage (){
                         >
                         {t('boat.harbors.edit_title')}
                     </Typography>
-                    <Button onClick={()=>setSelectedRow(null)}>{t('backoffice.business_premises.close')}</Button>
+                    <Button onClick={()=>setSelectedRow(null)}>{t('boat.harbors.close')}</Button>
                 </Stack>
                     <TextField
                         type="text"
