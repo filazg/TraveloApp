@@ -211,6 +211,10 @@ const listTicketsController = async (req, res) => {
             return {
                 ...t.toJSON(),
                 invoice_no: r ? `${r.invoice_no}/${r.invoice_year}` : null,
+                // Račun nađen po karti ili po narudžbi (web karte nemaju
+                // invoice_uuid). Zasebno polje — invoice_uuid ostaje kakav je
+                // na karti, jer ga čitaju i drugi pozivatelji.
+                linked_invoice_uuid: r?.invoice_uuid || null,
                 // Vrijeme izdavanja: s računa ako ga karta ima, inače trenutak
                 // kad je karta nastala — partnerske karte nemaju račun u
                 // trenutku prodaje, pa bi im stupac inače uvijek bio prazan.

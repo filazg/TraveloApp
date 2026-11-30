@@ -168,6 +168,14 @@ export const dohvatiKarteNarudzbe = async (order_uuid) => {
     return payload?.tickets || [];
 };
 
+// Račun karte za detalje u Pregledu karata — mimo storea, jer ga Računi
+// (invoiceDetails) drže za svoj pregled.
+export const dohvatiRacun = async (invoice_uuid) => {
+    const resp = await api.get(`/portal/transactions/invoice/${invoice_uuid}`);
+    const payload = unwrapBff(resp);
+    return payload?.invoice || null;
+};
+
 export const dohvatiDetaljeProvizije = async (params = {}) => {
     const resp = await api.get("/portal/transactions/partner_commission_details", { params });
     const payload = unwrapBff(resp);

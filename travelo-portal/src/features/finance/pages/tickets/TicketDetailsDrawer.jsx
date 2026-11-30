@@ -18,7 +18,32 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import CancelIcon from "@mui/icons-material/Cancel";
 import ConfirmationNumberIcon from "@mui/icons-material/ConfirmationNumber";
-import { dohvatiKarteNarudzbe, jednaKartaPdfUrl, ticketsPdfUrl } from "../../financeSlice";
+import { dohvatiKarteNarudzbe, dohvatiRacun, invoicePdfUrl, jednaKartaPdfUrl, ticketsPdfUrl } from "../../financeSlice";
+
+const prazno = (v) => v === null || v === undefined || v === "";
+
+// Polja u dva stupca: naziv lijevo, vrijednost desno.
+function Polja({ redovi }) {
+    return (
+        <Box sx={{ display: "grid", gridTemplateColumns: "160px 1fr", rowGap: 0.75, columnGap: 2 }}>
+            {redovi.map(([naziv, vrijednost]) => (
+                <Box key={naziv} sx={{ display: "contents" }}>
+                    <Typography variant="body2" color="text.secondary">{naziv}</Typography>
+                    <Box sx={{ typography: "body2", wordBreak: "break-all" }}>{prazno(vrijednost) ? "—" : vrijednost}</Box>
+                </Box>
+            ))}
+        </Box>
+    );
+}
+
+// Stanje fiskalizacije: F1 (JIR) ili F2 (YesCor), inače nije potrebna.
+const fiskalizacija = (r) => {
+    if (r.invoice_JIR) return `JIR ${r.invoice_JIR}`;
+    if (r.yescor_fiscalization_status || r.yescor_status) {
+        return `F2 · ${r.yescor_fiscalization_status || r.yescor_status}${r.yescor_error_message ? ` — ${r.yescor_error_message}` : ""}`;
+    }
+    return r.fiskal_required ? "čeka fiskalizaciju" : "nije potrebna";
+};
 
 // Detalji karte (klik na redak u Pregledu karata) i ispod karte kupljene
 // zajedno s njom — isti order_uuid: povratna karta, ostali putnici, dodatne
@@ -31,6 +56,26 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
     const [greska, setGreska] = useState("");
 
     const orderUuid = ticket?.order_uuid || null;
+    // Web karte račun nemaju na sebi — pretraga ga nađe po narudžbi.
+    const invoiceUuid = ticket?.linked_invoice_uuid || ticket?.invoice_uuid || null;
+
+    // Račun karte: iz njega se vidi tko je, gdje i čime naplatio te je li
+    // fiskaliziran ili već storniran.
+    const [racun, setRacun] = useState(null);
+    const [racunUcitavanje, setRacunUcitavanje] = useState(false);
+    const [racunGreska, setRacunGreska] = useState("");
+    useEffect(() => {
+        let prekinuto = false;
+        setRacun(null);
+        setRacunGreska("");
+        if (!invoiceUuid) return undefined;
+        setRacunUcitavanje(true);
+        dohvatiRacun(invoiceUuid)
+            .then((r) => { if (!prekinuto) setRacun(r); })
+            .catch((e) => { if (!prekinuto) setRacunGreska(e?.message || "Dohvat računa nije uspio."); })
+            .finally(() => { if (!prekinuto) setRacunUcitavanje(false); });
+        return () => { prekinuto = true; };
+    }, [invoiceUuid]);
 
     useEffect(() => {
         let prekinuto = false;
@@ -63,9 +108,7 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
         ["Vrsta karte", t.ticket_type_name],
         ["Cijena", fmtEUR(t.single_price)],
         ["Kanal", kanal(t)],
-        ["Naplatni uređaj", t.billing_device_mark],
-        ["Plaćanje", t.payment_method_name],
-        ["Račun", t.invoice_no],
+        ["Prodao", t.sold_by_username],
         ["Putnik", t.passanger_name],
         ["Email", t.passanger_email],
         ["Order UUID", t.order_uuid],
@@ -87,18 +130,18 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
                         <IconButton onClick={onClose}><CloseIcon /></IconButton>
                     </Stack>
 
-                    <Box sx={{ display: "grid", gridTemplateColumns: "160px 1fr", rowGap: 0.75, columnGap: 2 }}>
-                        {polja.map(([naziv, vrijednost]) => (
-                            <Box key={naziv} sx={{ display: "contents" }}>
-                                <Typography variant="body2" color="text.secondary">{naziv}</Typography>
-                                <Box sx={{ typography: "body2", wordBreak: "break-all" }}>
-                                    {vrijednost === null || vrijednost === undefined || vrijednost === "" ? "—" : vrijednost}
-                                </Box>
-                            </Box>
-                        ))}
-                    </Box>
+                    <Polja redovi={polja} />
 
-                    <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                    <Stack direction="row" spacing={1} sx={{ mt: 2 }} flexWrap="wrap" useFlexGap>
+                        <Button
+                            variant="contained"
+                            color="error"
+                            startIcon={<CancelIcon />}
+                            disabled={!smijeStorno(t)}
+                            onClick={() => onStorno([t])}
+                        >
+                            Storniraj kartu
+                        </Button>
                         <Button
                             variant="outlined"
                             startIcon={<ConfirmationNumberIcon />}
@@ -115,6 +158,47 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
                             Prikaži sve karte kupnje
                         </Button>
                     </Stack>
+
+                    <Divider sx={{ my: 3 }} />
+
+                    <Typography variant="h6" fontWeight={700} sx={{ mb: 1 }}>Račun</Typography>
+                    {!invoiceUuid && (
+                        <Alert severity="info">
+                            {t.partner_uuid
+                                ? "Partnerska karta — račun se izdaje zbirno partneru."
+                                : `Karta nema vezu na račun${t.invoice_no ? ` (broj računa ${t.invoice_no})` : ""}.`}
+                        </Alert>
+                    )}
+                    {racunGreska && <Alert severity="error">{racunGreska}</Alert>}
+                    {racunUcitavanje && <Stack alignItems="center" sx={{ py: 2 }}><CircularProgress size={24} /></Stack>}
+                    {racun && (
+                        <>
+                            <Polja redovi={[
+                                ["Broj računa", racun.invoice_code || racun.invoice_no],
+                                ["Datum", fmtIzdano(racun.invoice_date)],
+                                ["Status", racun.invoice_canceled
+                                    ? "storniran"
+                                    : (String(racun.invoice_status || "").toLowerCase() === "issued" ? "izdan" : racun.invoice_status)],
+                                ["Prodajno mjesto", [racun.invoice_business_premise_name, racun.invoice_business_premise_fiscal_mark].filter(Boolean).join(" · ")],
+                                ["Naplatni uređaj", racun.invoice_billing_device_fiscal_mark],
+                                ["Operater", racun.invoice_operator_name || racun.operater_name],
+                                ["Sredstvo plaćanja", racun.invoice_payment_method_name],
+                                ["Plaćeno", racun.invoice_paid
+                                    ? `da${racun.invoice_paid_date && !racun.invoice_paid_at_issue ? ` · ${fmtIzdano(racun.invoice_paid_date)}` : ""}`
+                                    : "ne (čeka uplatu)"],
+                                ["Iznos", fmtEUR(racun.invoice_amount)],
+                                ["Osnovica / PDV", `${fmtEUR(racun.invoice_vat_base)} / ${fmtEUR(racun.invoice_vat)}`],
+                                ["Lučka pristojba", fmtEUR(racun.invoice_harbor_tax)],
+                                ["Fiskalizacija", fiskalizacija(racun)],
+                                ["Kupac", [racun.buyer_company_name || racun.buyer_name, racun.buyer_oib && `OIB ${racun.buyer_oib}`].filter(Boolean).join(" · ")],
+                            ]} />
+                            <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+                                <Button variant="outlined" onClick={() => window.open(invoicePdfUrl(racun.invoice_uuid), "_blank")}>
+                                    Prikaži račun
+                                </Button>
+                            </Stack>
+                        </>
+                    )}
 
                     <Divider sx={{ my: 3 }} />
 
