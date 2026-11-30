@@ -1,0 +1,2272 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Seop.PlovKarte.Api | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://demo-seop.akd.hr/plovkarte"
+    }
+  ],
+  "paths": {
+    "/api/v1/plovkarte/daljinski-digsig/karta/prodaja/ppk": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaPPK_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaPPK_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/daljinski-digsig/karta/prodaja/opk": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaOPK_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaOPK_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/daljinski-digsig/karta/prodaja/storno": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/daljinski-digsig/karta/utrosak": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtrosakKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtrosakKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/daljinski-digsig/karta/utrosak/storno": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/daljinski-digsig/isplovljenje": {
+      "post": {
+        "tags": [
+          "DaljinskiDigSig"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Isplovljenje_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Isplovljenje_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaljinskiDigSig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/provjera/ppp": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvjeraPPP_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvjeraPPP_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StanjePPP"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/provjera/potpis": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvjeraDigSig_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvjeraDigSig_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/otis": {
+      "get": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "parameters": [
+          {
+            "name": "datOd",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "datDo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Iskaznice"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/otis/nositelj": {
+      "get": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "parameters": [
+          {
+            "name": "sBr",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "regOzn",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iks",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "oib",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iksUid",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NositeljOtIs"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/otis/ponistene": {
+      "get": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/otis/urucenje": {
+      "put": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtIsUrucenje_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtIsUrucenje_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/karta/prodaja/ppk": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaPPK_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaPPK_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaProdajeKarte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/karta/prodaja/opk": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaOPK_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProdajaOPK_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaProdajeKarte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/karta/prodaja/storno": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaAkcije"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/karta/utrosak": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtrosakKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtrosakKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaAkcije"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/karta/utrosak/storno": {
+      "post": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StornoKarte_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaAkcije"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/isplovljenje": {
+      "put": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Isplovljenje_req"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Isplovljenje_req"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PotvrdaAkcije"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/diagnostix/auth": {
+      "get": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plovkarte/diagnostix/db": {
+      "get": {
+        "tags": [
+          "PlovKarte"
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": { }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DaljinskiDigSig": {
+        "required": [
+          "tekst",
+          "potpis"
+        ],
+        "type": "object",
+        "properties": {
+          "tekst": {
+            "type": "string"
+          },
+          "potpis": {
+            "type": "string"
+          }
+        }
+      },
+      "Iskaznice": {
+        "required": [
+          "iskazniceZaOsobe",
+          "iskazniceZaVozila"
+        ],
+        "type": "object",
+        "properties": {
+          "iskazniceZaOsobe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtIsO"
+            }
+          },
+          "iskazniceZaVozila": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtIsV"
+            }
+          }
+        }
+      },
+      "Isplovljenje_req": {
+        "required": [
+          "jop",
+          "oznLukeIsplov",
+          "oznLukeUplov",
+          "brLinije",
+          "brodarOIB"
+        ],
+        "type": "object",
+        "properties": {
+          "jop": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "oznLukeIsplov": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "oznLukeUplov": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "brLinije": {
+            "maxLength": 5,
+            "type": "string"
+          },
+          "vremIsplov": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vremUplov": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "imo": {
+            "maxLength": 7,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nib": {
+            "maxLength": 13,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "brodarOIB": {
+            "maxLength": 11,
+            "minLength": 11,
+            "type": "string"
+          },
+          "digSigDojave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NositeljOtIs": {
+        "required": [
+          "osoba",
+          "vozilo"
+        ],
+        "type": "object",
+        "properties": {
+          "osoba": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Osoba"
+              }
+            ]
+          },
+          "vozilo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Vozilo"
+              }
+            ]
+          }
+        }
+      },
+      "Osoba": {
+        "required": [
+          "oib",
+          "otok",
+          "oznMjesta",
+          "mjesto",
+          "pravoNaPP"
+        ],
+        "type": "object",
+        "properties": {
+          "oib": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznakaOtoka": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otok": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznMjesta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mjesto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pravoNaPP": {
+            "type": "string"
+          }
+        }
+      },
+      "OtIsO": {
+        "required": [
+          "sBr",
+          "uid",
+          "status",
+          "vrsta",
+          "pravoNaPP",
+          "oznOtoka",
+          "otok",
+          "korisnikRacunaOIB",
+          "nositeljRacunaOIB",
+          "datIzd",
+          "datKraja",
+          "datPromjene"
+        ],
+        "type": "object",
+        "properties": {
+          "sBr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "uid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "vrsta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pravoNaPP": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznOtoka": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otok": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "korisnikRacunaOIB": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nositeljRacunaOIB": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "datIzd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "datKraja": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "datPromjene": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OtIsUrucenje_req": {
+        "type": "object",
+        "properties": {
+          "sBr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "OtIsV": {
+        "required": [
+          "sBr",
+          "uid",
+          "status",
+          "vrsta",
+          "pravoNaPP",
+          "oznOtoka",
+          "otok",
+          "kategorija",
+          "duljina",
+          "visina",
+          "sirina",
+          "brojSjedala",
+          "masa",
+          "namjena",
+          "korisnikRacunaOIB",
+          "nositeljRacunaOIB",
+          "datIzd",
+          "datKraja",
+          "datPromjene"
+        ],
+        "type": "object",
+        "properties": {
+          "sBr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "uid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "vrsta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pravoNaPP": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznOtoka": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otok": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kategorija": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duljina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "visina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sirina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "brojSjedala": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "masa": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "namjena": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "korisnikRacunaOIB": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nositeljRacunaOIB": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "datIzd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "datKraja": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "datPromjene": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PotvrdaAkcije": {
+        "required": [
+          "txID",
+          "poruka",
+          "digSigOdgovora"
+        ],
+        "type": "object",
+        "properties": {
+          "txID": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "poruka": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "digSigOdgovora": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PotvrdaProdajeKarte": {
+        "required": [
+          "txID",
+          "ipk",
+          "digSigOdgovora"
+        ],
+        "type": "object",
+        "properties": {
+          "txID": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "ipk": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "digSigOdgovora": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProdajaOPK_req": {
+        "required": [
+          "otIsOzn",
+          "oznLuke1",
+          "oznLuke2",
+          "brLinije",
+          "namjena",
+          "oznPristupTocke",
+          "brodarOIB"
+        ],
+        "type": "object",
+        "properties": {
+          "otIsOzn": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "oznLuke1": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "oznLuke2": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "brLinije": {
+            "maxLength": 5,
+            "type": "string"
+          },
+          "datIzd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "datPut": {
+            "type": "string",
+            "format": "date"
+          },
+          "redovCijenaEUR": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "namjena": {
+            "maxLength": 3,
+            "type": "string"
+          },
+          "zkb": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visestruka": {
+            "type": "boolean"
+          },
+          "masa": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "oznPristupTocke": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "brodarOIB": {
+            "maxLength": 11,
+            "minLength": 11,
+            "type": "string"
+          },
+          "digSigProdaje": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProdajaPPK_req": {
+        "required": [
+          "kartaOzn",
+          "oznLuke1",
+          "oznLuke2",
+          "brLinije",
+          "oznPristupTocke",
+          "brodarOIB"
+        ],
+        "type": "object",
+        "properties": {
+          "otIsOzn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "otIsSBr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "regOzn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oib": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kartaOzn": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "oznLuke1": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "oznLuke2": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "brLinije": {
+            "maxLength": 5,
+            "type": "string"
+          },
+          "datIzd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "datPut": {
+            "type": "string",
+            "format": "date"
+          },
+          "redovCijenaEUR": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "povlaCijenaEUR": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "namjena": {
+            "maxLength": 3,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznOdobrenja": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prodBezPPP": {
+            "type": "boolean"
+          },
+          "zkb": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visestruka": {
+            "type": "boolean"
+          },
+          "oznPristupTocke": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "brodarOIB": {
+            "maxLength": 11,
+            "minLength": 11,
+            "type": "string"
+          },
+          "digSigProdaje": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProvjeraDigSig_req": {
+        "required": [
+          "tekst",
+          "potpis"
+        ],
+        "type": "object",
+        "properties": {
+          "tekst": {
+            "type": "string"
+          },
+          "potpis": {
+            "type": "string"
+          }
+        }
+      },
+      "ProvjeraPPP_req": {
+        "required": [
+          "oznLuke1",
+          "oznLuke2",
+          "brLinije"
+        ],
+        "type": "object",
+        "properties": {
+          "otIsOzn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "otIsSBr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "regOzn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oib": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznLuke1": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "oznLuke2": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "brLinije": {
+            "maxLength": 5,
+            "type": "string"
+          },
+          "datPut": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "StanjePPP": {
+        "required": [
+          "imaPravoNaPP",
+          "brojOsn",
+          "maxOsn",
+          "brojDod",
+          "maxDod",
+          "pravoNaPP",
+          "oznOtoka",
+          "otok",
+          "poruka",
+          "iznosPopusta"
+        ],
+        "type": "object",
+        "properties": {
+          "imaPravoNaPP": {
+            "type": "boolean"
+          },
+          "brojOsn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxOsn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "brojDod": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxDod": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pravoNaPP": {
+            "type": "string"
+          },
+          "oznOtoka": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otok": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "poruka": {
+            "type": "string"
+          },
+          "iznosPopusta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StornoKarte_req": {
+        "required": [
+          "ipk",
+          "brodarOIB"
+        ],
+        "type": "object",
+        "properties": {
+          "ipk": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brodarOIB": {
+            "maxLength": 11,
+            "minLength": 11,
+            "type": "string"
+          },
+          "digSigDojave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UtrosakKarte_req": {
+        "required": [
+          "ipk",
+          "voyageID",
+          "brodarOIB"
+        ],
+        "type": "object",
+        "properties": {
+          "ipk": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vremTros": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "voyageID": {
+            "maxLength": 36,
+            "type": "string"
+          },
+          "brodarOIB": {
+            "maxLength": 11,
+            "minLength": 11,
+            "type": "string"
+          },
+          "digSigUtroska": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Vozilo": {
+        "required": [
+          "regOzn",
+          "nazivPO",
+          "oib",
+          "oznOtoka",
+          "otok",
+          "oznMjesta",
+          "mjesto",
+          "pravoNaPP",
+          "duljina",
+          "sirina",
+          "visina",
+          "masa",
+          "brojSjedala",
+          "kategorija"
+        ],
+        "type": "object",
+        "properties": {
+          "regOzn": {
+            "type": "string"
+          },
+          "nazivPO": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oib": {
+            "type": "string"
+          },
+          "oznOtoka": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "otok": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oznMjesta": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mjesto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pravoNaPP": {
+            "type": "string"
+          },
+          "duljina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sirina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "visina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "masa": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "brojSjedala": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kategorija": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "DaljinskiDigSig"
+    },
+    {
+      "name": "PlovKarte"
+    }
+  ]
+}

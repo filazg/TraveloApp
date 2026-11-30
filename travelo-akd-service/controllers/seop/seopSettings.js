@@ -19,7 +19,6 @@ const izConfiga = () => {
     return {
         environment: cfg.environment || 'mock',
         brodarev_oib: cfg.brodarev_oib || null,
-        lozinka: cfg.lozinka || null,
         enabled: false,
         send_opk: true,
         send_ppk: true,

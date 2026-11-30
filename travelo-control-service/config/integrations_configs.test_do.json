@@ -14,13 +14,10 @@
     "akd": {
         "seop": {
             "environment": "test",
-            "url_test": "https://seop.akd.hr:9444/PlovKarte.svc",
-            "url_prod": "https://seop.akd.hr:7444/PlovKarte.svc",
-            "wsdl_test": "https://seop.akd.hr:9444/PlovKarte.svc?singleWsdl",
-            "wsdl_prod": "https://seop.akd.hr:7444/PlovKarte.svc?singleWsdl",
+            "url_test": "https://demo-seop.akd.hr/plovkarte/api/v1/plovkarte",
+            "url_prod": "",
             "brodarev_oib": "",
-            "lozinka": "",
-            "p12_path": "../travelo-akd-service/cert/kapetan-luka.p12",
+            "p12_path": "../travelo-akd-service/cert/kapetan-luka-krilo.p12",
             "p12_password": "123456",
             "akd_ca_cert_path": "",
             "seop_sign_cert_path": ""

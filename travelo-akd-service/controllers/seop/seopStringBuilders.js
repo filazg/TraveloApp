@@ -1,158 +1,117 @@
 const { fmtSeopDate } = require('./seopCrypto');
 
-// Redoslijed iz SEOP spec v3.0 (2022-11-07 verzija).
-// VAŽNO: bool vrijednosti → "0" / "1", null/undefined → "". Decimalne cijene
-// idu bez grupatora i bez decimalne točke kad je cijeli broj (spec-ov primjer:
-// "10" za 10 kn/eur). Čuvamo točnu ASCII reprezentaciju koju brodar šalje u XML.
+// Tekst koji se potpisuje — AKD „Upute za brodare" ver2, poglavlje 3.
+//
+// Vrijednosti JSON polja spajaju se točno navedenim redoslijedom, bez
+// razdjelnika. Pravila pretvorbe:
+//   null → prazan tekst; datum-vrijeme yyyy-MM-ddTHH:mm:ss; samo datum
+//   yyyy-MM-dd; logičke 1/0; brojevi s decimalnom točkom, bez razdjelnika
+//   tisućica; ZKB je GUID bez crtica, ostali GUID-ovi s crticama.
+//
+// Graditelji primaju tijelo zahtjeva kakvo ide AKD-u (ista imena polja), pa se
+// potpisuje upravo ono što se šalje.
 
-const asBool = (v) => (v === true || v === 'true' || v === 1 || v === '1') ? '1' : '0';
-const asNum  = (v) => (v === null || v === undefined || v === '') ? '' : String(v);
-const asStr  = (v) => (v === null || v === undefined) ? '' : String(v);
+const prazno = (v) => v === null || v === undefined || v === '';
+const asStr = (v) => (prazno(v) ? '' : String(v));
+const asBool = (v) => ((v === true || v === 'true' || v === 1 || v === '1') ? '1' : '0');
+const asNum = (v) => {
+    if (prazno(v)) return '';
+    const n = Number(v);
+    return Number.isFinite(n) ? String(n) : String(v);
+};
 
-// ZKB raw string (za DojaviProdajuOPK*): bez zkb parametra, bez digSig, bez brodarevOIB-a NA KRAJU
-// Čekaj — spec ima brodarevOIB NA KRAJU i za ZKB raw string:
-// "(oznPlovKarte + oznLuke1 + oznLuke2 + brLinije + datIzd + datPut + redovCijena +
-//  namjena + visestruka + masa + oznPristupTocke + brodarevOIB)"
-function opkZkbRaw(p) {
-    return [
-        asStr(p.oznPlovKarte),
-        asStr(p.oznLuke1),
-        asStr(p.oznLuke2),
-        asStr(p.brLinije),
-        fmtSeopDate(p.datIzd),
-        fmtSeopDate(p.datPut),
-        asNum(p.redovCijena),
-        asStr(p.namjena),
-        asBool(p.visestruka),
-        asNum(p.masa),
-        asStr(p.oznPristupTocke),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+// Samo datum. Prima isto što i fmtSeopDate (hrvatski zapis, ISO, Date).
+const fmtSeopDatum = (d) => (prazno(d) ? null : fmtSeopDate(d).slice(0, 10));
+const fmtSeopVrijeme = (d) => (prazno(d) ? null : fmtSeopDate(d));
 
-// digSig raw string za DojaviProdajuOPKEur / DojaviProdajuOPKKn:
-// parametri koji se potpisuju = {oznPlovKarte, oznLuke1, oznLuke2, brLinije, datIzd,
-// datPut, redovCijena(Eur), namjena, zkb, visestruka, masa, oznPristupTocke, brodarevOIB}
-function opkSignRaw(p) {
-    return [
-        asStr(p.oznPlovKarte),
-        asStr(p.oznLuke1),
-        asStr(p.oznLuke2),
-        asStr(p.brLinije),
-        fmtSeopDate(p.datIzd),
-        fmtSeopDate(p.datPut),
-        asNum(p.redovCijena),
-        asStr(p.namjena),
-        asStr(p.zkb),
-        asBool(p.visestruka),
-        asNum(p.masa),
-        asStr(p.oznPristupTocke),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+const zkbBezCrtica = (v) => asStr(v).replace(/-/g, '').toLowerCase();
+// 32 heks znaka → GUID s crticama, kako ga JSON (format uuid) traži.
+const zkbKaoGuid = (hex) => {
+    const h = zkbBezCrtica(hex);
+    if (!/^[0-9a-f]{32}$/.test(h)) return asStr(hex);
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
 
-// ZKB raw za povlaštene (PPK_3*): isti parametri kao OPK + oznOdobrenja + povlaCijena*?
-// Spec daje SAMO za OPK eksplicitan raw — za PPK_3 potpis parametri su navedeni,
-// ali ZKB formula u spec. kaže: ZKB se radi od istih osnovnih polja. Iz primjera u spec-u
-// za DojaviProdajuPPK_3Kn "puna riječ" glasi:
-//   1004135OZNAKAKARTEHR201HR2054312019-01-03T05:00:002019-01-03T07:00:0010050OOAIma0db7c9b6f4545e9236062236c5a1957200TOCKA0175039690265
-// što je sBrOtIs + oznPlovKarte + oznLuke1 + oznLuke2 + brLinije + datIzd + datPut +
-//   redovCijena + povlaCijena + namjena + oznOdobrenja + uvijekProdaj + zkb +
-//   visestruka + oznPristupTocke + brodarevOIB
-// (nema "masa" u PPK_3 — vozila/mase se ne mjeri unutra).
-function ppkSignRaw(p) {
-    return [
-        // identifikatori (jedan od njih)
-        asStr(p.oznOtIs),
-        asStr(p.sBrOtIs),
-        asStr(p.regOzn),
-        asStr(p.iks),
-        asStr(p.oib),
-        asStr(p.oznPlovKarte),
-        asStr(p.oznLuke1),
-        asStr(p.oznLuke2),
-        asStr(p.brLinije),
-        fmtSeopDate(p.datIzd),
-        fmtSeopDate(p.datPut),
-        asNum(p.redovCijena),
-        asNum(p.povlaCijena),
-        asStr(p.namjena),
-        asStr(p.oznOdobrenja),
-        asBool(p.uvijekProdaj),
-        asStr(p.zkb),
-        asBool(p.visestruka),
-        asStr(p.oznPristupTocke),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+const spoji = (dijelovi) => dijelovi.join('');
 
-// Za ZKB PPK isti string, samo BEZ zkb polja (jer ga upravo generiramo).
-function ppkZkbRaw(p) {
-    return [
-        asStr(p.oznOtIs),
-        asStr(p.sBrOtIs),
-        asStr(p.regOzn),
-        asStr(p.iks),
-        asStr(p.oib),
-        asStr(p.oznPlovKarte),
-        asStr(p.oznLuke1),
-        asStr(p.oznLuke2),
-        asStr(p.brLinije),
-        fmtSeopDate(p.datIzd),
-        fmtSeopDate(p.datPut),
-        asNum(p.redovCijena),
-        asNum(p.povlaCijena),
-        asStr(p.namjena),
-        asStr(p.oznOdobrenja),
-        asBool(p.uvijekProdaj),
-        asBool(p.visestruka),
-        asStr(p.oznPristupTocke),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+// Prodaja PPK: otIsOzn, otIsSBr, regOzn, iks, oib, kartaOzn, oznLuke1, oznLuke2,
+// brLinije, datIzd, datPut, redovCijenaEUR, povlaCijenaEUR, namjena,
+// oznOdobrenja, prodBezPPP, zkb, visestruka, oznPristupTocke, brodarOIB
+const prodajaPpkTekst = (b) => spoji([
+    asStr(b.otIsOzn),
+    asNum(b.otIsSBr),
+    asStr(b.regOzn),
+    asStr(b.iks),
+    asStr(b.oib),
+    asStr(b.kartaOzn),
+    asStr(b.oznLuke1),
+    asStr(b.oznLuke2),
+    asStr(b.brLinije),
+    asStr(b.datIzd),
+    asStr(b.datPut),
+    asNum(b.redovCijenaEUR),
+    asNum(b.povlaCijenaEUR),
+    asStr(b.namjena),
+    asStr(b.oznOdobrenja),
+    asBool(b.prodBezPPP),
+    zkbBezCrtica(b.zkb),
+    asBool(b.visestruka),
+    asStr(b.oznPristupTocke),
+    asStr(b.brodarOIB),
+]);
 
-// DojaviCvikanje — potpisuju se: {ipk, vremTros, voyageID, brodarevOIB}.
-function cvikanjeSignRaw(p) {
-    return [
-        asStr(p.ipk),
-        p.vremTros ? fmtSeopDate(p.vremTros) : '',
-        asStr(p.voyageID),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+// Prodaja OPK: otIsOzn, oznLuke1, oznLuke2, brLinije, datIzd, datPut,
+// redovCijenaEUR, namjena, zkb, visestruka, masa, oznPristupTocke, brodarOIB
+const prodajaOpkTekst = (b) => spoji([
+    asStr(b.otIsOzn),
+    asStr(b.oznLuke1),
+    asStr(b.oznLuke2),
+    asStr(b.brLinije),
+    asStr(b.datIzd),
+    asStr(b.datPut),
+    asNum(b.redovCijenaEUR),
+    asStr(b.namjena),
+    zkbBezCrtica(b.zkb),
+    asBool(b.visestruka),
+    asNum(b.masa),
+    asStr(b.oznPristupTocke),
+    asStr(b.brodarOIB),
+]);
 
-// Storno prodaje (via DojaviCvikanje): {ipk, brodarevOIB}.
-function stornoSignRaw(p) {
-    return [asStr(p.ipk), asStr(p.brodarevOIB)].join('');
-}
+// Utrošak: ipk, vremTros, voyageID, brodarOIB
+const utrosakTekst = (b) => spoji([asStr(b.ipk), asStr(b.vremTros), asStr(b.voyageID), asStr(b.brodarOIB)]);
 
-// PonistiCvikanjePojedinacna: {ipk, brodarevOIB}.
-function ponistiCvikanjeSignRaw(p) {
-    return [asStr(p.ipk), asStr(p.brodarevOIB)].join('');
-}
+// Storno prodaje i storno utroška (PPK ili OPK): ipk, brodarOIB
+const stornoTekst = (b) => spoji([asStr(b.ipk), asStr(b.brodarOIB)]);
 
-// DojaviIsplovljenje: {jop, oznLukeIsplov, oznLukeUplov, brLinije, vremIsplov, vremUplov, imo, nib, brodarevOIB}.
-function isplovljenjeSignRaw(p) {
-    return [
-        asStr(p.jop),
-        asStr(p.oznLukeIsplov),
-        asStr(p.oznLukeUplov),
-        asStr(p.brLinije),
-        fmtSeopDate(p.vremIsplov),
-        fmtSeopDate(p.vremUplov),
-        asStr(p.imo),
-        asStr(p.nib),
-        asStr(p.brodarevOIB),
-    ].join('');
-}
+// Isplovljenje: jop, oznLukeIsplov, oznLukeUplov, brLinije, vremIsplov,
+// vremUplov, imo, nib, brodarOIB
+const isplovljenjeTekst = (b) => spoji([
+    asStr(b.jop),
+    asStr(b.oznLukeIsplov),
+    asStr(b.oznLukeUplov),
+    asStr(b.brLinije),
+    asStr(b.vremIsplov),
+    asStr(b.vremUplov),
+    asStr(b.imo),
+    asStr(b.nib),
+    asStr(b.brodarOIB),
+]);
+
+// Odgovori (3.2): potvrda prodaje txID + ipk; potvrda akcije txID + poruka.
+const potvrdaProdajeTekst = (o) => spoji([asStr(o.txID), asStr(o.ipk)]);
+const potvrdaAkcijeTekst = (o) => spoji([asStr(o.txID), asStr(o.poruka)]);
 
 module.exports = {
-    opkZkbRaw,
-    opkSignRaw,
-    ppkZkbRaw,
-    ppkSignRaw,
-    cvikanjeSignRaw,
-    stornoSignRaw,
-    ponistiCvikanjeSignRaw,
-    isplovljenjeSignRaw,
+    fmtSeopDatum,
+    fmtSeopVrijeme,
+    zkbKaoGuid,
+    zkbBezCrtica,
+    prodajaPpkTekst,
+    prodajaOpkTekst,
+    utrosakTekst,
+    stornoTekst,
+    isplovljenjeTekst,
+    potvrdaProdajeTekst,
+    potvrdaAkcijeTekst,
 };

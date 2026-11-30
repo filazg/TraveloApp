@@ -22,7 +22,7 @@ const zapisiPoziv = (zapis) => {
 };
 
 // Kontekst poziva (tko ga je izazvao i na koju se iskaznicu odnosi) ne zna
-// SOAP sloj nego onaj iznad njega. Prenosi se kroz `callSeop`, pa se ovdje samo
+// sloj poziva nego onaj iznad njega. Prenosi se kroz `pozoviSeop`, pa se ovdje samo
 // prepisuje u oblik koji zapis očekuje.
 const kontekstZapisa = (kontekst = {}) => ({
     terminal_uuid: kontekst.terminal_uuid || null,

@@ -60,11 +60,26 @@ function zkb(plaintext, privateKey) {
     return crypto.createHash('md5').update(sig).digest('hex');
 }
 
-// Verifikacija SEOP potpisa odgovora (RSA-SHA256 javnim ključem iz tstseopsign.cert).
+// SEOP REST (upute ver2, pogl. 3): tekst se normalizira u Unicode NFC i
+// kodira kao UTF-8 bez BOM-a, potpis RSA/SHA-256 uz PKCS#1 v1.5, Base64.
+// digSign/zkb iznad ostaju ASCII jer ih koristi MOSI.
+const utf8Nfc = (tekst) => Buffer.from(String(tekst).normalize('NFC'), 'utf8');
+
+function potpisiTekst(tekst, privateKey) {
+    return crypto.sign('sha256', utf8Nfc(tekst), privateKey).toString('base64');
+}
+
+// Zaštitni kod: MD5 sirovog potpisa teksta (bez samog zkb polja), 32 heks.
+// Za JSON se prikazuje kao GUID.
+function zastitniKod(tekst, privateKey) {
+    return crypto.createHash('md5').update(crypto.sign('sha256', utf8Nfc(tekst), privateKey)).digest('hex');
+}
+
+// Verifikacija SEOP potpisa odgovora javnim ključem SEOP-a.
 function verifySeopSignature(plaintext, signatureBase64, seopCertPem) {
     const pubKey = crypto.createPublicKey(seopCertPem);
     const verifier = crypto.createVerify('RSA-SHA256');
-    verifier.update(Buffer.from(plaintext, 'ascii'));
+    verifier.update(utf8Nfc(plaintext));
     verifier.end();
     return verifier.verify(pubKey, Buffer.from(signatureBase64, 'base64'));
 }
@@ -103,6 +118,8 @@ module.exports = {
     resetP12Cache,
     digSign,
     zkb,
+    potpisiTekst,
+    zastitniKod,
     verifySeopSignature,
     fmtSeopDate,
 };

@@ -6,7 +6,7 @@ const forge = require('node-forge');
 const { getCoreServiceConfigData } = require('../configSyncController');
 const { resetP12Cache } = require('./seopCrypto');
 const { dohvatiPostavke, ocistiSpremnik, urlZaOkolinu } = require('./seopSettings');
-const { callSeop } = require('./soapClient');
+const { pozoviSeop } = require('./restClient');
 
 // Certifikati za SEOP. Ured ih učitava iz portala; datoteke ostaju na stroju na
 // kojem radi ovaj servis, jer se privatni ključ ne šalje dalje niti sprema u
@@ -136,7 +136,7 @@ const seopCertInfoController = async (_req, res) => {
     }
 };
 
-// POST /seop/test-veze — dijagnostička metoda SEOP-a (DohvatiDatVremIzDB).
+// POST /seop/test-veze — dijagnostičke metode SEOP-a (diagnostix/db i diagnostix/auth).
 // Vraća vrijeme iz njihove baze, pa je najjeftiniji dokaz da certifikat,
 // mreža i okolina rade prije nego se pošalje ijedna prava dojava.
 const seopTestVezeController = async (_req, res) => {
@@ -155,22 +155,27 @@ const seopTestVezeController = async (_req, res) => {
             });
         }
 
-        const odgovor = await callSeop({
-            method: 'DohvatiDatVremIzDB',
-            bodyXml: '<seop:DohvatiDatVremIzDB/>',
-        });
-        const ok = odgovor.httpStatus === 200 && !odgovor.fault;
+        // db: veza, certifikat i okolina rade. auth: smije li certifikat
+        // raditi poslovne pozive (povezan s brodarom u AKD-u).
+        const db = await pozoviSeop({ metoda: 'diagnostix/db', httpMetoda: 'GET', putanja: '/diagnostix/db' });
+        const auth = db.httpStatus === 200
+            ? await pozoviSeop({ metoda: 'diagnostix/auth', httpMetoda: 'GET', putanja: '/diagnostix/auth' })
+            : null;
+        const ok = db.httpStatus === 200 && auth?.httpStatus === 200;
+        let message;
+        if (db.httpStatus !== 200) message = db.problem?.opis || `SEOP nije prihvatio poziv (HTTP ${db.httpStatus}).`;
+        else if (auth.httpStatus !== 200) message = `Veza radi, ali certifikat nije ovlašten za dojave (HTTP ${auth.httpStatus}) — AKD treba omogućiti pristup za ovaj certifikat i OIB.`;
+        else message = 'Veza radi — SEOP je odgovorio i certifikat je ovlašten.';
         res.json({
             status: 200,
             data: {
                 ok,
                 url: urlZaOkolinu(postavke),
                 environment: postavke.environment,
-                http: odgovor.httpStatus,
-                message: ok
-                    ? 'Veza radi — SEOP je odgovorio.'
-                    : (odgovor.fault?.opis || odgovor.fault?.reason || 'SEOP nije prihvatio poziv.'),
-                odgovor: odgovor.parsed || null,
+                http: db.httpStatus,
+                http_auth: auth?.httpStatus ?? null,
+                message,
+                odgovor: { db: db.podaci ?? db.sirovo, auth: auth ? (auth.podaci ?? auth.sirovo) : null },
             },
         });
     } catch (error) {
