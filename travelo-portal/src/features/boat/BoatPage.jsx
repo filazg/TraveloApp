@@ -73,6 +73,35 @@ function TileCard({ icon: Icon, title, subtitle, onClick }) {
     );
 }
 
+// Sekcija = naslov + mreža pločica (kao modul Autobus u bus portalu). Sekcije
+// prate grupe padajućeg izbornika modula.
+function Section({ title, subtitle, children }) {
+    return (
+        <Box>
+            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5 }}>
+                <Box sx={{ width: 4, height: 22, borderRadius: 1, background: ACCENT }} />
+                <Box>
+                    <Typography sx={{ fontWeight: 800, fontSize: 13, letterSpacing: 1.2, textTransform: "uppercase", color: "text.primary" }}>
+                        {title}
+                    </Typography>
+                    {subtitle && (
+                        <Typography variant="caption" color="text.secondary">{subtitle}</Typography>
+                    )}
+                </Box>
+            </Stack>
+            <Box
+                sx={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+                    gap: 2,
+                }}
+            >
+                {children}
+            </Box>
+        </Box>
+    );
+}
+
 export default function BoatPage() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -84,38 +113,50 @@ export default function BoatPage() {
         navigate(path);
     };
 
-    const tiles = [
-        { title: t("boat.lines.title"), subtitle: "Popis linija", icon: RouteIcon, path: "/boat/lines" },
-        { title: t("boat.timetables.title"), subtitle: "Plovidbeni redovi", icon: PendingActionsIcon, path: "/boat/timetables" },
-        { title: t("boat.boats.title"), subtitle: "Brodovi", icon: DirectionsBoatIcon, path: "/boat/boats" },
-        { title: t("boat.tickets_types.title"), subtitle: "Tipovi karata", icon: RecentActorsIcon, path: "/boat/tickets_types" },
-        { title: t("boat.harbors.title"), subtitle: "Popis luka", icon: SailingIcon, path: "/boat/harbors" },
-        { title: t("boat.regions.title"), subtitle: "Šifarnik lučkih uprava", icon: AnchorIcon, path: "/boat/regions" },
-        { title: "Obavijesti", subtitle: "Obavijesti na web stranici", icon: CampaignIcon, path: "/boat/notices" },
-        { title: "Predlošci karata", subtitle: "Izgled PDF karte po kanalu", icon: AssignmentIcon, path: "/boat/ticket_templates" },
-        { title: "Integracije — AKD", subtitle: "SEOP i MOSI", icon: VerifiedUserIcon, path: "/boat/seop" },
+    // Upravljanje prodajom (što se mijenja u radu) pa šifarnici (matični
+    // podaci) — isti redoslijed i grupe kao u padajućem izborniku.
+    const sections = [
+        {
+            title: "Upravljanje prodajom",
+            subtitle: "Plovidbeni redovi, obavijesti, izgled karte i integracije",
+            tiles: [
+                { title: t("boat.timetables.title"), subtitle: "Plovidbeni redovi i cijene", icon: PendingActionsIcon, path: "/boat/timetables" },
+                { title: "Obavijesti", subtitle: "Obavijesti na web stranici", icon: CampaignIcon, path: "/boat/notices" },
+                { title: "Predlošci karata", subtitle: "Izgled PDF karte po kanalu", icon: AssignmentIcon, path: "/boat/ticket_templates" },
+                { title: "Integracije — AKD", subtitle: "SEOP i MOSI", icon: VerifiedUserIcon, path: "/boat/seop" },
+            ],
+        },
+        {
+            title: "Šifarnici",
+            subtitle: "Matični podaci brodskog prijevoza",
+            tiles: [
+                { title: t("boat.lines.title"), subtitle: "Popis linija", icon: RouteIcon, path: "/boat/lines" },
+                { title: t("boat.boats.title"), subtitle: "Brodovi", icon: DirectionsBoatIcon, path: "/boat/boats" },
+                { title: t("boat.tickets_types.title"), subtitle: "Tipovi karata", icon: RecentActorsIcon, path: "/boat/tickets_types" },
+                { title: t("boat.harbors.title"), subtitle: "Popis luka", icon: SailingIcon, path: "/boat/harbors" },
+                { title: t("boat.regions.title"), subtitle: "Šifarnik lučkih uprava", icon: AnchorIcon, path: "/boat/regions" },
+            ],
+        },
     ];
 
     return (
         <Box sx={{ width: "100%", maxWidth: 1400 }}>
             <ModulZaglavlje modulKey="BOAT" />
-            <Box
-                sx={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-                    gap: 2,
-                }}
-            >
-                {tiles.map((t, i) => (
-                    <TileCard
-                        key={i}
-                        icon={t.icon}
-                        title={t.title}
-                        subtitle={t.subtitle}
-                        onClick={go(t.path)}
-                    />
+            <Stack spacing={4}>
+                {sections.map((section) => (
+                    <Section key={section.title} title={section.title} subtitle={section.subtitle}>
+                        {section.tiles.map((tile, i) => (
+                            <TileCard
+                                key={i}
+                                icon={tile.icon}
+                                title={tile.title}
+                                subtitle={tile.subtitle}
+                                onClick={go(tile.path)}
+                            />
+                        ))}
+                    </Section>
                 ))}
-            </Box>
+            </Stack>
         </Box>
     );
 }
