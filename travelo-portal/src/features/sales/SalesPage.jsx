@@ -374,7 +374,11 @@ export default function SalesPage() {
     const pricesForArrival = useMemo(() => {
         if (!selectedArrival) return [];
         // Hide prices for ticket types mapped to hidden categories (e.g. VIP)
+        // Dodatne vrste (npr. dojenče) prodaju se samo uz kartu roditelja,
+        // kroz "+ dodatne karte" u košarici — samostalno se ne nude.
+        const dodatneVrste = new Set((sales.ticketTypeExtras || []).map((v) => v.ticket_type_uuid));
         const visible = (p) => {
+            if (dodatneVrste.has(p.ticket_type_uuid)) return false;
             const code = categoryByTicketType.get(p.ticket_type_uuid);
             return !code || !HIDDEN_CATEGORY_CODES.has(code);
         };
@@ -397,7 +401,7 @@ export default function SalesPage() {
                 p.is_island !== true &&
                 visible(p)
         );
-    }, [selectedArrival, sales.prices, categoryByTicketType]);
+    }, [selectedArrival, sales.prices, categoryByTicketType, sales.ticketTypeExtras]);
 
     const cartTotal = useMemo(
         () => sales.cart.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unit_price) || 0), 0),
