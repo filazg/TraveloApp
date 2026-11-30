@@ -17,6 +17,7 @@ import {
     Paper,
     Stack,
     TextField,
+    Tooltip,
     Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -747,22 +748,6 @@ export default function SalesPage() {
                         {/* PLAĆANJE */}
                         <StupacProdaje naslov="Plaćanje">
                             <Stack spacing={1} sx={{ mt: 0.5 }}>
-                                <TextField
-                                    select
-                                    label="Naplatni uređaj (URED)"
-                                    value={sales.selectedTerminal}
-                                    onChange={(e) => dispatch(setTerminal(e.target.value))}
-                                    fullWidth
-                                    required
-                                    sx={{ bgcolor: "background.paper" }}
-                                    helperText={!officeDevices.length ? "Nema uređaja u poslovnom prostoru tipa URED" : ""}
-                                >
-                                    {officeDevices.map((bd) => (
-                                        <MenuItem key={bd.uuid} value={bd.uuid}>
-                                            {bd.name}{bd.fiscal_mark ? ` · ${bd.fiscal_mark}` : ""}
-                                        </MenuItem>
-                                    ))}
-                                </TextField>
                                 <Button
                                     variant="contained"
                                     color={imaKupca ? "success" : "primary"}
@@ -774,7 +759,7 @@ export default function SalesPage() {
                                 </Button>
                                 {!sales.selectedTerminal && (
                                     <Typography variant="caption" color="text.secondary" align="center">
-                                        Odaberi naplatni uređaj — sredstva plaćanja su po uređaju.
+                                        Odaberi naplatni uređaj (dolje lijevo) — sredstva plaćanja su po uređaju.
                                     </Typography>
                                 )}
                                 {paymentMethods.map((pm) => (
@@ -796,7 +781,7 @@ export default function SalesPage() {
 
                 {/* DONJA TRAKA — radnje lijevo, kupac u sredini, izdavanje desno */}
                 <Box sx={{ px: 2, py: 1.5, bgcolor: "background.paper", borderTop: 1, borderColor: "divider" }}>
-                    <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 2, alignItems: "center" }}>
+                    <Box sx={{ display: "grid", gridTemplateColumns: "auto 280px 1fr auto", gap: 2, alignItems: "center" }}>
                         <Button
                             variant="contained"
                             startIcon={<ReceiptLongIcon />}
@@ -806,6 +791,25 @@ export default function SalesPage() {
                         >
                             MOJA PRODAJA
                         </Button>
+                        {/* Naplatni uređaj se bira jednom po smjeni, pa stoji uz
+                            radnje dolje, a ne među gumbima za plaćanje. */}
+                        <Tooltip title={!officeDevices.length ? "Nema uređaja u poslovnom prostoru tipa URED" : ""}>
+                            <TextField
+                                select
+                                label="Naplatni uređaj (URED)"
+                                value={sales.selectedTerminal}
+                                onChange={(e) => dispatch(setTerminal(e.target.value))}
+                                fullWidth
+                                required
+                                error={!officeDevices.length}
+                            >
+                                {officeDevices.map((bd) => (
+                                    <MenuItem key={bd.uuid} value={bd.uuid}>
+                                        {bd.name}{bd.fiscal_mark ? ` · ${bd.fiscal_mark}` : ""}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        </Tooltip>
                         <Box sx={{ ...DESK.kartica, px: 2, py: 1, minHeight: 72, display: "flex", alignItems: "center", gap: 2 }}>
                             <PersonIcon color={imaKupca ? "primary" : "disabled"} />
                             <Box sx={{ flex: 1, minWidth: 0 }}>
