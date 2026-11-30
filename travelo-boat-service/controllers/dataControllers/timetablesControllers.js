@@ -235,6 +235,19 @@ const getTimetableDetailsController = async (req,res)=>{
     }
 }
 
+// Sidrena cijena po relaciji: prazno ostaje null (relacija bez sidrene
+// cijene), inace broj na dvije decimale. Datum se sprema kao YYYY-MM-DD.
+const sidrenaCijena = (v) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = Number(String(v).replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
+const sidreniDatum = (v) => {
+    if (!v) return null;
+    const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+};
+
 const addTimetableDataController = async (req, res) => {
     console.log("addTimetableDataController called",req.body);
     const user = req.body.user;
@@ -396,6 +409,8 @@ const addTimetableDataController = async (req, res) => {
                         vat_base: price.vat_base,
                         vat_amount: price.vat_amount,
                         port_tax: price.port_tax,
+                        anchor_price: sidrenaCijena(price.anchor_price),
+                        anchor_price_date: sidreniDatum(price.anchor_price_date),
                         is_active: true,
                     };
                     pricesToAdd = [...pricesToAdd, priceToAdd];

@@ -99,6 +99,17 @@ module.exports =  (sequelize) =>{
             type: DataTypes.INTEGER,
             allowNull: true
         },
+        // Sidrena (bazna) cijena s datumom — cijena s kojom web prodaja
+        // usporeduje prodajnu (prekrizena cijena). Unosi se po relaciji u
+        // portalu; stupce dodaje migrate_timetable_prices_anchor.js.
+        anchor_price:{
+            type: DataTypes.DECIMAL,
+            allowNull: true
+        },
+        anchor_price_date:{
+            type: DataTypes.DATEONLY,
+            allowNull: true
+        },
         is_active: {
             type: DataTypes.BOOLEAN,
             allowNull: false

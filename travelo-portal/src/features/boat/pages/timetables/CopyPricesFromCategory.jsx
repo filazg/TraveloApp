@@ -24,7 +24,17 @@ export const preuzmiCijene = (redovi, izvor, popustPct, calcRow) => {
         if (!src) return r;
         nadeno += 1;
         const cijena = Math.round(Number(src.price || 0) * faktor * 100) / 100;
-        return calcRow({ ...r, price: cijena });
+        // Sidrena cijena ide uz prodajnu, umanjena istim popustom; datum se
+        // preuzima kakav jest. Bez toga bi „Uredi" izgubio unesene sidrene cijene.
+        const sidrena = src.anchor_price === null || src.anchor_price === undefined || src.anchor_price === ""
+            ? null
+            : Math.round(Number(src.anchor_price) * faktor * 100) / 100;
+        return calcRow({
+            ...r,
+            price: cijena,
+            anchor_price: sidrena || null,
+            anchor_price_date: src.anchor_price_date || null,
+        });
     });
     return { redovi: novi, nadeno };
 };

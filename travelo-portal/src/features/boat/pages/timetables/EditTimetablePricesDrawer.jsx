@@ -8,6 +8,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useT } from "../../../../i18n/useT";
 import { collapseHarborPairs } from "./harborPairs";
 import CopyPricesFromCategory, { preuzmiCijene } from "./CopyPricesFromCategory";
+import { anchorPriceColumns } from "./anchorPriceColumns";
 
 const calcRow = (row) => {
         const price = Number(row.price ?? 0);
@@ -86,6 +87,7 @@ export default function EditTimetablePricesDrawer(){
                 return Number(value ?? 0).toFixed(2);
             },
         },
+        ...anchorPriceColumns,
     ];
 
     // Spremljene cijene se samo prikazuju — mijenjaju se preko "Uredi".
