@@ -279,7 +279,7 @@ export default function TicketsOverviewPage() {
         }));
     });
     const handleSearch = async () => {
-        if (!ticketsFilters.ticket_code && periodNeispravan) return;
+        if (!ticketsFilters.ticket_code && (periodNeispravan || previseRuta)) return;
         const params = {};
         if (ticketsFilters.ticket_code) {
             params.ticket_code = ticketsFilters.ticket_code;
@@ -331,17 +331,23 @@ export default function TicketsOverviewPage() {
         return [...m.entries()].map(([uuid, name]) => ({ uuid, name }));
     }, [uredajiZaKanal]);
 
-    // Polasci odabranog dana (i linije, ako je odabrana). Jedan polazak je
-    // vise ruta — trazi se po svima, jer karta nosi svoju relaciju.
+    // Polasci odabranog dana ili razdoblja (i linije, ako je odabrana). Jedan
+    // polazak je vise ruta — trazi se po svima, jer karta nosi svoju relaciju.
+    // U razdoblju je polazak isti polazak plovidbenog reda (red + redni broj)
+    // u svim danima razdoblja, pa skuplja rute svih tih dana.
     const polasci = useMemo(() => {
-        const d = ticketsFilters.date;
-        if (!d || razdoblje) return [];
-        const dmy = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
-        if (!dmy) return [];
-        const trazeni = `${dmy[3]}/${dmy[2]}/${dmy[1]}`;
+        const od = ticketsFilters.date;
+        const doDana = razdoblje ? ticketsFilters.date_to : od;
+        if (!od || !doDana || doDana < od) return [];
+        // departure_date je DD/MM/YYYY — za usporedbu se okrene u YYYY-MM-DD.
+        const uIso = (s) => {
+            const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || ""));
+            return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+        };
         const m = new Map();
         for (const r of salesRoutes) {
-            if (r.departure_date !== trazeni) continue;
+            const dan = uIso(r.departure_date);
+            if (!dan || dan < od || dan > doDana) continue;
             if (ticketsFilters.line_code && r.line_code !== ticketsFilters.line_code) continue;
             const key = `${r.timetable_uuid}-${r.sequence}`;
             if (!m.has(key)) m.set(key, { key, line_code: r.line_code, vrijeme: r.departure_time, rute: [] });
@@ -350,7 +356,21 @@ export default function TicketsOverviewPage() {
             if ((r.departure_time || "") < (g.vrijeme || "")) g.vrijeme = r.departure_time;
         }
         return [...m.values()].sort((a, b) => String(a.vrijeme).localeCompare(String(b.vrijeme)));
-    }, [salesRoutes, ticketsFilters.date, ticketsFilters.line_code, razdoblje]);
+    }, [salesRoutes, ticketsFilters.date, ticketsFilters.date_to, ticketsFilters.line_code, razdoblje]);
+
+    // Odabrani polazak kojeg u novom danu/razdoblju nema se briše — inače bi
+    // stajao u polju, a pretraga bi ga tiho preskočila.
+    useEffect(() => {
+        if (ticketsFilters.departure_key && !polasci.some((p) => p.key === ticketsFilters.departure_key)) {
+            dispatch(setTicketsFilter({ path: "departure_key", value: "" }));
+        }
+    }, [polasci, ticketsFilters.departure_key, dispatch]);
+
+    // Rute polaska idu u adresu upita; za dugo razdoblje ih zna biti toliko da
+    // adresa prijeđe granicu poslužitelja (~16 KB), pa se to javi unaprijed.
+    const MAX_RUTA = 250;
+    const odabraniPolazakRute = polasci.find((p) => p.key === ticketsFilters.departure_key)?.rute.length || 0;
+    const previseRuta = odabraniPolazakRute > MAX_RUTA;
 
     // ——— izvještaj o otkazanim kartama za partnere —————————————————————————
     // Partnerske karte se ne naplaćuju po prodaji nego zbirnim računom, pa otkaz
@@ -539,20 +559,20 @@ export default function TicketsOverviewPage() {
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
             <PageTitle sx={{ mb: 1 }}>Pregled karata</PageTitle>
-            {/* Tražilica u dva reda, šest jednakih stupaca: prvi red je kada i
+            {/* Tražilica u dva reda, sedam jednakih stupaca: prvi red je kada i
                 kamo se putuje, drugi kanal, tko je i čime prodao, šifra karte
                 i radnje. Na užem ekranu stupci se sami prelamaju. */}
             <Paper ref={traziliceRef} variant="outlined" sx={{ p: 1.25, my: 1, borderRadius: 2 }}>
                 <Box
                     sx={{
                         display: "grid",
-                        gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", lg: "repeat(6, minmax(0, 1fr))" },
+                        gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" },
                         gap: 1,
                         alignItems: "center",
                     }}
                 >
-                    {/* Prvi red: dan → Dan/Razdoblje, Datum, Linija, Polazak, Od, Do;
-                        razdoblje → Dan/Razdoblje, Od datuma, Do datuma, Linija, Od, Do.
+                    {/* Prvi red: dan → Dan/Razdoblje, Datum, Linija, Polazak (2 stupca), Od, Do;
+                        razdoblje → Dan/Razdoblje, Od datuma, Do datuma, Linija, Polazak, Od, Do.
                         Kanal je prvi u drugom redu. */}
                     {/* Isti prekidač kao na Pregledu validiranih karata. */}
                     <ToggleButtonGroup
@@ -564,9 +584,8 @@ export default function TicketsOverviewPage() {
                             if (!nacin) return;
                             dispatch(setTicketsFilter({ path: "date_mode", value: nacin }));
                             if (nacin === "period") {
-                                // Polazak vrijedi za jedan dan; razdoblje počinje
-                                // kao taj isti dan, pa se samo pomakne kraj.
-                                dispatch(setTicketsFilter({ path: "departure_key", value: "" }));
+                                // Razdoblje počinje kao taj isti dan, pa se samo
+                                // pomakne kraj. Odabrani polazak ostaje.
                                 if (!ticketsFilters.date_to || ticketsFilters.date_to < ticketsFilters.date) {
                                     dispatch(setTicketsFilter({ path: "date_to", value: ticketsFilters.date }));
                                 }
@@ -614,20 +633,24 @@ export default function TicketsOverviewPage() {
                             <MenuItem key={l.uuid || l.code} value={l.code}>{l.code} · {l.name}</MenuItem>
                         ))}
                     </TextField>
-                    {!razdoblje && (
+                    <Tooltip title={previseRuta
+                        ? "Ovaj polazak u odabranom razdoblju ima previše vožnji za jednu pretragu — skrati razdoblje"
+                        : (razdoblje ? "Isti polazak plovidbenog reda u svim danima razdoblja" : "")}>
                     <TextField
                         size="small"
                         select
                         label="Polazak"
                         value={ticketsFilters.departure_key || ""}
                         onChange={(e) => dispatch(setTicketsFilter({ path: "departure_key", value: e.target.value }))}
+                        error={previseRuta}
+                        sx={{ gridColumn: { lg: razdoblje ? "auto" : "span 2" } }}
                     >
-                        <MenuItem value="">{polasci.length ? "— svi —" : "— nema polazaka za taj dan —"}</MenuItem>
+                        <MenuItem value="">{polasci.length ? "— svi —" : (razdoblje ? "— nema polazaka u razdoblju —" : "— nema polazaka za taj dan —")}</MenuItem>
                         {polasci.map((p) => (
                             <MenuItem key={p.key} value={p.key}>{p.vrijeme} · {p.line_code}</MenuItem>
                         ))}
                     </TextField>
-                    )}
+                    </Tooltip>
                     <TextField
                         size="small"
                         select
@@ -734,7 +757,7 @@ export default function TicketsOverviewPage() {
                         spacing={1}
                         alignItems="center"
                         justifyContent="flex-end"
-                        sx={{ gridColumn: { xs: "span 2", md: "span 2", lg: "span 2" } }}
+                        sx={{ gridColumn: { xs: "span 2", md: "span 3", lg: "span 3" } }}
                     >
                         <Chip label={`${tickets.length} karata`} />
                         <Button onClick={ocistiFiltre} disabled={ticketsLoading}>Očisti</Button>
@@ -742,7 +765,7 @@ export default function TicketsOverviewPage() {
                             variant="contained"
                             startIcon={<SearchIcon />}
                             onClick={handleSearch}
-                            disabled={ticketsLoading || (!ticketsFilters.ticket_code && periodNeispravan)}
+                            disabled={ticketsLoading || (!ticketsFilters.ticket_code && (periodNeispravan || previseRuta))}
                         >
                             Pretraži
                         </Button>
