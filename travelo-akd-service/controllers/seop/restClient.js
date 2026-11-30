@@ -122,7 +122,10 @@ async function pozoviSeop({ metoda, httpMetoda = 'POST', putanja, tijelo = null,
                 let podaci = null;
                 try { podaci = sirovo ? JSON.parse(sirovo) : null; } catch (e) { podaci = null; }
                 const uspjeh = resp.statusCode >= 200 && resp.statusCode < 300;
-                const problem = uspjeh ? null : (izProblema(podaci) || { status: resp.statusCode, naslov: null, opis: sirovo || null });
+                // Neke metode (npr. 404 na provjeri) umjesto ProblemDetails vrate
+                // samo JSON tekst poruke.
+                const problem = uspjeh ? null : (izProblema(podaci)
+                    || { status: resp.statusCode, naslov: null, opis: (typeof podaci === 'string' ? podaci : sirovo) || null });
                 // 401/403 stižu bez tijela: certifikat je prošao TLS, ali nije
                 // ovlašten za poslovne pozive (AKD ga nije vezao uz brodara).
                 if (problem && !problem.opis && (resp.statusCode === 401 || resp.statusCode === 403)) {
