@@ -16,6 +16,7 @@ import {
     Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import CancelIcon from "@mui/icons-material/Cancel";
 import ConfirmationNumberIcon from "@mui/icons-material/ConfirmationNumber";
 import { dohvatiKarteNarudzbe, jednaKartaPdfUrl, ticketsPdfUrl } from "../../financeSlice";
 
@@ -24,7 +25,7 @@ import { dohvatiKarteNarudzbe, jednaKartaPdfUrl, ticketsPdfUrl } from "../../fin
 // karte. Vezane karte se dohvaćaju posebno jer ne moraju biti u rezultatu
 // pretrage (drugi dan, druga linija). Klik na vezanu kartu prebaci detalje
 // na nju.
-export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderStatus, kanal, fmtEUR, fmtIzdano }) {
+export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderStatus, kanal, fmtEUR, fmtIzdano, smijeStorno, onStorno }) {
     const [vezane, setVezane] = useState([]);
     const [ucitavanje, setUcitavanje] = useState(false);
     const [greska, setGreska] = useState("");
@@ -72,6 +73,10 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
     ];
 
     const ukupno = vezane.reduce((s, v) => s + Number(v.single_price || 0), 0);
+    // Zajednički storno: samo karte koje se još smiju stornirati — validirane
+    // su iskorištene, stornirane već razriješene.
+    const zaStorno = vezane.filter(smijeStorno);
+    const preskocene = vezane.length - zaStorno.length;
 
     return (
         <Drawer anchor="right" open={!!ticket} onClose={onClose} PaperProps={{ sx: { width: { xs: "100vw", md: 760 } } }}>
@@ -163,6 +168,26 @@ export default function TicketDetailsDrawer({ ticket, onClose, onSelect, renderS
                                 </TableRow>
                             </TableBody>
                         </Table>
+                    )}
+                    {!ucitavanje && vezane.length > 1 && (
+                        <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 2 }}>
+                            <Button
+                                variant="contained"
+                                color="error"
+                                startIcon={<CancelIcon />}
+                                disabled={!zaStorno.length}
+                                onClick={() => onStorno(zaStorno)}
+                            >
+                                Storniraj sve karte kupnje ({zaStorno.length})
+                            </Button>
+                            {preskocene > 0 && (
+                                <Typography variant="body2" color="text.secondary">
+                                    {zaStorno.length
+                                        ? `${preskocene} ${preskocene === 1 ? "karta se preskače" : "karte se preskaču"} (validirane ili već stornirane).`
+                                        : "Nijedna karta se više ne može stornirati (validirane ili već stornirane)."}
+                                </Typography>
+                            )}
+                        </Stack>
                     )}
                 </Box>
             )}

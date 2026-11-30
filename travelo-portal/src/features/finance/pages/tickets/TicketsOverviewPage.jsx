@@ -190,6 +190,9 @@ export default function TicketsOverviewPage() {
     const [stornoResult, setStornoResult] = useState(null);
     // Karta otvorena u detaljima (klik na redak tablice).
     const [detalji, setDetalji] = useState(null);
+    // Zajednički storno iz detalja: karte cijele kupnje umjesto odabranih
+    // redaka. null = storno odabranih redaka, kao i dosad.
+    const [stornoKupnje, setStornoKupnje] = useState(null);
 
     // Partnerska karta nema račun, pa se umjesto prostora prikazuje partner
     // koji ju je prodao.
@@ -829,18 +832,22 @@ export default function TicketsOverviewPage() {
 
             <CancelTicketsModal
                 open={cancelOpen}
-                tickets={selectedTickets}
-                onClose={() => setCancelOpen(false)}
+                tickets={stornoKupnje || selectedTickets}
+                onClose={() => { setCancelOpen(false); setStornoKupnje(null); }}
                 onCanceled={(payload) => {
+                    const stornirane = stornoKupnje || selectedTickets;
                     // Storno završava izdanim računom, pa se dokument nudi isto
                     // kao nakon prodaje na POS-u. E-mail se uzima s prve karte —
                     // storno ide s jednog računa, pa je putnik isti.
                     setStornoResult({
                         invoice: payload,
-                        passenger_email: selectedTickets[0]?.passanger_email || "",
-                        tickets_count: payload?.canceled_ticket_uuids?.length || selectedTickets.length,
+                        passenger_email: stornirane[0]?.passanger_email || "",
+                        tickets_count: payload?.canceled_ticket_uuids?.length || stornirane.length,
                     });
                     setSelectedIds([]);
+                    // Detalji bi pokazivali stari status — zatvaraju se, a popis
+                    // se osvježi.
+                    setDetalji(null);
                     refreshSearch();
                 }}
             />
@@ -868,6 +875,8 @@ export default function TicketsOverviewPage() {
                 kanal={kanalKarte}
                 fmtEUR={fmtEUR}
                 fmtIzdano={fmtIzdano}
+                smijeStorno={(t) => ["issued", "trip_canceled"].includes(normStatus(t))}
+                onStorno={(karte) => { setStornoKupnje(karte); setCancelOpen(true); }}
             />
         </Box>
     );
