@@ -190,9 +190,10 @@ export default function TicketsOverviewPage() {
             const el = tablicaRef.current;
             if (!el) return;
             const vrh = el.getBoundingClientRect().top;
-            // 24 px je dah do ruba prozora, 260 px donja granica da tablica
-            // ostane upotrebljiva i na niskom ekranu.
-            setVisinaTablice(Math.max(260, Math.round(window.innerHeight - vrh - 24)));
+            // 24 px je dah do ruba prozora, 52 px red gumba za izvoz ispod
+            // tablice, 260 px donja granica da tablica ostane upotrebljiva i
+            // na niskom ekranu.
+            setVisinaTablice(Math.max(260, Math.round(window.innerHeight - vrh - 24 - 52)));
         };
         izracunaj();
         window.addEventListener("resize", izracunaj);
@@ -722,9 +723,8 @@ export default function TicketsOverviewPage() {
                 Gumb koji na toj kartici nije dopušten se ne prikazuje: posivljen
                 gumb izgleda kao da nešto nedostaje u odabiru, a zapravo ta
                 radnja nad tim kartama uopće ne postoji. */}
+            {(dopustene.storno || dopustene.prebacivanje) && (
             <Stack direction="row" spacing={2} sx={{ mb: 1 }} alignItems="center" flexWrap="wrap" useFlexGap>
-                {(dopustene.storno || dopustene.prebacivanje) && (
-                    <>
                     {dopustene.storno && (
                         <Button
                             variant="contained"
@@ -747,35 +747,8 @@ export default function TicketsOverviewPage() {
                             Prebaci na drugi polazak ({selectedTickets.length})
                         </Button>
                     )}
-                    </>
-                )}
-                {/* Izvoz stoji na svakoj kartici — i ondje gdje se nad kartama
-                    ne moze nista, popis se i dalje moze predati dalje. */}
-                <Box sx={{ flex: 1 }} />
-                <Button
-                    variant="outlined"
-                    startIcon={<FileDownloadIcon />}
-                    onClick={izveziUExcel}
-                    disabled={!ticketsByStatus.length}
-                >
-                    Izvoz u Excel ({ticketsByStatus.length})
-                </Button>
-                {/* Izvještaj za partnere — samo otkazane karte, i to jednog
-                    polaska, jer se partneru predaje po polasku. */}
-                <Tooltip title={partnerRazlog}>
-                    <span>
-                        <Button
-                            variant="outlined"
-                            color="warning"
-                            startIcon={<HandshakeIcon />}
-                            onClick={izveziZaPartnere}
-                            disabled={!!partnerRazlog}
-                        >
-                            Izvještaj partnerima ({otkazanePartnerske.length})
-                        </Button>
-                    </span>
-                </Tooltip>
             </Stack>
+            )}
 
             <Box ref={tablicaRef} sx={{ height: visinaTablice, minWidth: 1400 }}>
                 {/* Odabir je slobodan na svim karticama, uključivo stornirane i
@@ -802,6 +775,35 @@ export default function TicketsOverviewPage() {
                     }}
                 />
             </Box>
+
+            {/* Izvoz stoji ispod tablice, kao i gumbi za unos na ostalim
+                ekranima, i na svakoj kartici — i ondje gdje se nad kartama ne
+                moze nista, popis se i dalje moze predati dalje. */}
+            <Stack direction="row" spacing={2} sx={{ mt: 1.5 }} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Button
+                    variant="outlined"
+                    startIcon={<FileDownloadIcon />}
+                    onClick={izveziUExcel}
+                    disabled={!ticketsByStatus.length}
+                >
+                    Izvoz u Excel ({ticketsByStatus.length})
+                </Button>
+                {/* Izvještaj za partnere — samo otkazane karte, i to jednog
+                    polaska, jer se partneru predaje po polasku. */}
+                <Tooltip title={partnerRazlog}>
+                    <span>
+                        <Button
+                            variant="outlined"
+                            color="warning"
+                            startIcon={<HandshakeIcon />}
+                            onClick={izveziZaPartnere}
+                            disabled={!!partnerRazlog}
+                        >
+                            Izvještaj partnerima ({otkazanePartnerske.length})
+                        </Button>
+                    </span>
+                </Tooltip>
+            </Stack>
 
             <CancelTicketsModal
                 open={cancelOpen}
