@@ -61,6 +61,9 @@ import {
 import ContactsIcon from "@mui/icons-material/Contacts";
 import SaveIcon from "@mui/icons-material/Save";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import CreditCardIcon from "@mui/icons-material/CreditCard";
+import EuroIcon from "@mui/icons-material/Euro";
+import VisinaTablice from "../../helpers/VisinaTablice";
 import EmailIcon from "@mui/icons-material/Email";
 import { Checkbox, Drawer, FormControlLabel } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
@@ -68,6 +71,41 @@ import { authSliceData, setAuthData } from "../auth/authSlice";
 import ModulZaglavlje from "../modules/ModulZaglavlje";
 
 const fmtEUR = (n) => `${Number(n || 0).toFixed(2)} €`;
+
+// Izgled prodajnog ekrana s deska (boat-desk): krem radna ploha, stupci sa
+// zaglavljem velikim slovima, stavke kao plavkaste kartice u kartici, veliki
+// gumbi za plaćanje.
+const DESK = {
+    bg: "#F5F2EB",
+    zaglavlje: "#D8D3C5",
+    kartica: {
+        bgcolor: "#EEF4FE",
+        border: "1px solid #CFE0F8",
+        borderRadius: 1,
+        transition: "border-color .15s, background-color .15s",
+    },
+    velikiGumb: { height: 88, width: "100%", fontSize: "1.1rem", fontWeight: 800, borderRadius: 1 },
+};
+
+// Stupac prodajnog ekrana (kao ColumnPanel na desku): naslov u vrhu, sredina
+// skrola, podnožje (npr. "Dodaj u košaricu", ukupni iznos) ostaje prikovano.
+function StupacProdaje({ naslov, podnozje, children }) {
+    return (
+        <Paper variant="outlined" sx={{ height: "100%", minHeight: 0, borderRadius: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <Box sx={{ px: 2, py: 1, bgcolor: DESK.zaglavlje, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
+                <Typography variant="subtitle2" align="center" sx={{ fontWeight: 800, letterSpacing: 0.8, textTransform: "uppercase", color: "text.secondary" }}>
+                    {naslov}
+                </Typography>
+            </Box>
+            <Box sx={{ flex: 1, minHeight: 0, p: 1, overflowY: "auto", overflowX: "hidden" }}>
+                {children}
+            </Box>
+            {podnozje ? (
+                <Box sx={{ p: 1, flexShrink: 0, borderTop: 1, borderColor: "divider" }}>{podnozje}</Box>
+            ) : null}
+        </Paper>
+    );
+}
 
 // Pomaknut polazak: plovidbeni red ostaje u `departure`, stvarno vrijeme je u
 // `actual_departure`. Prodaja ide po stvarnom vremenu, a planirano se prikazuje
@@ -432,8 +470,19 @@ export default function SalesPage() {
         }
     };
 
+    // Košarica po relaciji (kao na desku): naslov relacije pa tablica vrsta
+    // karata. Indeks stavke se čuva jer se uklanja po njemu.
+    const kosaricaPoRelaciji = [];
+    sales.cart.forEach((it, i) => {
+        const kljuc = `${it.route?.route_uuid || ""}|${it.route?.departure_planned || ""}`;
+        let g = kosaricaPoRelaciji.find((x) => x.kljuc === kljuc);
+        if (!g) { g = { kljuc, route: it.route || {}, stavke: [] }; kosaricaPoRelaciji.push(g); }
+        g.stavke.push({ ...it, indeks: i });
+    });
+    const imaKupca = !!(sales.buyer.buyer_oib || sales.buyer.buyer_name || sales.buyer.buyer_company_name);
+
     return (
-        <Box sx={{ width: "100%", maxWidth: 1400, p: 2 }}>
+        <Box sx={{ width: "100%", maxWidth: 1600, p: 2 }}>
             <ModulZaglavlje modulKey="BOAT_SALES" />
             {/* Pad dohvata plovidbenog reda inače izgleda kao da linija nema polazaka
                 — luke ostanu prazne i nigdje ne piše zašto. */}
@@ -443,330 +492,353 @@ export default function SalesPage() {
                 </Alert>
             )}
 
-            {/* FILTER BAR */}
-            <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: 2 }}>
-                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-                    <Autocomplete
-                        options={sales.lines}
-                        getOptionLabel={(o) => `${o.code || o.line_code || ""} · ${o.name || o.line_name || ""}`}
-                        value={sales.lines.find((l) => (l.code || l.line_code) === sales.filters.line_code) || null}
-                        onChange={(_, v) => {
-                            dispatch(setFilter({ path: "line_code", value: v?.code || v?.line_code || "" }));
+            {/* Okvir kao prodajni ekran na desku: traka s filtrima, četiri stupca
+                (Odredišta, Karte, Košarica, Plaćanje) i donja traka s radnjama. */}
+            <Paper
+                variant="outlined"
+                sx={{ borderRadius: 1, overflow: "hidden", bgcolor: DESK.bg, display: "flex", flexDirection: "column" }}
+            >
+                {/* FILTER BAR */}
+                <Box sx={{ px: 2, py: 1.5, bgcolor: "background.paper", borderBottom: 1, borderColor: "divider" }}>
+                    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                        <Autocomplete
+                            options={sales.lines}
+                            getOptionLabel={(o) => `${o.code || o.line_code || ""} · ${o.name || o.line_name || ""}`}
+                            value={sales.lines.find((l) => (l.code || l.line_code) === sales.filters.line_code) || null}
+                            onChange={(_, v) => {
+                                dispatch(setFilter({ path: "line_code", value: v?.code || v?.line_code || "" }));
+                                dispatch(resetDepartureChain());
+                            }}
+                            sx={{ width: 260 }}
+                            renderInput={(params) => <TextField {...params} label="Linija" />}
+                        />
+                        <TextField
+                            type="date"
+                            label="Datum polaska"
+                            InputLabelProps={{ shrink: true }}
+                            value={sales.filters.travel_date}
+                            onChange={(e) => {
+                                dispatch(setFilter({ path: "travel_date", value: e.target.value }));
+                                dispatch(resetDepartureChain());
+                            }}
+                            sx={{ width: 170 }}
+                        />
+                        <Button variant="outlined" sx={{ height: 56 }} onClick={() => {
+                            dispatch(setFilter({ path: "travel_date", value: new Date().toISOString().slice(0, 10) }));
                             dispatch(resetDepartureChain());
-                        }}
-                        sx={{ width: 260 }}
-                        renderInput={(params) => <TextField {...params} label="Linija" />}
-                    />
-                    <TextField
-                        type="date"
-                        label="Datum polaska"
-                        InputLabelProps={{ shrink: true }}
-                        value={sales.filters.travel_date}
-                        onChange={(e) => {
-                            dispatch(setFilter({ path: "travel_date", value: e.target.value }));
-                            dispatch(resetDepartureChain());
-                        }}
-                        sx={{ width: 170 }}
-                    />
-                    <Button variant="outlined" onClick={() => {
-                        dispatch(setFilter({ path: "travel_date", value: new Date().toISOString().slice(0, 10) }));
-                        dispatch(resetDepartureChain());
-                    }}>DANAS</Button>
-                    <TextField
-                        select
-                        label="Luka polaska"
-                        value={sales.filters.departure_harbor_id}
-                        onChange={(e) => {
-                            dispatch(setFilter({ path: "departure_harbor_id", value: e.target.value }));
-                            dispatch(setDeparture(null));
-                        }}
-                        sx={{ width: 220 }}
-                        disabled={!sales.filters.line_code}
-                    >
-                        <MenuItem value="">—</MenuItem>
-                        {harborsForLine.map((h) => (
-                            <MenuItem key={h.uuid || h.code} value={h.code}>{h.name}</MenuItem>
-                        ))}
-                    </TextField>
-                    <TextField
-                        select
-                        label="Polazak"
-                        value={sales.filters.departure ? `${sales.filters.departure.timetable_uuid}-${sales.filters.departure.sequence}` : ""}
-                        onChange={(e) => {
-                            const dep = departures.find((d) => `${d.timetable_uuid}-${d.sequence}` === e.target.value) || null;
-                            dispatch(setDeparture(dep));
-                        }}
-                        sx={{ width: 240 }}
-                        disabled={departures.length === 0}
-                    >
-                        <MenuItem value="">—</MenuItem>
-                        {departures.map((d) => (
-                            <MenuItem key={`${d.timetable_uuid}-${d.sequence}`} value={`${d.timetable_uuid}-${d.sequence}`}>
-                                {vrijemePolaska(d)} · smjer {d.direction}
-                                {jePomaknut(d) && (
-                                    <Chip
-                                        size="small"
-                                        color="warning"
-                                        label={`pomaknut, po redu ${d.departure_time}`}
-                                        sx={{ ml: 1, height: 18, fontSize: 10, fontWeight: 700 }}
-                                    />
-                                )}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    <Box sx={{ flex: 1 }} />
-                    <Button
-                        variant="outlined"
-                        color="primary"
-                        startIcon={<ReceiptLongIcon />}
-                        onClick={openMySales}
-                        disabled={!operatorUuid}
-                    >
-                        Moja prodaja
-                    </Button>
-                </Stack>
-            </Paper>
-
-            {/* CENTRAL: arrivals | select | cart */}
-            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.2fr", gap: 2, mb: 2 }}>
-                <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, minHeight: 420 }}>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Destinacije</Typography>
-                    {!sales.filters.departure && (
-                        <Typography variant="body2" color="text.secondary">Odaberi polazak.</Typography>
-                    )}
-                    <Stack spacing={1}>
-                        {tripArrivals.map((a) => {
-                            const free = arrivalsFreeMap.get(a.uuid) || {};
-                            const entries = Object.entries(free);
-                            const isSelected = selectedArrival?.uuid === a.uuid;
-                            const isCanceled = a.sale_status === "CANCELED";
-                            return (
-                                <Paper
-                                    key={a.uuid}
-                                    elevation={0}
-                                    onClick={() => !isCanceled && setSelectedArrival(a)}
-                                    sx={{
-                                        p: 1.25,
-                                        cursor: isCanceled ? "default" : "pointer",
-                                        opacity: isCanceled ? 0.55 : 1,
-                                        border: "1px solid",
-                                        borderColor: isSelected ? "primary.main" : "divider",
-                                        bgcolor: isSelected ? "primary.50" : "background.paper",
-                                        "&:hover": !isCanceled && !isSelected ? { borderColor: "primary.light" } : {},
-                                        borderRadius: 1.5,
-                                        transition: "border-color .15s, background-color .15s",
-                                    }}
-                                >
-                                    <Stack direction="row" justifyContent="space-between" alignItems="center">
-                                        <Typography fontWeight={700} fontSize={14} noWrap>
-                                            {a.arrival_harbor_name}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, ml: 1 }}>
-                                            {a.actual_arrival || "—"}
-                                        </Typography>
-                                    </Stack>
-                                    {isCanceled && (
-                                        <Chip label="OTKAZANO" color="error" size="small" sx={{ mt: 0.75, height: 20, fontSize: 11 }} />
+                        }}>DANAS</Button>
+                        <TextField
+                            select
+                            label="Luka polaska"
+                            value={sales.filters.departure_harbor_id}
+                            onChange={(e) => {
+                                dispatch(setFilter({ path: "departure_harbor_id", value: e.target.value }));
+                                dispatch(setDeparture(null));
+                            }}
+                            sx={{ width: 220 }}
+                            disabled={!sales.filters.line_code}
+                        >
+                            <MenuItem value="">—</MenuItem>
+                            {harborsForLine.map((h) => (
+                                <MenuItem key={h.uuid || h.code} value={h.code}>{h.name}</MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            select
+                            label="Polazak"
+                            value={sales.filters.departure ? `${sales.filters.departure.timetable_uuid}-${sales.filters.departure.sequence}` : ""}
+                            onChange={(e) => {
+                                const dep = departures.find((d) => `${d.timetable_uuid}-${d.sequence}` === e.target.value) || null;
+                                dispatch(setDeparture(dep));
+                            }}
+                            sx={{ width: 240 }}
+                            disabled={departures.length === 0}
+                        >
+                            <MenuItem value="">—</MenuItem>
+                            {departures.map((d) => (
+                                <MenuItem key={`${d.timetable_uuid}-${d.sequence}`} value={`${d.timetable_uuid}-${d.sequence}`}>
+                                    {vrijemePolaska(d)} · smjer {d.direction}
+                                    {jePomaknut(d) && (
+                                        <Chip
+                                            size="small"
+                                            color="warning"
+                                            label={`pomaknut, po redu ${d.departure_time}`}
+                                            sx={{ ml: 1, height: 18, fontSize: 10, fontWeight: 700 }}
+                                        />
                                     )}
-                                    {!isCanceled && entries.length > 0 && (
-                                        <Box
-                                            sx={{
-                                                mt: 0.75,
-                                                display: "grid",
-                                                gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))",
-                                                gap: 0.5,
-                                            }}
-                                        >
-                                            {entries.map(([code, v]) => (
-                                                <Chip
-                                                    key={code}
-                                                    size="small"
-                                                    label={`${code} ${v.free}`}
-                                                    variant="outlined"
-                                                    color={v.free === 0 ? "error" : v.free <= 5 ? "warning" : "success"}
-                                                    sx={{
-                                                        height: 22,
-                                                        fontSize: 11,
-                                                        fontWeight: 700,
-                                                        "& .MuiChip-label": { px: 0.75 },
-                                                    }}
-                                                />
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </Stack>
+                </Box>
+
+                {/* STUPCI — visina do dna prozora, svaki stupac skrola sam. */}
+                <VisinaTablice min={460} sx={{ p: 2 }}>
+                    <Box
+                        sx={{
+                            height: "100%",
+                            display: "grid",
+                            gridTemplateColumns: "minmax(260px, 1.1fr) minmax(250px, 1fr) minmax(320px, 1.5fr) minmax(200px, 0.62fr)",
+                            gap: 2,
+                        }}
+                    >
+                        {/* ODREDIŠTA */}
+                        <StupacProdaje naslov="Odredišta">
+                            {!sales.filters.departure && (
+                                <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>Odaberi polazak.</Typography>
+                            )}
+                            {tripArrivals.map((a) => {
+                                const free = arrivalsFreeMap.get(a.uuid) || {};
+                                const entries = Object.entries(free);
+                                const isSelected = selectedArrival?.uuid === a.uuid;
+                                const isCanceled = a.sale_status === "CANCELED";
+                                return (
+                                    <Box
+                                        key={a.uuid}
+                                        onClick={() => !isCanceled && setSelectedArrival(a)}
+                                        sx={{
+                                            ...DESK.kartica,
+                                            my: 0.75,
+                                            p: 1,
+                                            cursor: isCanceled ? "default" : "pointer",
+                                            opacity: isCanceled ? 0.55 : 1,
+                                            ...(isSelected && {
+                                                borderWidth: 2,
+                                                borderColor: "primary.main",
+                                                bgcolor: "rgba(23, 91, 208, 0.14)",
+                                            }),
+                                            "&:hover": !isCanceled && !isSelected ? { borderColor: "primary.light" } : {},
+                                        }}
+                                    >
+                                        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                                            <Typography sx={{ fontWeight: isSelected ? 800 : 700, color: isSelected ? "primary.main" : "text.primary" }} noWrap>
+                                                {a.arrival_harbor_name}
+                                            </Typography>
+                                            <Typography sx={{ fontWeight: 700, flexShrink: 0 }}>{a.actual_arrival || "—"}</Typography>
+                                        </Stack>
+                                        {isCanceled && (
+                                            <Chip label="OTKAZANO" color="error" size="small" sx={{ mt: 0.75, height: 20, fontSize: 11 }} />
+                                        )}
+                                        {!isCanceled && entries.length > 0 && (
+                                            <Box sx={{ mt: 0.75, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: 0.5 }}>
+                                                {entries.map(([code, v]) => (
+                                                    <Chip
+                                                        key={code}
+                                                        size="small"
+                                                        label={`${code} ${v.free}`}
+                                                        variant="outlined"
+                                                        color={v.free === 0 ? "error" : v.free <= 5 ? "warning" : "success"}
+                                                        sx={{ height: 22, fontSize: 11, fontWeight: 700, bgcolor: "background.paper", "& .MuiChip-label": { px: 0.75 } }}
+                                                    />
+                                                ))}
+                                            </Box>
+                                        )}
+                                    </Box>
+                                );
+                            })}
+                        </StupacProdaje>
+
+                        {/* KARTE */}
+                        <StupacProdaje
+                            naslov="Karte"
+                            podnozje={pricesForArrival.length > 0 ? (
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    sx={{ height: 56, fontWeight: 800, borderRadius: 1 }}
+                                    onClick={handleAddToCart}
+                                    disabled={!Object.values(qtyByType).some((q) => q > 0)}
+                                >
+                                    DODAJ U KOŠARICU
+                                </Button>
+                            ) : null}
+                        >
+                            {!selectedArrival && (
+                                <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>Odaberi odredište.</Typography>
+                            )}
+                            {selectedArrival && pricesForArrival.length === 0 && (
+                                <Alert severity="warning" sx={{ mt: 1 }}>Nema cjenika za ovu relaciju.</Alert>
+                            )}
+                            {pricesForArrival.map((p) => {
+                                const q = qtyByType[p.ticket_type_uuid] || 0;
+                                const free = freeForTicketType(p.ticket_type_uuid);
+                                const atLimit = free != null && q >= free;
+                                const unmapped = !categoryByTicketType.get(p.ticket_type_uuid);
+                                return (
+                                    <Box key={p.uuid || p.id} sx={{ ...DESK.kartica, my: 0.75, p: 1.25 }}>
+                                        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                                            <Typography sx={{ fontWeight: 700 }}>{p.ticket_type_name}</Typography>
+                                            <Typography sx={{ fontWeight: 700, flexShrink: 0 }}>{Number(p.price || 0).toFixed(2)} EUR</Typography>
+                                        </Stack>
+                                        {unmapped ? (
+                                            <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>
+                                                Nije mapirano na kategoriju kapaciteta
+                                            </Typography>
+                                        ) : free != null ? (
+                                            <Typography
+                                                variant="caption"
+                                                color={free === 0 ? "error.main" : free <= 5 ? "warning.main" : "text.secondary"}
+                                                sx={{ display: "block", fontWeight: 600 }}
+                                            >
+                                                {free === 0 ? "RASPRODANO" : `${free} slobodno`}
+                                            </Typography>
+                                        ) : null}
+                                        <Stack direction="row" justifyContent="center" sx={{ mt: 1 }}>
+                                            <ButtonGroup>
+                                                <Button variant="outlined" color="error" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => bumpQty(p.ticket_type_uuid, -1)} disabled={q === 0}>
+                                                    <RemoveIcon />
+                                                </Button>
+                                                <Button variant="outlined" sx={{ height: 48, minWidth: 90, fontSize: "1.25rem", bgcolor: "background.paper", pointerEvents: "none" }}>{q}</Button>
+                                                <Button variant="outlined" color="success" sx={{ height: 48, minWidth: 56, bgcolor: "background.paper" }} onClick={() => bumpQty(p.ticket_type_uuid, 1)} disabled={atLimit}>
+                                                    <AddIcon />
+                                                </Button>
+                                            </ButtonGroup>
+                                        </Stack>
+                                    </Box>
+                                );
+                            })}
+                        </StupacProdaje>
+
+                        {/* KOŠARICA */}
+                        <StupacProdaje
+                            naslov="Košarica"
+                            podnozje={sales.cart.length > 0 ? (
+                                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                    <Button size="small" color="error" onClick={() => dispatch(clearCart())}>Isprazni</Button>
+                                    <Typography variant="h6" fontWeight={800}>UKUPNO {fmtEUR(cartTotal)}</Typography>
+                                </Stack>
+                            ) : null}
+                        >
+                            {sales.cart.length === 0 && (
+                                <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>Košarica je prazna.</Typography>
+                            )}
+                            {kosaricaPoRelaciji.map((g) => (
+                                <Box key={g.kljuc} sx={{ ...DESK.kartica, my: 1, p: 1.5 }}>
+                                    <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                                        <Typography sx={{ fontWeight: 700, textTransform: "uppercase" }} noWrap>
+                                            {g.route.departure_harbor_name} – {g.route.arrival_harbor_name}
+                                        </Typography>
+                                        <Typography sx={{ fontWeight: 700, flexShrink: 0 }}>{g.route.departure_planned}</Typography>
+                                    </Stack>
+                                    <Paper variant="outlined" sx={{ mt: 1, px: 1, py: 0.5, borderRadius: 1 }}>
+                                        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 44px 80px 90px 34px", columnGap: 1, alignItems: "center", fontSize: 14 }}>
+                                            <Typography variant="caption" color="text.secondary">tip karte</Typography>
+                                            <Typography variant="caption" color="text.secondary" align="right">kol</Typography>
+                                            <Typography variant="caption" color="text.secondary" align="right">cijena</Typography>
+                                            <Typography variant="caption" color="text.secondary" align="right">iznos</Typography>
+                                            <span />
+                                            {g.stavke.map((it) => (
+                                                <Box key={it.indeks} sx={{ display: "contents" }}>
+                                                    <Typography sx={{ fontSize: 14, wordBreak: "break-word" }}>{it.ticket_type_name}</Typography>
+                                                    <Typography sx={{ fontSize: 14 }} align="right">{it.qty}</Typography>
+                                                    <Typography sx={{ fontSize: 14 }} align="right">{Number(it.unit_price || 0).toFixed(2)}</Typography>
+                                                    <Typography sx={{ fontSize: 14, fontWeight: 700 }} align="right">{(Number(it.qty || 0) * Number(it.unit_price || 0)).toFixed(2)}</Typography>
+                                                    <IconButton size="small" color="error" onClick={() => dispatch(removeCartItem(it.indeks))}>
+                                                        <DeleteIcon fontSize="small" />
+                                                    </IconButton>
+                                                </Box>
                                             ))}
                                         </Box>
-                                    )}
-                                </Paper>
-                            );
-                        })}
-                    </Stack>
-                </Paper>
+                                    </Paper>
+                                </Box>
+                            ))}
+                        </StupacProdaje>
 
-                <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, minHeight: 420 }}>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Tipovi karata</Typography>
-                    {!selectedArrival && <Typography variant="body2" color="text.secondary">Odaberi destinaciju.</Typography>}
-                    {selectedArrival && pricesForArrival.length === 0 && (
-                        <Alert severity="warning">Nema cjenika za ovu relaciju.</Alert>
-                    )}
-                    <Stack spacing={1}>
-                        {pricesForArrival.map((p) => {
-                            const q = qtyByType[p.ticket_type_uuid] || 0;
-                            const free = freeForTicketType(p.ticket_type_uuid);
-                            const atLimit = free != null && q >= free;
-                            const unmapped = !categoryByTicketType.get(p.ticket_type_uuid);
-                            return (
-                                <Paper key={p.uuid || p.id} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
-                                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
-                                        <Typography fontWeight={600}>{p.ticket_type_name}</Typography>
-                                        <Typography>{fmtEUR(p.price)}</Typography>
-                                    </Stack>
-                                    {unmapped ? (
-                                        <Typography variant="caption" color="warning.main" sx={{ display: "block", mb: 1 }}>
-                                            Nije mapirano na kategoriju kapaciteta
-                                        </Typography>
-                                    ) : free != null ? (
-                                        <Typography
-                                            variant="caption"
-                                            color={free === 0 ? "error.main" : free <= 5 ? "warning.main" : "text.secondary"}
-                                            sx={{ display: "block", mb: 1, fontWeight: 600 }}
-                                        >
-                                            {free === 0 ? "RASPRODANO" : `${free} slobodno`}
-                                        </Typography>
-                                    ) : null}
-                                    <ButtonGroup size="small" fullWidth>
-                                        <Button color="error" onClick={() => bumpQty(p.ticket_type_uuid, -1)} disabled={q === 0}>
-                                            <RemoveIcon fontSize="small" />
-                                        </Button>
-                                        <Button sx={{ minWidth: 60 }}>{q}</Button>
-                                        <Button color="success" onClick={() => bumpQty(p.ticket_type_uuid, 1)} disabled={atLimit}>
-                                            <AddIcon fontSize="small" />
-                                        </Button>
-                                    </ButtonGroup>
-                                </Paper>
-                            );
-                        })}
-                    </Stack>
-                    {pricesForArrival.length > 0 && (
+                        {/* PLAĆANJE */}
+                        <StupacProdaje naslov="Plaćanje">
+                            <Stack spacing={1} sx={{ mt: 0.5 }}>
+                                <TextField
+                                    select
+                                    label="Naplatni uređaj (URED)"
+                                    value={sales.selectedTerminal}
+                                    onChange={(e) => dispatch(setTerminal(e.target.value))}
+                                    fullWidth
+                                    required
+                                    sx={{ bgcolor: "background.paper" }}
+                                    helperText={!officeDevices.length ? "Nema uređaja u poslovnom prostoru tipa URED" : ""}
+                                >
+                                    {officeDevices.map((bd) => (
+                                        <MenuItem key={bd.uuid} value={bd.uuid}>
+                                            {bd.name}{bd.fiscal_mark ? ` · ${bd.fiscal_mark}` : ""}
+                                        </MenuItem>
+                                    ))}
+                                </TextField>
+                                <Button
+                                    variant="contained"
+                                    color={imaKupca ? "success" : "primary"}
+                                    startIcon={<ReceiptLongIcon />}
+                                    sx={DESK.velikiGumb}
+                                    onClick={() => setBuyerOpen(true)}
+                                >
+                                    R1 RAČUN
+                                </Button>
+                                {!sales.selectedTerminal && (
+                                    <Typography variant="caption" color="text.secondary" align="center">
+                                        Odaberi naplatni uređaj — sredstva plaćanja su po uređaju.
+                                    </Typography>
+                                )}
+                                {paymentMethods.map((pm) => (
+                                    <Button
+                                        key={pm.uuid}
+                                        variant="contained"
+                                        color={sales.selectedPaymentMethod === pm.uuid ? "success" : "primary"}
+                                        startIcon={String(pm.payment_type_acr || "").toUpperCase() === "K" ? <CreditCardIcon /> : <EuroIcon />}
+                                        sx={DESK.velikiGumb}
+                                        onClick={() => dispatch(setPaymentMethod(pm.uuid))}
+                                    >
+                                        {pm.name}
+                                    </Button>
+                                ))}
+                            </Stack>
+                        </StupacProdaje>
+                    </Box>
+                </VisinaTablice>
+
+                {/* DONJA TRAKA — radnje lijevo, kupac u sredini, izdavanje desno */}
+                <Box sx={{ px: 2, py: 1.5, bgcolor: "background.paper", borderTop: 1, borderColor: "divider" }}>
+                    <Box sx={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 2, alignItems: "center" }}>
                         <Button
                             variant="contained"
-                            fullWidth
-                            sx={{ mt: 2 }}
-                            onClick={handleAddToCart}
-                            disabled={!Object.values(qtyByType).some((q) => q > 0)}
+                            startIcon={<ReceiptLongIcon />}
+                            onClick={openMySales}
+                            disabled={!operatorUuid}
+                            sx={{ height: 72, px: 3, fontSize: "1.1rem", fontWeight: 800, borderRadius: 1 }}
                         >
-                            Dodaj u košaricu
+                            MOJA PRODAJA
                         </Button>
-                    )}
-                </Paper>
-
-                <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, minHeight: 420 }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                        <Typography variant="subtitle2">Košarica</Typography>
-                        {sales.cart.length > 0 && (
-                            <Button size="small" color="error" onClick={() => dispatch(clearCart())}>Isprazni</Button>
-                        )}
-                    </Stack>
-                    {sales.cart.length === 0 && (
-                        <Typography variant="body2" color="text.secondary">Prazna.</Typography>
-                    )}
-                    <Stack spacing={0.75}>
-                        {sales.cart.map((it, i) => (
-                            <Paper key={i} variant="outlined" sx={{ p: 1, borderRadius: 1.5 }}>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                    <Box sx={{ flex: 1 }}>
-                                        <Typography variant="body2" fontWeight={600} noWrap>
-                                            {it.ticket_type_name} × {it.qty}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" noWrap>
-                                            {it.route.departure_harbor_name} → {it.route.arrival_harbor_name} · {it.route.departure_planned}
-                                        </Typography>
-                                    </Box>
-                                    <Typography fontWeight={700}>{fmtEUR(it.qty * it.unit_price)}</Typography>
-                                    <IconButton size="small" color="error" onClick={() => dispatch(removeCartItem(i))}>
-                                        <DeleteIcon fontSize="small" />
-                                    </IconButton>
-                                </Stack>
-                            </Paper>
-                        ))}
-                    </Stack>
-                    {sales.cart.length > 0 && (
-                        <>
-                            <Divider sx={{ my: 1.5 }} />
-                            <Stack direction="row" justifyContent="space-between">
-                                <Typography variant="h6">UKUPNO</Typography>
-                                <Typography variant="h6" fontWeight={800}>{fmtEUR(cartTotal)}</Typography>
-                            </Stack>
-                        </>
-                    )}
-                </Paper>
-            </Box>
-
-            {/* BOTTOM BAR */}
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-                <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.4fr auto", gap: 2, alignItems: "center" }}>
-                    <TextField
-                        select
-                        label="Naplatni uređaj (URED)"
-                        value={sales.selectedTerminal}
-                        onChange={(e) => dispatch(setTerminal(e.target.value))}
-                        fullWidth
-                        required
-                        helperText={!officeDevices.length ? "Nema uređaja u poslovnom prostoru tipa URED" : ""}
-                    >
-                        {officeDevices.map((bd) => (
-                            <MenuItem key={bd.uuid} value={bd.uuid}>
-                                {bd.name}{bd.fiscal_mark ? ` · ${bd.fiscal_mark}` : ""}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    <TextField
-                        select
-                        label="Sredstvo plaćanja"
-                        value={sales.selectedPaymentMethod}
-                        onChange={(e) => dispatch(setPaymentMethod(e.target.value))}
-                        fullWidth
-                        required
-                        disabled={!sales.selectedTerminal || !paymentMethods.length}
-                    >
-                        {paymentMethods.map((pm) => (
-                            <MenuItem key={pm.uuid} value={pm.uuid}>{pm.name}</MenuItem>
-                        ))}
-                    </TextField>
-                    <Box sx={{ borderLeft: "3px solid", borderColor: "divider", pl: 2 }}>
-                        <Stack direction="row" alignItems="center" justifyContent="space-between">
-                            <Typography variant="caption" color="text.secondary">KUPAC (opcionalno)</Typography>
-                            <Button size="small" startIcon={<PersonIcon />} onClick={() => setBuyerOpen(true)}>
-                                {sales.buyer.buyer_oib || sales.buyer.buyer_name ? "Uredi" : "Dodaj R1"}
-                            </Button>
-                        </Stack>
-                        {(sales.buyer.buyer_company_name || sales.buyer.buyer_name) ? (
-                            <>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                    <Typography variant="body2" fontWeight={700}>
-                                        {sales.buyer.buyer_company_name || sales.buyer.buyer_name}
-                                    </Typography>
-                                    {sales.buyer.f2_required && (
-                                        <Chip label="F2" size="small" color="primary" sx={{ height: 18, fontWeight: 700 }} />
-                                    )}
-                                </Stack>
-                                {sales.buyer.buyer_oib && (
-                                    <Typography variant="caption" color="text.secondary">OIB: {sales.buyer.buyer_oib}</Typography>
+                        <Box sx={{ ...DESK.kartica, px: 2, py: 1, minHeight: 72, display: "flex", alignItems: "center", gap: 2 }}>
+                            <PersonIcon color={imaKupca ? "primary" : "disabled"} />
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                {imaKupca ? (
+                                    <>
+                                        <Stack direction="row" alignItems="center" spacing={1}>
+                                            <Typography fontWeight={700} noWrap>
+                                                {sales.buyer.buyer_company_name || sales.buyer.buyer_name}
+                                            </Typography>
+                                            <Chip label={sales.buyer.f2_required ? "F2 — e-račun" : "R1"} size="small" color="primary" sx={{ height: 20, fontWeight: 700 }} />
+                                        </Stack>
+                                        {sales.buyer.buyer_oib && (
+                                            <Typography variant="body2" color="text.secondary" noWrap>OIB: {sales.buyer.buyer_oib}</Typography>
+                                        )}
+                                    </>
+                                ) : (
+                                    <Typography color="text.secondary">Kupac nije odabran — račun ide bez R1 podataka.</Typography>
                                 )}
-                            </>
-                        ) : (
-                            <Typography variant="body2" color="text.secondary">—</Typography>
-                        )}
+                            </Box>
+                            <Button size="small" onClick={() => setBuyerOpen(true)}>{imaKupca ? "Uredi" : "Dodaj R1"}</Button>
+                        </Box>
+                        <Button
+                            variant="contained"
+                            color={canIssue ? "success" : "primary"}
+                            disabled={!canIssue}
+                            onClick={handleIssue}
+                            sx={{ minWidth: 320, height: 72, fontSize: "1.6rem", fontWeight: 800, borderRadius: 1 }}
+                        >
+                            IZDAJ / {cartTotal.toFixed(2)} EUR
+                        </Button>
                     </Box>
-                    <Button
-                        variant="contained"
-                        size="large"
-                        color="success"
-                        disabled={!canIssue}
-                        onClick={handleIssue}
-                        sx={{ minWidth: 220, height: 72, fontSize: 18, fontWeight: 800 }}
-                    >
-                        Izdaj račun · {fmtEUR(cartTotal)}
-                    </Button>
+                    {sales.error && <Alert severity="error" sx={{ mt: 2 }}>{sales.error}</Alert>}
                 </Box>
-                {sales.error && <Alert severity="error" sx={{ mt: 2 }}>{sales.error}</Alert>}
             </Paper>
 
             {/* BUYER EDIT DIALOG */}
