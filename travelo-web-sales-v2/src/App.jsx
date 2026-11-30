@@ -434,6 +434,12 @@ export default function App() {
                           <strong>{T(p.ticket_type_name)}</strong>
                           {p.description && <details><summary aria-label={T('Informacije o karti')}>ⓘ</summary><p>{p.description}</p></details>}
                           <p>{money(p.price)}</p>
+                          {Number(p.anchor_price) > 0 && (
+                            <p className="anchor-price">
+                              {T('Sidrena cijena')}: {money(p.anchor_price)}
+                              {p.anchor_price_date && <> ({fmt(String(p.anchor_price_date).slice(0, 10))})</>}
+                            </p>
+                          )}
                         </div>
                         <div className="counter-controls">
                           <button disabled={!qty} aria-label={T('Smanji') + ' ' + T(p.ticket_type_name)} onClick={() => setCount(p.ticket_type_uuid, qty - 1)}>−</button>

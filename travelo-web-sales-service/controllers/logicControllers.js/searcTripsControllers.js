@@ -146,6 +146,8 @@ const searchTripsController = async(req,res)=>{
                 vat_base:pricesForTicketTypeDataReverse.vat_base,
                 vat:pricesForTicketTypeDataReverse.vat_amount,
                 harbor_tax:pricesForTicketTypeDataReverse.port_tax,
+                anchor_price:pricesForTicketTypeDataReverse.anchor_price ?? null,
+                anchor_price_date:pricesForTicketTypeDataReverse.anchor_price_date ?? null,
                 description:pricesForTicketTypeDataReverse.ticket_type_description,
               }
               pricesForTrip = [...pricesForTrip, pricesToAdd]
@@ -160,6 +162,8 @@ const searchTripsController = async(req,res)=>{
                 vat_base:pricesForTicketTypeData.vat_base,
                 vat:pricesForTicketTypeData.vat_amount,
                 harbor_tax:pricesForTicketTypeData.port_tax,
+                anchor_price:pricesForTicketTypeData.anchor_price ?? null,
+                anchor_price_date:pricesForTicketTypeData.anchor_price_date ?? null,
                 description:pricesForTicketTypeData.ticket_type_description,
               }
               pricesForTrip = [...pricesForTrip, pricesToAdd]
@@ -316,6 +320,8 @@ const searchWebPageTripsController = async(req,res)=>{
                 vat_base:pricesForTicketTypeDataReverse.vat_base,
                 vat:pricesForTicketTypeDataReverse.vat_amount,
                 harbor_tax:pricesForTicketTypeDataReverse.port_tax,
+                anchor_price:pricesForTicketTypeDataReverse.anchor_price ?? null,
+                anchor_price_date:pricesForTicketTypeDataReverse.anchor_price_date ?? null,
                 description:pricesForTicketTypeDataReverse.ticket_type_description,
               }
               pricesForTrip = [...pricesForTrip, pricesToAdd]
@@ -330,6 +336,8 @@ const searchWebPageTripsController = async(req,res)=>{
                 vat_base:pricesForTicketTypeData.vat_base,
                 vat:pricesForTicketTypeData.vat_amount,
                 harbor_tax:pricesForTicketTypeData.port_tax,
+                anchor_price:pricesForTicketTypeData.anchor_price ?? null,
+                anchor_price_date:pricesForTicketTypeData.anchor_price_date ?? null,
                 description:pricesForTicketTypeData.ticket_type_description,
               }
               pricesForTrip = [...pricesForTrip, pricesToAdd]
