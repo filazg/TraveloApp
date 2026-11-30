@@ -263,6 +263,33 @@ export default function ChannelSettingsPage({ channel, title, subtitle, hint, sh
                     />
                 </Stack>
 
+                {channel === "web" && (
+                    <>
+                        <Divider sx={{ my: 3 }} />
+                        <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Prikaz na web prodaji</Typography>
+                        <Stack spacing={2}>
+                            <TextField
+                                fullWidth
+                                label="Naziv sidrene cijene"
+                                value={form.anchor_price_label || ""}
+                                onChange={(e) => set({ anchor_price_label: e.target.value })}
+                                placeholder="Sidrena cijena"
+                                helperText="Tekst uz sidrenu cijenu kod odabira karata. Prazno = „Sidrena cijena“"
+                                inputProps={{ maxLength: 120 }}
+                            />
+                            <TextField
+                                fullWidth
+                                label="Naziv sidrene cijene (engleski)"
+                                value={form.anchor_price_label_en || ""}
+                                onChange={(e) => set({ anchor_price_label_en: e.target.value })}
+                                placeholder="Anchor price"
+                                helperText="Prikazuje se kad kupac odabere engleski. Prazno = „Anchor price“"
+                                inputProps={{ maxLength: 120 }}
+                            />
+                        </Stack>
+                    </>
+                )}
+
                 <Stack direction="row" justifyContent="flex-end" sx={{ mt: 3 }}>
                     <Button
                         variant="contained"

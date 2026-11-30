@@ -47,6 +47,17 @@ const request = async (path, { method = 'GET', body } = {}) => {
   return json;
 };
 
+// Nazivi za prikaz iz portala (Administracija → Web prodaja). Greška nije
+// razlog da stranica stane — tada vrijede zadani tekstovi.
+export const getDisplaySettings = async () => {
+  try {
+    const json = await request('display_settings');
+    return json?.data?.display_settings || {};
+  } catch {
+    return {};
+  }
+};
+
 export const getHarbors = async () => {
   const json = await request('harbors');
   return (json?.data?.harbors || []).filter((h) => h.is_active !== false);

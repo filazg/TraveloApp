@@ -19,6 +19,8 @@ const emptySettings = (channel) => ({
     invoice_header: null,
     invoice_footer: null,
     cost_center: null,
+    anchor_price_label: null,
+    anchor_price_label_en: null,
     is_active: false,
 });
 
@@ -79,6 +81,8 @@ const upsertChannelSettingDataController = async (req, res) => {
             invoice_header: data.invoice_header || null,
             invoice_footer: data.invoice_footer || null,
             cost_center: data.cost_center || null,
+            anchor_price_label: String(data.anchor_price_label || "").trim() || null,
+            anchor_price_label_en: String(data.anchor_price_label_en || "").trim() || null,
             is_active: data.is_active !== false && data.is_active !== "false",
         };
 

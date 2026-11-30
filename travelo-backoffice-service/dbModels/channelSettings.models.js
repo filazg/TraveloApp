@@ -76,6 +76,17 @@ module.exports = (sequelize) => {
                 type: DataTypes.STRING,
                 allowNull: true
             },
+            // Kako se na web prodaji naziva sidrena (bazna) cijena uz cijenu
+            // karte. Prazno = zadani tekst web prodaje ("Sidrena cijena" /
+            // "Anchor price"). Vrijedi samo za kanal web.
+            anchor_price_label: {
+                type: DataTypes.STRING,
+                allowNull: true
+            },
+            anchor_price_label_en: {
+                type: DataTypes.STRING,
+                allowNull: true
+            },
             is_active: {
                 type: DataTypes.BOOLEAN,
                 allowNull: false,

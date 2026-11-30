@@ -11,6 +11,7 @@ const { ticketsPdfProxyController } = require('../controllers/logicControllers.j
 const { monriWebhookController, simulatePaymentController, monriBrowserRedirectController, monriBrowserRedirectV2Controller } = require('../controllers/logicControllers.js/monriWebhookController');
 const { invoicePdfProxyController } = require('../controllers/logicControllers.js/invoicePdfProxyController');
 const { getCountriesController } = require('../controllers/dataControllers/countriesControllers');
+const { getDisplaySettingsController } = require('../controllers/dataControllers/displaySettingsControllers');
 const { cancelRoutesBatchController, rescheduleRoutesBatchController } = require('../controllers/dataControllers/routesController');
 const { checkIslandCardController } = require('../controllers/logicControllers.js/checkIslandCardController');
 const { sudregLookupHandler } = require('../controllers/coreServiceControllers/sudregControllers');
@@ -149,6 +150,11 @@ router
 router
     .route('/countries')
     .get(webPublicLimiter, getCountriesController)
+
+// Nazivi za prikaz na web prodaji (npr. sidrena cijena) iz portala.
+router
+    .route('/display_settings')
+    .get(webPublicLimiter, getDisplaySettingsController)
 
 router
     .route('/search_trips')

@@ -8,7 +8,7 @@ import {
   newDraft, returnDraft, canReturn, total, cartTotal, removeTicket, todayISO, tripTimes, tripDuration, stopsText, disembarkationNote, harborNotes,
   regularPrices, islandPrice, hasPayingTicket, countsForTrip, orderData, validOib, MAX_PER_TYPE, HOLD_SECONDS,
 } from './cart.js';
-import { getHarbors, searchTrips, confirmOrder, sudregLookup } from './api.js';
+import { getHarbors, searchTrips, confirmOrder, sudregLookup, getDisplaySettings } from './api.js';
 import { translate } from './translations.js';
 import mastercardLogo from './assets/cards/mastercard.png';
 import maestroLogo from './assets/cards/maestro.png';
@@ -94,6 +94,12 @@ export default function App() {
   const money = (n) => Number(n || 0).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
   const parent = cart.find((t) => t.id === draft.parentId);
   const minimum = parent && parent.date > todayISO() ? parent.date : todayISO();
+
+  // Naziv sidrene cijene zadaje se u portalu; prazno = zadani prijevod.
+  const [display, setDisplay] = useState({});
+  useEffect(() => { getDisplaySettings().then(setDisplay); }, []);
+  const anchorLabel = (language === 'en' ? display.anchor_price_label_en : display.anchor_price_label)
+    || T('Sidrena cijena');
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -436,7 +442,7 @@ export default function App() {
                           <p>{money(p.price)}</p>
                           {Number(p.anchor_price) > 0 && (
                             <p className="anchor-price">
-                              {T('Sidrena cijena')}: {money(p.anchor_price)}
+                              {anchorLabel}: {money(p.anchor_price)}
                               {p.anchor_price_date && <> ({fmt(String(p.anchor_price_date).slice(0, 10))})</>}
                             </p>
                           )}
