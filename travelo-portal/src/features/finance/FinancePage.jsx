@@ -61,7 +61,7 @@ function TileCard({ icon: Icon, title, subtitle, enabled, onClick }) {
                     </Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Stack direction="row" alignItems="center" spacing={1}>
-                            <Typography fontWeight={700} fontSize={15} noWrap>
+                            <Typography fontWeight={700} fontSize={15} noWrap sx={{ textTransform: "uppercase" }}>
                                 {title}
                             </Typography>
                             {!enabled && (

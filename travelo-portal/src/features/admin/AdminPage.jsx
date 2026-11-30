@@ -59,7 +59,7 @@ function TileCard({ icon: Icon, title, subtitle, onClick }) {
                         <Icon sx={{ color: ACCENT, fontSize: 28 }} />
                     </Box>
                     <Box sx={{ minWidth: 0 }}>
-                        <Typography fontWeight={700} fontSize={15} noWrap>{title}</Typography>
+                        <Typography fontWeight={700} fontSize={15} noWrap sx={{ textTransform: "uppercase" }}>{title}</Typography>
                         {subtitle && (
                             <Typography variant="caption" color="text.secondary" noWrap>{subtitle}</Typography>
                         )}

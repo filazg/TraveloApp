@@ -53,6 +53,11 @@ import DownloadIcon from "@mui/icons-material/Download";
 // Modul KONTROLA
 import VerifiedIcon from "@mui/icons-material/Verified";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import PercentIcon from "@mui/icons-material/Percent";
+import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
+import CreditCardOffIcon from "@mui/icons-material/CreditCardOff";
+import CloudOffIcon from "@mui/icons-material/CloudOff";
+import RemoveShoppingCartIcon from "@mui/icons-material/RemoveShoppingCart";
 
 export const iconsMap = {
   Verified: VerifiedIcon,
@@ -74,6 +79,11 @@ export const iconsMap = {
   Assignment: AssignmentIcon,
   ConfirmationNumber: ConfirmationNumberIcon,
   HowToReg: HowToRegIcon,
+  Percent: PercentIcon,
+  VerifiedUser: VerifiedUserIcon,
+  CreditCardOff: CreditCardOffIcon,
+  CloudOff: CloudOffIcon,
+  RemoveShoppingCart: RemoveShoppingCartIcon,
   ReceiptLong: ReceiptLongIcon,
   Inventory2: Inventory2Icon,
   Sell: SellIcon,

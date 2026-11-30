@@ -80,6 +80,19 @@
               },
               "path": "/backoffice/users",
               "icon": "Group"
+            },
+            {
+              "key": "PARTNERS",
+              "label": {
+                "hr": "Partneri",
+                "en": "Partners"
+              },
+              "subtitle": {
+                "hr": "Partneri",
+                "en": "Partners"
+              },
+              "path": "/backoffice/partners",
+              "icon": "Handshake"
             }
           ]
         },
@@ -104,17 +117,17 @@
               "icon": "Payments"
             },
             {
-              "key": "PARTNERS",
+              "key": "STORNO_PERCENTAGES",
               "label": {
-                "hr": "Partneri",
-                "en": "Partners"
+                "hr": "Postotci storniranja",
+                "en": "Cancellation percentages"
               },
               "subtitle": {
-                "hr": "Partneri",
-                "en": "Partners"
+                "hr": "Postotci povrata pri stornu",
+                "en": "Refund percentages on cancellation"
               },
-              "path": "/backoffice/partners",
-              "icon": "Handshake"
+              "path": "/backoffice/storno_percentages",
+              "icon": "Percent"
             },
             {
               "key": "ADDRESSBOOK",
@@ -154,7 +167,16 @@
               },
               "path": "/backoffice/countries",
               "icon": "Public"
-            },
+            }
+          ]
+        },
+        {
+          "label": {
+            "hr": "Prodajni kanali",
+            "en": "Sales channels"
+          },
+          "icon": "Storefront",
+          "items": [
             {
               "label": {
                 "hr": "Web prodaja",
@@ -252,6 +274,41 @@
               "icon": "Percent"
             },
             {
+              "key": "PAYMENT_ORDERS",
+              "label": {
+                "hr": "Platni nalozi",
+                "en": "Payment orders"
+              },
+              "subtitle": {
+                "hr": "Povrati na račun i karticu",
+                "en": "Refunds to account and card"
+              },
+              "path": "/finance/payment_orders",
+              "icon": "AccountBalance"
+            },
+            {
+              "key": "ACCOUNTS",
+              "label": {
+                "hr": "Konta",
+                "en": "Chart of accounts"
+              },
+              "subtitle": {
+                "hr": "Šifarnik i mapiranja",
+                "en": "Accounts mapping"
+              },
+              "path": "/finance/accounts",
+              "icon": "AccountTree"
+            }
+          ]
+        },
+        {
+          "label": {
+            "hr": "Prodaja",
+            "en": "Sales"
+          },
+          "icon": "ConfirmationNumber",
+          "items": [
+            {
               "key": "TICKETS_OVERVIEW",
               "label": {
                 "hr": "Pregled karata",
@@ -279,28 +336,6 @@
               "hidden": true
             },
             {
-              "key": "PAYMENT_ORDERS",
-              "label": {
-                "hr": "Platni nalozi",
-                "en": "Payment orders"
-              },
-              "subtitle": {
-                "hr": "Povrati na račun i karticu",
-                "en": "Refunds to account and card"
-              },
-              "path": "/finance/payment_orders",
-              "icon": "AccountBalance"
-            }
-          ]
-        },
-        {
-          "label": {
-            "hr": "Izvještaji",
-            "en": "Reports"
-          },
-          "icon": "Assessment",
-          "items": [
-            {
               "key": "SHIFTS",
               "label": {
                 "hr": "Smjene",
@@ -312,20 +347,16 @@
               },
               "path": "/finance/shifts",
               "icon": "AccessTime"
-            },
-            {
-              "key": "ACCOUNTS",
-              "label": {
-                "hr": "Konta",
-                "en": "Chart of accounts"
-              },
-              "subtitle": {
-                "hr": "Šifarnik i mapiranja",
-                "en": "Accounts mapping"
-              },
-              "path": "/finance/accounts",
-              "icon": "AccountTree"
-            },
+            }
+          ]
+        },
+        {
+          "label": {
+            "hr": "Izvještaji",
+            "en": "Reports"
+          },
+          "icon": "Assessment",
+          "items": [
             {
               "key": "REPORTS",
               "label": {
@@ -460,10 +491,71 @@
       "groups": [
         {
           "label": {
-            "hr": "Brodski prijevoz",
-            "en": "Boat transport"
+            "hr": "Upravljanje prodajom",
+            "en": "Sales management"
           },
-          "icon": "DirectionsBoat",
+          "icon": "PendingActions",
+          "items": [
+            {
+              "key": "BOAT_TIMETABLES",
+              "label": {
+                "hr": "Plovidbeni redovi",
+                "en": "Timetables"
+              },
+              "subtitle": {
+                "hr": "Vozni redovi",
+                "en": "Timetables"
+              },
+              "path": "/boat/timetables",
+              "icon": "PendingActions"
+            },
+            {
+              "key": "NOTICES",
+              "label": {
+                "hr": "Obavijesti",
+                "en": "Notices"
+              },
+              "subtitle": {
+                "hr": "Obavijesti na web stranici",
+                "en": "Notices on the website"
+              },
+              "path": "/boat/notices",
+              "icon": "Campaign"
+            },
+            {
+              "key": "BOAT_TICKET_TEMPLATES",
+              "label": {
+                "hr": "Predlošci karata",
+                "en": "Ticket templates"
+              },
+              "subtitle": {
+                "hr": "Izgled PDF karte po kanalu",
+                "en": "Ticket PDF layout per channel"
+              },
+              "path": "/boat/ticket_templates",
+              "icon": "Assignment"
+            },
+            {
+              "key": "SEOP",
+              "label": {
+                "hr": "Integracije — AKD",
+                "en": "Integrations — AKD"
+              },
+              "subtitle": {
+                "hr": "SEOP i MOSI",
+                "en": "SEOP and MOSI"
+              },
+              "path": "/boat/seop",
+              "icon": "VerifiedUser"
+            }
+          ]
+        },
+        {
+          "label": {
+            "hr": "Šifarnici",
+            "en": "Code lists"
+          },
+          "icon": "AccountTree",
           "items": [
             {
               "key": "BOAT_LINES",
@@ -477,19 +569,6 @@
               },
               "path": "/boat/lines",
               "icon": "Route"
-            },
-            {
-              "key": "BOAT_TIMETABLES",
-              "label": {
-                "hr": "Plovidbeni redovi",
-                "en": "Timetables"
-              },
-              "subtitle": {
-                "hr": "Vozni redovi",
-                "en": "Timetables"
-              },
-              "path": "/boat/timetables",
-              "icon": "PendingActions"
             },
             {
               "key": "BOAT_BOATS",
@@ -542,19 +621,6 @@
               },
               "path": "/boat/regions",
               "icon": "Anchor"
-            },
-            {
-              "key": "BOAT_TICKET_TEMPLATES",
-              "label": {
-                "hr": "Predlošci",
-                "en": "Templates"
-              },
-              "subtitle": {
-                "hr": "Izgled PDF karte po kanalu",
-                "en": "Ticket PDF layout per channel"
-              },
-              "path": "/boat/ticket_templates",
-              "icon": "Assignment"
             }
           ]
         }
@@ -609,18 +675,33 @@
       "services": [],
       "groups": [
         {
-          "label": { "hr": "Dispečer", "en": "Dispatcher" },
+          "label": {
+            "hr": "Dispečer",
+            "en": "Dispatcher"
+          },
           "icon": "SupportAgent",
           "items": [
             {
-              "label": { "hr": "Pregled polazaka", "en": "Sailings overview" },
-              "subtitle": { "hr": "Pregled polazaka", "en": "Sailings overview" },
+              "label": {
+                "hr": "Pregled polazaka",
+                "en": "Sailings overview"
+              },
+              "subtitle": {
+                "hr": "Pregled polazaka",
+                "en": "Sailings overview"
+              },
               "path": "/dispatcher",
               "icon": "SupportAgent"
             },
             {
-              "label": { "hr": "Obavijesti", "en": "Notices" },
-              "subtitle": { "hr": "Obavijesti na web stranici", "en": "Website notices" },
+              "label": {
+                "hr": "Obavijesti",
+                "en": "Notices"
+              },
+              "subtitle": {
+                "hr": "Obavijesti na web stranici",
+                "en": "Website notices"
+              },
               "path": "/dispatcher/notices",
               "icon": "Campaign"
             }
@@ -652,18 +733,33 @@
       "services": [],
       "groups": [
         {
-          "label": { "hr": "Kapetan", "en": "Captain" },
+          "label": {
+            "hr": "Kapetan",
+            "en": "Captain"
+          },
           "icon": "Sailing",
           "items": [
             {
-              "label": { "hr": "Plovidbe", "en": "Sailings" },
-              "subtitle": { "hr": "Plovidbe", "en": "Sailings" },
+              "label": {
+                "hr": "Plovidbe",
+                "en": "Sailings"
+              },
+              "subtitle": {
+                "hr": "Plovidbe",
+                "en": "Sailings"
+              },
               "path": "/sailing",
               "icon": "Sailing"
             },
             {
-              "label": { "hr": "Obavijesti", "en": "Notices" },
-              "subtitle": { "hr": "Obavijesti na web stranici", "en": "Website notices" },
+              "label": {
+                "hr": "Obavijesti",
+                "en": "Notices"
+              },
+              "subtitle": {
+                "hr": "Obavijesti na web stranici",
+                "en": "Website notices"
+              },
               "path": "/sailing/notices",
               "icon": "Campaign"
             }
@@ -746,7 +842,7 @@
             "hr": "Kontrola karata",
             "en": "Ticket control"
           },
-          "icon": "Verified",
+          "icon": "ConfirmationNumber",
           "items": [
             {
               "key": "TICKET_COPY_CONTROL",
@@ -760,6 +856,67 @@
               },
               "path": "/kontrola/kopije_karata",
               "icon": "ContentCopy"
+            },
+            {
+              "key": "GRESKE_POVLASTENIH",
+              "label": {
+                "hr": "Greške s povlaštenim karticama",
+                "en": "Island card errors"
+              },
+              "subtitle": {
+                "hr": "Otočne izdane bez provjere iskaznice",
+                "en": "Island tickets issued without card check"
+              },
+              "path": "/kontrola/greske_povlastenih",
+              "icon": "CreditCardOff"
+            },
+            {
+              "key": "OFFLINE_PRODAJA",
+              "label": {
+                "hr": "Offline prodaja",
+                "en": "Offline sales"
+              },
+              "subtitle": {
+                "hr": "Povlaštene karte prodane bez veze sa SEOP-om",
+                "en": "Discounted tickets sold without SEOP connection"
+              },
+              "path": "/kontrola/offline_prodaja",
+              "icon": "CloudOff"
+            },
+            {
+              "key": "STORNIRANJE",
+              "label": {
+                "hr": "Storniranje",
+                "en": "Cancellations"
+              },
+              "subtitle": {
+                "hr": "Storna karata po vremenu od polaska i validirane",
+                "en": "Cancellations by time to departure and validated"
+              },
+              "path": "/kontrola/storniranje",
+              "icon": "RemoveShoppingCart"
+            }
+          ]
+        },
+        {
+          "label": {
+            "hr": "Fiskalizacija",
+            "en": "Fiscalisation"
+          },
+          "icon": "ReceiptLong",
+          "items": [
+            {
+              "key": "F2_GRESKE",
+              "label": {
+                "hr": "F2 greške",
+                "en": "F2 errors"
+              },
+              "subtitle": {
+                "hr": "Računi koje YesCor nije primio ili fiskalizirao",
+                "en": "Invoices YesCor did not receive or fiscalise"
+              },
+              "path": "/kontrola/f2_greske",
+              "icon": "ReceiptLong"
             }
           ]
         }
