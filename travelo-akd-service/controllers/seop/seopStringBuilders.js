@@ -60,10 +60,10 @@ const prodajaPpkTekst = (b) => spoji([
     asStr(b.brodarOIB),
 ]);
 
-// Prodaja OPK: otIsOzn, oznLuke1, oznLuke2, brLinije, datIzd, datPut,
+// Prodaja OPK: kartaOzn, oznLuke1, oznLuke2, brLinije, datIzd, datPut,
 // redovCijenaEUR, namjena, zkb, visestruka, masa, oznPristupTocke, brodarOIB
 const prodajaOpkTekst = (b) => spoji([
-    asStr(b.otIsOzn),
+    asStr(b.kartaOzn),
     asStr(b.oznLuke1),
     asStr(b.oznLuke2),
     asStr(b.brLinije),

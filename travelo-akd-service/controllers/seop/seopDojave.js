@@ -84,7 +84,8 @@ async function dojaviProdajuOPK(p) {
     const k = kljuc(postavke);
 
     const tijelo = {
-        otIsOzn: p.otIsOzn ?? p.oznPlovKarte,
+        // AKD je 1.12.2026. polje preimenovao iz otIsOzn u kartaOzn (kao kod PPK).
+        kartaOzn: p.kartaOzn ?? p.otIsOzn ?? p.oznPlovKarte,
         oznLuke1: p.oznLuke1,
         oznLuke2: p.oznLuke2,
         brLinije: p.brLinije != null ? String(p.brLinije) : p.brLinije,

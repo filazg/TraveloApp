@@ -36,7 +36,7 @@ const zkb = '0db7c9b6-f454-5e92-3606-2236c5a19572';
 
 // --- prodaja OPK ----------------------------------------------------------
 provjeri('prodaja OPK', prodajaOpkTekst({
-    otIsOzn: 'OBICNA01', oznLuke1: 'HR201', oznLuke2: 'HR205', brLinije: '431',
+    kartaOzn: 'OBICNA01', oznLuke1: 'HR201', oznLuke2: 'HR205', brLinije: '431',
     datIzd: '2027-01-03T05:00:00', datPut: '2027-01-03', redovCijenaEUR: 10.5,
     namjena: 'V', zkb, visestruka: false, masa: null, oznPristupTocke: 'TOCKA01',
     brodarOIB: '38453148181', digSigProdaje: 'ne ulazi',
