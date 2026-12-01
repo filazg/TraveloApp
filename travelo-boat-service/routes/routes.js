@@ -9,7 +9,7 @@ const { getSalesRoutesController, getAllSalesRoutesController, cancelSalesRoutes
 const { getDeparturesController, getDepartureByUuidController, getRoutesByDepartureController, getRouteByUuidController } = require('../controllers/dataControllers/departuresControllers');
 const { getSailingsController, getSailingDetailsController, startSailingController, updateLegStatusController, cancelHarborArrivalController, changeBoatController } = require('../controllers/dataControllers/sailingControllers');
 const { listTicketTemplatesController, getTicketTemplateController, upsertTicketTemplateController } = require('../controllers/dataControllers/ticketTemplatesControllers');
-const { getSeopSettingsController, getSeopSettingsInternalController, updateSeopSettingsController, setSeopCertController } = require('../controllers/dataControllers/seopSettingsControllers');
+const { getSeopSettingsController, getSeopSettingsInternalController, updateSeopSettingsController, setSeopCertController, setSeopProtokolController } = require('../controllers/dataControllers/seopSettingsControllers');
 const { getSeopRightDiscountsController, updateSeopRightDiscountsController } = require('../controllers/dataControllers/seopRightDiscountsControllers');
 const { createAkdLogController, listAkdLogsController } = require('../controllers/dataControllers/akdLogsControllers');
 const { getMosiSettingsController, getMosiSettingsInternalController, updateMosiSettingsController, setMosiCertController } = require('../controllers/dataControllers/mosiSettingsControllers');
@@ -41,6 +41,11 @@ router
 router
     .route('/seop_settings/cert')
     .post(setSeopCertController)
+
+// Izbor SEOP servisa (rest | soap). Zove ga samo portal BFF iz modula Sistem.
+router
+    .route('/seop_settings/protokol')
+    .post(setSeopProtokolController)
 
 // Popusti po pravu na povlasteni prijevoz — koriste se kad se SEOP ne moze
 // pitati (blagajna/mobilna bez mreze). Portal ih ureduje, akd servis ih cita i

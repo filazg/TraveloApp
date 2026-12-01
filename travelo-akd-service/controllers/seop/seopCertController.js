@@ -142,7 +142,7 @@ const seopCertInfoController = async (_req, res) => {
 // Vraća vrijeme iz njihove baze, pa je najjeftiniji dokaz da certifikat,
 // mreža i okolina rade prije nego se pošalje ijedna prava dojava.
 const seopTestVezeController = async (req, res) => {
-    if (koristiSoap()) return soapTestVeze.seopTestVezeController(req, res);
+    if (await koristiSoap()) return soapTestVeze.seopTestVezeController(req, res);
     try {
         const postavke = await dohvatiPostavke({ svjeze: true });
         if (postavke.environment === 'mock') {

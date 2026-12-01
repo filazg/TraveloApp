@@ -63,6 +63,7 @@ const { handleGetModulesConfigFeature } = require('../features/system/modulesHan
 const { handleGetDownloadsFeature, handleDownloadFileFeature } = require('../features/system/downloadsHandler');
 const { handleDeskUpdaterUpload, handleDeskUpdaterList, handleDeskUpdaterDelete, handleDeskUpdaterActivate } = require('../features/system/deskUpdaterHandlers');
 const { handleGetLoginLogsFeature, handleGetDeviceConnectionsFeature, handleGetAkdLogsFeature, handleGetPartnerApiLogsFeature, handleGetPartnerApiLogFeature, handleGetPartnerApiLimitsFeature, handleGetTerminalLogsFeature, handleGetTerminalLogFeature } = require('../features/system/adminLogsHandlers');
+const { handleGetSeopProtokolFeature, handleSetSeopProtokolFeature } = require('../features/system/seopProtokolHandlers');
 const router = express.Router();
 
 //BACKOFFICE ROUTES
@@ -588,5 +589,14 @@ router
 router
     .route('/admin/terminal_log')
     .post(handleGetTerminalLogFeature)
+
+// Izbor SEOP servisa — novi REST / stari SOAP (samo admin).
+router
+    .route('/admin/seop_protokol')
+    .post(handleGetSeopProtokolFeature)
+
+router
+    .route('/admin/seop_protokol/set')
+    .post(handleSetSeopProtokolFeature)
 
 module.exports = router

@@ -31,7 +31,7 @@ const DATUM_VRIJEME = ['datIzd', 'vremTros', 'vremIsplov', 'vremUplov'];
 // daljinsko potpisivanje AKD-a, koje vraća SVOJ tekst — tako se provjerava da
 // spajamo polja točno kao SEOP.
 const seopSignTestController = async (req, res) => {
-    if (koristiSoap()) return soapSign.seopSignTestController(req, res);
+    if (await koristiSoap()) return soapSign.seopSignTestController(req, res);
     try {
         const { type = 'opk', params = {}, daljinski = false } = req.body || {};
         const vrsta = VRSTE[type];

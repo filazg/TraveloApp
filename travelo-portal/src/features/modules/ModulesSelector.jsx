@@ -48,6 +48,7 @@ const ADMIN_MODULE = {
                 { label: "API partneri", subtitle: "Log spajanja partnera preko API-ja", icon: "Handshake", path: "/admin/api_logs" },
                 { label: "Prekoračenja limita", subtitle: "Adrese preko dopuštenog pozivanja API-ja", icon: "AccessTime", path: "/admin/api_limits" },
                 { label: "Komunikacija uređaja", subtitle: "Log poziva deska i mobilne prema poslužitelju", icon: "Sync", path: "/admin/terminal_logs" },
+                { label: "SEOP servis", subtitle: "Novi (REST) ili stari (SOAP) AKD SEOP", icon: "Settings", path: "/admin/seop_protokol" },
             ],
         },
     ],

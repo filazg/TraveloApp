@@ -125,7 +125,30 @@ const setSeopCertController = async (req, res) => {
     }
 };
 
+// Izbor SEOP servisa (novi REST / stari SOAP). Namjerno izvan DOPUSTENA: mijenja
+// ga samo admin iz modula Sistem (portal BFF provjerava korisnika), a obično
+// spremanje postavki SEOP-a ga ne dira. null vraća na izbor iz configa.
+const PROTOKOLI = ["rest", "soap"];
+
+const setSeopProtokolController = async (req, res) => {
+    const { SeopSettingsModel } = req.app.locals.models;
+    try {
+        const data = req.body?.body || req.body || {};
+        const protokol = data.protokol === null || data.protokol === "" ? null : data.protokol;
+        if (protokol !== null && !PROTOKOLI.includes(protokol)) {
+            return res.status(400).send({ status: 400, data: { message: "protokol mora biti rest, soap ili prazno" } });
+        }
+        const red = await dohvatiRedak(SeopSettingsModel);
+        await red.update({ protokol });
+        res.send({ status: 200, data: { protokol: red.protokol } });
+    } catch (error) {
+        console.log("setSeopProtokolController error:", error?.message || error);
+        res.status(500).send({ status: 500, data: { message: error.message } });
+    }
+};
+
 module.exports = {
+    setSeopProtokolController,
     getSeopSettingsController,
     getSeopSettingsInternalController,
     updateSeopSettingsController,

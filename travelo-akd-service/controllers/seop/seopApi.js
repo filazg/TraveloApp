@@ -6,7 +6,7 @@ const soapPPP = require('./soap/provjeriPPP');
 
 // Jedno ulazno mjesto za pozive prema SEOP-u. Odluka REST/SOAP donosi se pri
 // svakom pozivu, pa promjena postavke proradi bez restarta.
-const izbor = (r, s) => (...args) => (koristiSoap() ? s : r)(...args);
+const izbor = (r, s) => async (...args) => ((await koristiSoap()) ? s : r)(...args);
 
 module.exports = {
     dojaviProdajuOPK: izbor(rest.dojaviProdajuOPK, soap.dojaviProdajuOPK),

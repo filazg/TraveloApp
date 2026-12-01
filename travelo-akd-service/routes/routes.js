@@ -1,6 +1,8 @@
 const express = require('express');
 const { seopSignTestController } = require('../controllers/seop/seopSignController');
 const { provjeriPPPController } = require('../controllers/seop/seopController');
+const { stanjeProtokola } = require('../controllers/seop/seopProtokol');
+const { ocistiSpremnik } = require('../controllers/seop/seopSettings');
 const { uploadSeopCertController, seopCertInfoController, seopTestVezeController } = require('../controllers/seop/seopCertController');
 const { uploadMosiCertController, mosiCertInfoController, mosiTestVezeController } = require('../controllers/mosi/mosiController');
 const { dojaviProdajuOpkController, dojaviProdajuPpkController, dojaviCvikanjeController, ponistiCvikanjeController, dojaviIsplovljenjeController, mosiDojaviUtrosakController } = require('../controllers/seop/seopDojaveController');
@@ -14,6 +16,17 @@ router.get('/health', (_req, res) => {
 
 router.post('/seop/sign-test', seopSignTestController);
 router.post('/seop/provjeri-ppp', provjeriPPPController);
+
+// Koji SEOP servis je u uporabi (rest | soap) i odakle je izbor. Čisti
+// spremnik postavki, pa nakon promjene u portalu odmah vrijedi novi izbor.
+router.get('/seop/protokol', async (_req, res) => {
+    try {
+        ocistiSpremnik();
+        res.json({ status: 200, data: await stanjeProtokola() });
+    } catch (e) {
+        res.status(500).json({ status: 500, data: { message: e?.message || String(e) } });
+    }
+});
 
 // Povlastica — jedini poziv koji prodajni kanali koriste. Ispod njega su i SEOP
 // i MOSI, i pravila linije; blagajna dobiva gotovu odluku i zapecaceni zapis

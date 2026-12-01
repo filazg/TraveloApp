@@ -90,6 +90,12 @@ module.exports = (sequelize) => {
                 allowNull: false,
                 defaultValue: false,
             },
+
+            // Koji SEOP servis koristi akd: "rest" (novi, upute ver2) ili
+            // "soap" (stari PlovKarte.svc). Prazno = akd.seop.protokol iz
+            // integrations_configs. Mijenja se samo iz modula Sistem (admin),
+            // ne kroz obično spremanje postavki.
+            protokol: { type: DataTypes.STRING, allowNull: true },
         },
         { freezeTableName: true, tableName: "seop_settings", timestamps: true }
     );

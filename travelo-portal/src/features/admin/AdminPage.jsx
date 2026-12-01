@@ -6,6 +6,7 @@ import CreditCardIcon from "@mui/icons-material/CreditCard";
 import HandshakeIcon from "@mui/icons-material/Handshake";
 import SpeedIcon from "@mui/icons-material/Speed";
 import SyncIcon from "@mui/icons-material/Sync";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { authSliceData } from "../auth/authSlice";
@@ -124,6 +125,12 @@ export default function AdminPage() {
             subtitle: "Log poziva deska i mobilne prema poslužitelju",
             icon: SyncIcon,
             path: "/admin/terminal_logs",
+        },
+        {
+            title: "SEOP servis",
+            subtitle: "Novi (REST) ili stari (SOAP) AKD SEOP",
+            icon: SwapHorizIcon,
+            path: "/admin/seop_protokol",
         },
     ];
 

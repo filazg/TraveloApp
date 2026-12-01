@@ -51,6 +51,7 @@ import DeskUpdaterPage from './features/desk_updater/DeskUpdaterPage';
 import AdminPage from './features/admin/AdminPage';
 import LoginLogsPage from './features/admin/LoginLogsPage';
 import AkdLogsPage from './features/admin/AkdLogsPage';
+import SeopProtokolPage from './features/admin/SeopProtokolPage';
 import PartnerApiLogsPage from './features/admin/PartnerApiLogsPage';
 import PartnerApiLimitsPage from './features/admin/PartnerApiLimitsPage';
 import TerminalLogsPage from './features/admin/TerminalLogsPage';
@@ -135,6 +136,7 @@ function App() {
                 <Route path='admin/api_limits' element={<PartnerApiLimitsPage/>}></Route>
                 <Route path='admin/terminal_logs' element={<TerminalLogsPage/>}></Route>
                 <Route path='admin/devices' element={<DevicesPage/>}></Route>
+                <Route path='admin/seop_protokol' element={<SeopProtokolPage/>}></Route>
                 <Route path='provjera_stanja' element={<StanjePage/>}></Route>
                 <Route path='kontrola' element={<KontrolaPage/>}></Route>
                 <Route path='kontrola/kopije_karata' element={<TicketCopyControlPage/>}></Route>

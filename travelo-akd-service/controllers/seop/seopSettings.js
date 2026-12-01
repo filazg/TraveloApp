@@ -83,7 +83,9 @@ function ocistiSpremnik() {
 // URL prema okolini. `mock` nema svoj URL — u toj okolini se ništa ne šalje.
 function urlZaOkolinu(postavke) {
     const cfg = getIntegrationsConfigData()?.akd?.seop || {};
-    const rest = cfg.protokol !== 'soap';
+    // Isto pravilo kao seopProtokol: stupac iz portala, inače config.
+    const p = postavke?.protokol === 'soap' || postavke?.protokol === 'rest' ? postavke.protokol : cfg.protokol;
+    const rest = p !== 'soap';
     if (postavke.environment === 'prod') return rest ? cfg.rest_url_prod : cfg.url_prod;
     return rest ? cfg.rest_url_test : cfg.url_test;
 }
