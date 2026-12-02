@@ -5,9 +5,26 @@
 The interface a partner uses to search departures, reserve and confirm tickets
 under its own name, and cancel them when needed.
 
-**VERSION 1.06 · ISSUED 26 Nov 2026**
+**VERSION 1.07 · ISSUED 2 Dec 2026**
 
 ---
+
+## What is new in 1.07
+
+- Seats are taken when the **order** is placed: if there are not enough, `409`
+  is returned by `/order` and no order is created.
+- An order holds its seats for **10 minutes** (`expires_at` in the `/order`
+  response and in `/order_details`). If not confirmed by then, it is cancelled
+  automatically and the seats are released; a late confirmation returns
+  `400 Order expired`.
+- `/cancel_order` also cancels an unconfirmed order and releases its seats at
+  once.
+- The control code for `/order_details` and `/tickets_pdf` can also be
+  calculated as `k` + `order_uuid`, without the order amount.
+
+Existing calls and fields are unchanged. An integration built on 1.06 keeps
+working; the difference is that a shortage of seats is now reported already on
+`/order`, and confirmation must arrive within 10 minutes of the order.
 
 ## What is new in 1.06
 
@@ -16,8 +33,6 @@ under its own name, and cancel them when needed.
 - **`POST /tickets_pdf`** — PDF of the tickets of a confirmed order.
 - **`POST /order_details`** — order status and all of its tickets.
 - Cancelling only the tickets of one departure (`trip`).
-- Corrected: seats are taken on **confirmation**, not when the order is
-  created; `409` is returned by `/confirm_order`.
 - Clarified how amounts are written in the control code.
 
 Existing calls and fields are unchanged — an integration built on 1.05 keeps

@@ -5,9 +5,24 @@
 Sučelje kojim partner pretražuje polaske, rezervira i potvrđuje karte u svoje
 ime, te ih po potrebi stornira.
 
-**VERZIJA 1.06 · IZDANJE 26.11.2026.**
+**VERZIJA 1.07 · IZDANJE 2.12.2026.**
 
 ---
+
+## Što je novo u 1.07
+
+- Mjesta se zauzimaju pri **narudžbi**: nema li ih dovoljno, `409` vraća
+  `/order` i narudžba se ne stvara.
+- Narudžba drži mjesta **10 minuta** (`expires_at` u odgovoru na `/order` i u
+  `/order_details`). Nepotvrđena se tada sama otkazuje i mjesta se vraćaju;
+  kasna potvrda vraća `400 Order expired`.
+- `/cancel_order` otkazuje i nepotvrđenu narudžbu i odmah vraća njezina mjesta.
+- Kontrolni kod za `/order_details` i `/tickets_pdf` može se računati i kao
+  `k` + `order_uuid`, bez iznosa narudžbe.
+
+Postojeći pozivi i polja nisu mijenjani. Integracija na 1.06 radi i dalje;
+razlika je da se nedostatak mjesta sada javlja već na `/order`, a potvrda mora
+stići unutar 10 minuta od narudžbe.
 
 ## Što je novo u 1.06
 
@@ -16,8 +31,6 @@ ime, te ih po potrebi stornira.
 - **`POST /tickets_pdf`** — PDF karata potvrđene narudžbe.
 - **`POST /order_details`** — stanje narudžbe i sve njezine karte.
 - Storno samo karata jednog polaska (`trip`).
-- Ispravljeno: mjesta se zauzimaju pri **potvrdi**, ne pri kreiranju narudžbe;
-  `409` vraća `/confirm_order`.
 - Pojašnjeno kako se iznosi zapisuju u kontrolnom kodu.
 
 Postojeći pozivi i polja nisu mijenjani — integracija na 1.05 radi i dalje.
