@@ -1,6 +1,6 @@
 # SEOP tunel (uredsko racunalo -> VM)
 
-AKD (`seop.akd.hr:9444`) pusta samo hrvatske mreze. Test VM je u inozemstvu, pa
+AKD (stari SOAP `seop.akd.hr:9444`, novi REST `demo-seop.akd.hr:443`) pusta samo hrvatske mreze. Test VM je u inozemstvu, pa
 SEOP promet ide kroz obrnuti SSH tunel koji otvara uredsko racunalo.
 
 ## Uredsko racunalo (Windows)
@@ -38,21 +38,23 @@ Get-Content C:\ProgramData\Travelo\seop-tunnel\tunel.log -Tail 20
 Rucna proba (admin PowerShell, radi dok je prozor otvoren):
 
 ```powershell
-ssh -N -R 127.0.0.1:9444:seop.akd.hr:9444 -i C:\ProgramData\Travelo\seop-tunnel\id_ed25519 seoptunel@46.101.176.117
+ssh -N -R 127.0.0.1:9444:seop.akd.hr:9444 -R 127.0.0.1:8443:demo-seop.akd.hr:443 -i C:\ProgramData\Travelo\seop-tunnel\id_ed25519 seoptunel@46.101.176.117
 ```
 
 ## VM
 
 - korisnik `seoptunel` (ljuska `nologin`), `authorized_keys`:
-  `restrict,port-forwarding,permitlisten="127.0.0.1:9444",permitopen="127.0.0.1:1" ssh-ed25519 ...`
+  `restrict,port-forwarding,permitlisten="127.0.0.1:9444",permitlisten="127.0.0.1:8443",permitopen="127.0.0.1:1" ssh-ed25519 ...`
 - `sshd_config`: `ClientAliveInterval 30`, `ClientAliveCountMax 3` (inace port 9444
   ostane zauzet nakon pada veze)
-- `/etc/hosts`: `127.0.0.1 seop.akd.hr`
+- `/etc/hosts`: `127.0.0.1 seop.akd.hr demo-seop.akd.hr`
+- REST ide na 8443 (443 drzi nginx): `rest_url_test` u `integrations_configs.test_do.json` je
+  `https://demo-seop.akd.hr:8443/plovkarte/api/v1/plovkarte`
 
 Provjera:
 
 ```bash
-ss -ltnp | grep 9444       # 127.0.0.1:9444
+ss -ltnp | grep -E '9444|8443'   # 127.0.0.1:9444 i 127.0.0.1:8443
 curl -s -X POST localhost:7070/seop/test-veze -d '{}' -H 'Content-Type: application/json'   # "ok":true
 ```
 

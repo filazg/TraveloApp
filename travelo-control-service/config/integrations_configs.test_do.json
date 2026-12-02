@@ -15,7 +15,7 @@
         "seop": {
             "environment": "test",
             "protokol": "rest",
-            "rest_url_test": "https://demo-seop.akd.hr/plovkarte/api/v1/plovkarte",
+            "rest_url_test": "https://demo-seop.akd.hr:8443/plovkarte/api/v1/plovkarte",
             "rest_url_prod": "",
             "url_test": "https://seop.akd.hr:9444/PlovKarte.svc",
             "url_prod": "https://seop.akd.hr:7444/PlovKarte.svc",
