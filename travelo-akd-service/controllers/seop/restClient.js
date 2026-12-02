@@ -132,9 +132,11 @@ async function pozoviSeop({ metoda, httpMetoda = 'POST', putanja, tijelo = null,
                     problem.opis = `SEOP je odbio certifikat (HTTP ${resp.statusCode}) — pristup za ovaj certifikat i OIB nije omogućen`;
                 }
                 // Akcija (utrošak, storno, isplovljenje) i uz 200 može vratiti
-                // samo poruku bez transakcije — to je odbijanje, ne uspjeh.
-                const odbijeno = uspjeh && podaci && typeof podaci === 'object'
-                    && 'txID' in podaci && (podaci.txID === null || podaci.txID === undefined);
+                // poruku bez transakcije, ili poruku uz txID ranije transakcije
+                // — oboje je odbijanje, ne uspjeh.
+                const odbijeno = uspjeh && podaci && typeof podaci === 'object' && 'txID' in podaci
+                    && (podaci.txID === null || podaci.txID === undefined
+                        || (typeof podaci.poruka === 'string' && podaci.poruka.trim() !== ''));
                 zapisi({
                     ok: uspjeh && !odbijeno,
                     http_status: resp.statusCode,

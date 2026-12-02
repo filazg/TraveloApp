@@ -230,14 +230,17 @@ async function dojaviIsplovljenje(p) {
 }
 
 // Potvrda akcije: { txID, poruka, digSigOdgovora }. Neuspjeh SEOP javlja
-// praznim txID-om i porukom o razlogu, pa se ishod čita iz txID-a.
+// praznim txID-om i porukom o razlogu — ali i uz 200 s porukom i ponovljenim
+// txID-om ranije transakcije (npr. „Za kartu je već evidentiran storno prodaje
+// ili utroška."). Uspjeh je zato samo txID bez poruke.
 function citajAkciju(odgovor, postavke) {
     const r = odgovor.podaci;
     if (odgovor.problem || !r || typeof r !== 'object') return neuspjeh(odgovor);
     const transakcija = r.txID != null ? String(r.txID) : null;
     const poruka = r.poruka ?? null;
+    const imaPoruku = typeof poruka === 'string' ? poruka.trim() !== '' : poruka != null;
     return {
-        ok: !!transakcija,
+        ok: !!transakcija && !imaPoruku,
         transakcija,
         poruka,
         potpis_ok: provjeriPotpisOdgovora(postavke, potvrdaAkcijeTekst({ txID: transakcija, poruka }), r.digSigOdgovora),
