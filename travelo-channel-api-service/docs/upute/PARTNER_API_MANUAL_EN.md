@@ -94,8 +94,8 @@ Requests that move money or create an obligation are signed with the
 | `/order` | `k` + `order_number` + number of lines in `order_items` + sum of `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
-| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
-| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount`, or `k` + `order_uuid` |
+| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount`, or `k` + `order_uuid` |
 
 Numbers are concatenated with no spaces or separators, in their **shortest
 decimal form**: no trailing zeros, and no decimal point for whole amounts.
@@ -130,6 +130,10 @@ For confirmation, cancellation, order details and the PDF you **do not send** `o
 `total_amount` — we take them from the order on our side, while you put them
 into the code from the response you received when the order was created. That
 way the code cannot be built over an amount that is not ours.
+
+For order details and the PDF the short form `k` + `order_uuid` is accepted as
+well, so you can retrieve an order later without keeping its amount. Both forms
+are valid; use whichever suits you.
 
 Example (Node.js):
 

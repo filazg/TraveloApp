@@ -92,8 +92,8 @@ vrijednostima polja **točno ovim redoslijedom**:
 | `/order` | `k` + `order_number` + broj redaka u `order_items` + zbroj `total_item_price` |
 | `/confirm_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
 | `/cancel_order` | `k` + `order_uuid` + `order_number` + `total_amount` |
-| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount` |
-| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount` |
+| `/order_details` | `k` + `order_uuid` + `order_number` + `total_amount`, ili `k` + `order_uuid` |
+| `/tickets_pdf` | `k` + `order_uuid` + `order_number` + `total_amount`, ili `k` + `order_uuid` |
 
 Brojevi se spajaju bez razmaka i razdjelnika, u **najkraćem decimalnom
 zapisu**: bez nula na kraju i bez decimalne točke kad je iznos cijeli.
@@ -128,6 +128,10 @@ Kod potvrde, storna, podataka o narudžbi i PDF-a `order_number` i
 `total_amount` **ne šalješ** — uzimamo ih
 s narudžbe kod nas, a ti ih u kod uvrštavaš iz odgovora koji si dobio pri
 kreiranju narudžbe. Tako se kod ne može složiti nad iznosom koji nije naš.
+
+Za podatke o narudžbi i PDF prihvaća se i kraći oblik `k` + `order_uuid`, pa
+narudžbu možeš dohvatiti i kasnije bez čuvanja iznosa. Oba oblika vrijede;
+koristi koji ti odgovara.
 
 Primjer (Node.js):
 

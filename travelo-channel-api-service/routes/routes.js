@@ -52,6 +52,21 @@ const transactionCode = validateControlCode([
     (b) => b.__total_amount,
 ]);
 
+// Dohvat narudzbe (podaci, PDF) prima uz punu formulu i kracu
+// SHA512(k + order_uuid): partner tada ne mora cuvati iznos narudzbe. Puna
+// formula vrijedi i dalje, pa partneri koji je vec koriste ne mijenjaju nista.
+// Potvrda i storno ostaju samo na punoj formuli.
+const orderReadCode = validateControlCode(
+    [
+        (b) => b.order_uuid,
+        (b) => b.__order_number,
+        (b) => b.__total_amount,
+    ],
+    [
+        (b) => b.order_uuid,
+    ],
+);
+
 const fetchOrderForControlCode = async (req, res, next) => {
     try {
         const { apiGetOrderTotal } = require('../controllers/coreServiceControllers/transactionsServiceControllers');
@@ -99,15 +114,15 @@ router
     .route('/trip_details')
     .post(requireApiPartner, partnerLimiter, handleTripDetailsFeature);
 
-// Podaci o narudzbi; control_code kao confirm_order/cancel_order.
+// Podaci o narudzbi; control_code kao confirm_order/cancel_order ili samo k + order_uuid.
 router
     .route('/order_details')
-    .post(requireApiPartner, partnerLimiter, fetchOrderForControlCode, transactionCode, handleOrderDetailsFeature);
+    .post(requireApiPartner, partnerLimiter, fetchOrderForControlCode, orderReadCode, handleOrderDetailsFeature);
 
-// PDF karata potvrdjene narudzbe; control_code kao confirm_order/cancel_order.
+// PDF karata potvrdjene narudzbe; control_code kao confirm_order/cancel_order ili samo k + order_uuid.
 router
     .route('/tickets_pdf')
-    .post(requireApiPartner, partnerLimiter, fetchOrderForControlCode, transactionCode, handleTicketsPdfFeature);
+    .post(requireApiPartner, partnerLimiter, fetchOrderForControlCode, orderReadCode, handleTicketsPdfFeature);
 
 router
     .route('/documentation')
