@@ -42,6 +42,9 @@ const handleOrderFeature = async (req, res) => {
             order_number,
             order_items,
             total_amount: subtotal,
+            // Mjesta su zauzeta do ovog trenutka (UTC); bez potvrde se narudzba
+            // tada sama otkaze.
+            expires_at: result.data.expires_at || null,
         });
     } catch (error) {
         console.log("orderFeature error:", error?.message || error);

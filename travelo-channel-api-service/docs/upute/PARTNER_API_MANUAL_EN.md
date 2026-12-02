@@ -151,14 +151,18 @@ If the code does not match, the response is `400 Invalid control_code`.
 An order goes through three states:
 
 ```
-/order            ->  DRAFT       order recorded, no seats or tickets yet
+/order            ->  DRAFT       order recorded, seats held for 10 minutes, no tickets yet
 /confirm_order    ->  CONFIRMED   seats taken, tickets issued
 /cancel_order     ->  CANCELED    all tickets voided, seats released
 ```
 
-An unconfirmed order binds neither you nor us and **does not hold seats** —
-free seats are checked only on confirmation. Between search and confirmation
-someone else may buy the last seats; confirmation then returns `409`.
+Free seats are checked when the **order** is placed: if there are not enough,
+`/order` returns `409` and no order is created. A successful order **holds the
+seats for 10 minutes** (until `expires_at` in the response). If it is not
+confirmed by then, the order is cancelled automatically (`CANCELED`) and the
+seats are released; confirmation then returns `400 Order expired`. You can also
+cancel an unconfirmed order yourself with `/cancel_order` — the seats are
+released at once.
 
 ---
 
@@ -269,9 +273,13 @@ Authorization: Bearer <token>
   "order_uuid": "f0a1…",
   "order_number": "BW-2026-000123",
   "order_items": [ … ],
-  "total_amount": 50
+  "total_amount": 50,
+  "expires_at": "2026-09-01T10:10:00.000Z"
 }
 ```
+
+`expires_at` (UTC, ISO 8601) is the moment until which the order holds its
+seats; confirm it before then.
 
 `order_number` is **your** order number; it identifies the order later on the
 settlement. `total_amount` is the amount of the order rounded to two decimals —
@@ -312,8 +320,9 @@ Authorization: Bearer <token>
 }
 ```
 
-Only now is the ticket issued. If there are no longer enough free seats, the
-response is `409`, no tickets are issued and the order stays `DRAFT`.
+Only now is the ticket issued, on the seats held by the order. If the hold
+(`expires_at`) has passed, the response is `400 Order expired`, no tickets are
+issued, and the purchase needs a new order.
 
 **QR code on the ticket:** print **`ticket_qr_code` verbatim, as a QR code** —
 this string is what the scanners read at boarding. Do not change it, shorten
@@ -365,6 +374,10 @@ cancellation would then cover the whole order.
 `return_amount` is the amount credited to you. A ticket that is already
 cancelled is not cancelled again. The order becomes `CANCELED` once its last
 ticket is cancelled.
+
+An unconfirmed order (`DRAFT`) has no tickets: cancelling it moves it to
+`CANCELED` and releases its seats at once, with `"msg": "order canceled"`,
+`return_amount: 0` and an empty `canceled_tickets`.
 
 ---
 
@@ -438,6 +451,7 @@ Authorization: Bearer <token>
   "created_at": "2026-09-01T10:00:00.000Z",
   "confirmed_at": "2026-09-01T10:01:12.000Z",
   "canceled_at": null,
+  "expires_at": null,
   "order_items": [ … items as ordered … ],
   "tickets": [ … tickets, same fields as in /confirm_order … ]
 }
@@ -447,6 +461,8 @@ Authorization: Bearer <token>
 - `tickets` includes cancelled tickets (`ticket_is_canceled: true`), so a
   partial cancellation is visible. For `DRAFT` it is empty — tickets do not
   exist yet.
+- `expires_at`: for `DRAFT`, the moment until which the order holds its seats;
+  otherwise `null`.
 - Order times (`created_at`, `confirmed_at`, `canceled_at`) are UTC, ISO 8601.
   Departures on tickets keep the `DD.MM.YYYY. HH:mm` format, local time.
 
@@ -460,9 +476,10 @@ connection) — check the status before confirming again.
 | Status | When | Body |
 | --- | --- | --- |
 | 400 | a field is missing, the control code does not match, or the order is not in the right state | `{"msg": "Invalid control_code"}` |
+| 400 | confirmation after the order's hold has expired | `{"msg": "Order expired"}` |
 | 401 | no token, expired token, or wrong TID/OTP | `{"msg": "Unauthorized"}` |
 | 404 | order or departure does not exist, or is not yours | `{"msg": "Order not found"}` |
-| 409 | not enough free seats on confirmation | `{"msg": "…"}` |
+| 409 | not enough free seats when the order is placed | `{"msg": "…"}` |
 | 429 | too many requests per minute | — |
 
 Another partner's order returns `404`, not `403` — the response must not reveal
@@ -487,7 +504,8 @@ terminal the ticket was issued from.
 - [ ] `order_uuid` from the response is stored with the order
 - [ ] confirmation happens only after successful payment on your side
 - [ ] amounts in the control code use the shortest form (`50`, `12.5`)
-- [ ] a `409` on confirmation is shown to the buyer as "no seats left"
+- [ ] a `409` on order is shown to the buyer as "no seats left"
+- [ ] confirmation arrives before `expires_at`; an abandoned purchase is cancelled with `/cancel_order`
 - [ ] the QR code on the ticket carries `ticket_qr_code` verbatim (or `/tickets_pdf` is used)
 - [ ] `ticket_code` is on the ticket as a readable number
 - [ ] partial cancellation sends `tickets` (plural) with objects

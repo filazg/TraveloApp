@@ -47,6 +47,23 @@ module.exports = (sequelize) => {
                 type: DataTypes.DATE,
                 allowNull: true,
             },
+            // Mjesta se drze od /order do potvrde, najdulje do hold_expires_at;
+            // nepotvrdena narudzba se tada otkaze i mjesta oslobode
+            // (helpers/apiOrderHold). Stare narudzbe bez rezervacije imaju
+            // seats_reserved=false i kapacitet se za njih provjerava pri potvrdi.
+            seats_reserved: {
+                type: DataTypes.BOOLEAN,
+                allowNull: false,
+                defaultValue: false,
+            },
+            hold_expires_at: {
+                type: DataTypes.DATE,
+                allowNull: true,
+            },
+            seats_released_at: {
+                type: DataTypes.DATE,
+                allowNull: true,
+            },
         },
         { freezeTableName: true, tableName: "api_orders", timestamps: true }
     );

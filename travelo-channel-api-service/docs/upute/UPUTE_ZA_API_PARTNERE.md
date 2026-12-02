@@ -149,14 +149,17 @@ Ne slaže li se kod, odgovor je `400 Invalid control_code`.
 Narudžba prolazi tri stanja:
 
 ```
-/order            ->  DRAFT       narudžba zapisana, mjesta i karte još ne postoje
+/order            ->  DRAFT       narudžba zapisana, mjesta zauzeta na 10 minuta, karata još nema
 /confirm_order    ->  CONFIRMED   mjesta zauzeta, karte izdane
 /cancel_order     ->  CANCELED    sve karte stornirane, mjesta vraćena
 ```
 
-Nepotvrđena narudžba ne obvezuje ni tebe ni nas i **ne drži mjesta** — slobodna
-mjesta provjeravaju se tek pri potvrdi. Između pretrage i potvrde netko drugi
-može kupiti posljednja mjesta; tada potvrda vraća `409`.
+Slobodna mjesta provjeravaju se pri **narudžbi**: nema li ih dovoljno,
+`/order` vraća `409` i narudžba se ne stvara. Uspješna narudžba **drži mjesta
+10 minuta** (do `expires_at` iz odgovora). Ne stigne li potvrda do tada,
+narudžba se sama otkazuje (`CANCELED`) i mjesta se vraćaju u slobodna; potvrda
+tada vraća `400 Order expired`. Nepotvrđenu narudžbu možeš i sam otkazati
+pozivom `/cancel_order` — mjesta se vraćaju odmah.
 
 ---
 
@@ -266,9 +269,13 @@ Authorization: Bearer <token>
   "order_uuid": "f0a1…",
   "order_number": "BW-2026-000123",
   "order_items": [ … ],
-  "total_amount": 50
+  "total_amount": 50,
+  "expires_at": "2026-09-01T10:10:00.000Z"
 }
 ```
+
+`expires_at` (UTC, ISO 8601) je trenutak do kojeg narudžba drži mjesta;
+potvrdi je prije njega.
 
 `order_number` je **tvoj** broj narudžbe; po njemu se poslije prepoznaje na
 obračunu. `total_amount` je iznos narudžbe zaokružen na dvije decimale — taj
@@ -308,8 +315,9 @@ Authorization: Bearer <token>
 }
 ```
 
-Tek je ovime karta izdana. Nema li više dovoljno slobodnih mjesta, odgovor je
-`409`, karte se ne izdaju i narudžba ostaje u stanju `DRAFT`.
+Tek je ovime karta izdana, na mjestima zauzetima pri narudžbi. Je li rok
+(`expires_at`) prošao, odgovor je `400 Order expired`, karte se ne izdaju, a
+za istu kupnju treba poslati novu narudžbu.
 
 **QR kod na karti:** ispiši **`ticket_qr_code` doslovno, kao QR kod** — taj
 niz čitaju skeneri pri ukrcaju. Ne mijenjaj ga, ne skraćuj i ne slaži sam od
@@ -359,6 +367,10 @@ zahvatio cijelu narudžbu.
 `return_amount` je iznos koji ti se odobrava. Već stornirana karta ne stornira
 se drugi put. Narudžba prelazi u `CANCELED` kad joj je stornirana i posljednja
 karta.
+
+Nepotvrđena narudžba (`DRAFT`) nema karata: otkaz je prebacuje u `CANCELED` i
+odmah vraća zauzeta mjesta, uz `"msg": "order canceled"`, `return_amount: 0` i
+prazan `canceled_tickets`.
 
 ---
 
@@ -432,6 +444,7 @@ Authorization: Bearer <token>
   "created_at": "2026-09-01T10:00:00.000Z",
   "confirmed_at": "2026-09-01T10:01:12.000Z",
   "canceled_at": null,
+  "expires_at": null,
   "order_items": [ … stavke kako su naručene … ],
   "tickets": [ … karte, ista polja kao u /confirm_order … ]
 }
@@ -440,6 +453,7 @@ Authorization: Bearer <token>
 - `order_status`: `DRAFT`, `CONFIRMED` ili `CANCELED`.
 - `tickets` sadrži i stornirane karte (`ticket_is_canceled: true`), pa se vidi
   i djelomičan storno. Za `DRAFT` je prazan — karte još ne postoje.
+- `expires_at`: za `DRAFT` trenutak do kojeg narudžba drži mjesta, inače `null`.
 - Vremena narudžbe (`created_at`, `confirmed_at`, `canceled_at`) su u UTC-u,
   ISO 8601. Polasci na kartama ostaju u zapisu `DD.MM.YYYY. HH:mm`, lokalno
   vrijeme.
@@ -454,9 +468,10 @@ ponovne potvrde provjeri stanje.
 | Status | Kada | Tijelo |
 | --- | --- | --- |
 | 400 | nedostaje polje, kontrolni kod ne odgovara ili narudžba nije u odgovarajućem stanju | `{"msg": "Invalid control_code"}` |
+| 400 | potvrda nakon isteka roka narudžbe | `{"msg": "Order expired"}` |
 | 401 | nema tokena, token istekao ili krivi TID/OTP | `{"msg": "Unauthorized"}` |
 | 404 | narudžba ili polazak ne postoji, ili nije tvoj | `{"msg": "Order not found"}` |
-| 409 | pri potvrdi nema dovoljno slobodnih mjesta | `{"msg": "…"}` |
+| 409 | pri narudžbi nema dovoljno slobodnih mjesta | `{"msg": "…"}` |
 | 429 | previše zahtjeva u minuti | — |
 
 Tuđa narudžba vraća `404`, ne `403` — po odgovoru se ne može doznati postoji
@@ -481,7 +496,8 @@ je karta izdana.
 - [ ] `order_uuid` iz odgovora se čuva uz narudžbu
 - [ ] potvrda ide tek nakon uspješne naplate kod tebe
 - [ ] iznosi u kontrolnom kodu su u najkraćem zapisu (`50`, `12.5`)
-- [ ] `409` pri potvrdi javlja se kupcu kao „mjesta više nema”
+- [ ] `409` pri narudžbi javlja se kupcu kao „mjesta više nema”
+- [ ] potvrda stiže prije `expires_at`; nedovršena kupnja otkazuje se s `/cancel_order`
 - [ ] QR kod na karti nosi `ticket_qr_code` doslovno (ili se koristi `/tickets_pdf`)
 - [ ] `ticket_code` je na karti kao čitljiv broj
 - [ ] storno dijela karata šalje `tickets` (množina) s objektima

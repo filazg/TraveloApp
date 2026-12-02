@@ -10,6 +10,12 @@ const { saljeBezPdva } = require("../../helpers/partneri");
 
 // Broj karte kao u ostalim kanalima: 12 znakova, provjereno da nije zauzet.
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
+const { rokDrzanja, stavkeZaBooking, otkaziNepotvrdenu } = require("../../helpers/apiOrderHold");
+
+// Nepotvrdena narudzba kojoj je isteklo drzanje mjesta (otkazana ili upravo
+// na isteku) — potvrda tada vise nije moguca.
+const istekla = (order) => order.seats_reserved && !order.confirmed_at
+    && (order.status === "CANCELED" || (order.hold_expires_at && new Date(order.hold_expires_at) <= new Date()));
 
 const fetchRoute = async (route_uuid) => {
     const coreConfig = await getCoreServiceConfigData();
@@ -35,21 +41,50 @@ const apiCreateOrderController = async (req, res) => {
             return res.status(400).json({ status: 400, data: { msg: "partner_uuid, order_number, order_items required" } });
         }
 
-        const order_uuid = crypto.randomUUID().replace(/-/g, "");
+        for (const tripUuid of [...new Set(order_items.map((i) => i.trip_uuid))]) {
+            if (!tripUuid || !(await fetchRoute(tripUuid))) {
+                return res.status(404).json({ status: 404, data: { msg: "trip not found: " + tripUuid } });
+            }
+        }
 
-        await ApiOrdersModel.create({
-            order_uuid,
-            partner_uuid,
-            api_user_uuid: api_user_uuid || null,
-            order_number,
-            total_amount: Number(total_amount || 0),
-            order_items: JSON.stringify(order_items),
-            status: "DRAFT",
-        });
+        const order_uuid = crypto.randomUUID().replace(/-/g, "");
+        const draft = { order_uuid, order_items: JSON.stringify(order_items) };
+
+        // Mjesta se zauzimaju vec ovdje i drze do potvrde (najdulje
+        // HOLD_MINUTES); nema li ih dovoljno, narudzba se ne stvara (409).
+        const reserveItems = stavkeZaBooking(draft);
+        if (!reserveItems.length) {
+            return res.status(400).json({ status: 400, data: { msg: "order_items quantity required" } });
+        }
+        try {
+            await reserveBookings(reserveItems);
+        } catch (err) {
+            if (err.bookingRejection) {
+                return res.status(409).json({ status: 409, data: { msg: err.message } });
+            }
+            throw err;
+        }
+
+        const hold_expires_at = rokDrzanja();
+        try {
+            await ApiOrdersModel.create({
+                ...draft,
+                partner_uuid,
+                api_user_uuid: api_user_uuid || null,
+                order_number,
+                total_amount: Number(total_amount || 0),
+                status: "DRAFT",
+                seats_reserved: true,
+                hold_expires_at,
+            });
+        } catch (err) {
+            await releaseBookings(reserveItems);
+            throw err;
+        }
 
         return res.status(200).json({
             status: 200,
-            data: { order_uuid },
+            data: { order_uuid, expires_at: hold_expires_at },
         });
     } catch (error) {
         console.log("apiCreateOrderController error:", error?.message || error);
@@ -91,6 +126,10 @@ const apiConfirmOrderController = async (req, res) => {
         if (partner_uuid && order.partner_uuid !== partner_uuid) {
             return res.status(404).json({ status: 404, data: { msg: "Order not found" } });
         }
+        if (istekla(order)) {
+            if (order.status === "DRAFT") await otkaziNepotvrdenu(ApiOrdersModel, order);
+            return res.status(400).json({ status: 400, data: { msg: "Order expired" } });
+        }
         if (order.status !== "DRAFT") {
             return res.status(400).json({ status: 400, data: { msg: "Order not in DRAFT state" } });
         }
@@ -109,21 +148,6 @@ const apiConfirmOrderController = async (req, res) => {
                 if (!r) return res.status(404).json({ status: 404, data: { msg: "trip not found: " + item.trip_uuid } });
                 routeCache.set(item.trip_uuid, r);
             }
-        }
-
-        // Reserve capacity (overbooking → abort before any tickets created).
-        const reserveItems = items.map((i) => ({
-            route_uuid: i.trip_uuid,
-            ticket_type_uuid: i.ticket_type_uuid,
-            qty: parseInt(i.quantity, 10) || 0,
-        }));
-        try {
-            await reserveBookings(reserveItems);
-        } catch (err) {
-            if (err.bookingRejection) {
-                return res.status(409).json({ status: 409, data: { msg: err.message } });
-            }
-            throw err;
         }
 
         // Ako partneru saljemo cijene bez PDV-a, narucio je po njima, pa se
@@ -202,11 +226,51 @@ const apiConfirmOrderController = async (req, res) => {
             }
         }
 
-        await TicketsModel.bulkCreate(ticketsToCreate);
-        await ApiOrdersModel.update(
+        // Narudzba se preuzima uvjetnim prijelazom DRAFT -> CONFIRMED prije
+        // izdavanja karata: istek drzanja i druga istovremena potvrda tada je
+        // vise ne mogu dirati (inace bi dvostruka potvrda izdala karte dvaput).
+        const uvjet = { order_uuid, status: "DRAFT" };
+        if (order.seats_reserved) uvjet.hold_expires_at = { [Op.gt]: new Date() };
+        const [preuzeta] = await ApiOrdersModel.update(
             { status: "CONFIRMED", confirmed_at: new Date() },
+            { where: uvjet }
+        );
+        if (!preuzeta) {
+            const sada = await ApiOrdersModel.findOne({ where: { order_uuid } });
+            if (sada && istekla(sada)) {
+                if (sada.status === "DRAFT") await otkaziNepotvrdenu(ApiOrdersModel, sada);
+                return res.status(400).json({ status: 400, data: { msg: "Order expired" } });
+            }
+            return res.status(400).json({ status: 400, data: { msg: "Order not in DRAFT state" } });
+        }
+        const vratiUDraft = () => ApiOrdersModel.update(
+            { status: "DRAFT", confirmed_at: null },
             { where: { order_uuid } }
         );
+
+        // Mjesta su zauzeta vec pri /order. Samo starije narudzbe (bez
+        // rezervacije) provjeravaju kapacitet tek ovdje.
+        const reserveItems = stavkeZaBooking(order);
+        if (!order.seats_reserved) {
+            try {
+                await reserveBookings(reserveItems);
+            } catch (err) {
+                await vratiUDraft();
+                if (err.bookingRejection) {
+                    return res.status(409).json({ status: 409, data: { msg: err.message } });
+                }
+                throw err;
+            }
+        }
+        try {
+            await TicketsModel.bulkCreate(ticketsToCreate);
+        } catch (err) {
+            // Karte nisu izdane: narudzba se vraca u DRAFT. Rezervirana i dalje
+            // drzi mjesta do svog roka; starija ih je tek sad zauzela, pa ih vraca.
+            await vratiUDraft();
+            if (!order.seats_reserved) await releaseBookings(reserveItems);
+            throw err;
+        }
 
         return res.status(200).json({
             status: 200,
@@ -251,6 +315,16 @@ const apiCancelOrderController = async (req, res) => {
         if (!order) return res.status(404).json({ status: 404, data: { msg: "Order not found" } });
         if (partner_uuid && order.partner_uuid !== partner_uuid) {
             return res.status(404).json({ status: 404, data: { msg: "Order not found" } });
+        }
+
+        // Nepotvrdena narudzba nema karata, ali drzi mjesta: otkazom ih odmah
+        // vraca, bez cekanja na istek.
+        if (order.status === "DRAFT" && order.seats_reserved
+            && await otkaziNepotvrdenu(ApiOrdersModel, order)) {
+            return res.status(200).json({
+                status: 200,
+                data: { msg: "order canceled", return_amount: 0, canceled_tickets: [] },
+            });
         }
 
         const baseWhere = {
@@ -385,6 +459,8 @@ const apiOrderDetailsController = async (req, res) => {
                 created_at: order.createdAt,
                 confirmed_at: order.confirmed_at,
                 canceled_at: order.canceled_at,
+                // Do kada nepotvrdena narudzba drzi mjesta (null kad ne drzi).
+                expires_at: order.status === "DRAFT" && order.seats_reserved ? order.hold_expires_at : null,
                 order_items,
                 tickets: tickets.map(ticketResponseShape),
             },

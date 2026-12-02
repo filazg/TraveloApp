@@ -9,6 +9,7 @@ const { travelo_subscriber } = require('./controllers/subscriberController');
 const { startPartnerInvoiceScheduler } = require('./controllers/partnerInvoiceScheduler');
 const { startYescorStatusScheduler } = require('./controllers/yescorStatusScheduler');
 const { startPartnerCommissionReportScheduler } = require('./controllers/partnerCommissionReportScheduler');
+const { startApiOrderHoldScheduler } = require('./helpers/apiOrderHold');
 
 app.use(express.json({ limit: "10mb" }))
 app.use(bodyParser.json({ limit: "10mb" }))
@@ -37,6 +38,9 @@ const startService = async ()=>{
         const router = require('./routes/routes');
         app.use('/', router);
         travelo_subscriber('travelo_transactions_service')
+        // Istek drzanja mjesta nepotvrdenih API narudzbi — nije nocni prolaz i
+        // siguran je uz dva stacka na istoj bazi, pa ga TRAVELO_SCHEDULERS ne gasi.
+        startApiOrderHoldScheduler(models);
         if (SCHEDULERS_ON) {
             startPartnerInvoiceScheduler();
             startYescorStatusScheduler();
