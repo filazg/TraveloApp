@@ -17,6 +17,11 @@ import {
     IconButton,
     Paper,
     Stack,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
     TextField,
     Typography,
 } from "@mui/material";
@@ -580,6 +585,15 @@ function SailingDetailView({
         return out;
     }, [bookings, selected]);
 
+    // Analitika po vrsti karte (BFF: ticket_type_stats.po_luci) — otvara se
+    // klikom na karticu kategorije u luci.
+    const [vrsteOtvoreno, setVrsteOtvoreno] = useState(null); // { harbor, code }
+    const vrsteZaLuku = (harborId, code) => Object.entries(
+        selected?.ticket_type_stats?.po_luci?.[harborId]?.[code] || {}
+    )
+        .map(([tip, z]) => ({ tip, ...z }))
+        .sort((x, y) => String(x.naziv).localeCompare(String(y.naziv)));
+
     // Map from harbor pair → adjacent leg (used for per-harbor incoming/outgoing status).
     const legBetween = (fromHarborId, toHarborId) =>
         legs.find((l) => l.departure_harbor_id === fromHarborId && l.arrival_harbor_id === toHarborId);
@@ -651,6 +665,7 @@ function SailingDetailView({
                 Polazak: <b>{sailing.departure_planed || "—"}</b> · smjer: <b>{sailing.direction}</b>
                 {sailing.boat_uuid && ` · brod: ${sailing.boat_uuid.slice(0, 8)}`}
             </Typography>
+
 
             <Stack spacing={1.5}>
                 {harbors.map((h, idx) => {
@@ -805,8 +820,20 @@ function SailingDetailView({
                                             onboard: 0, capacity: 0,
                                         };
                                         return (
-                                            <Paper key={code} variant="outlined" sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "grey.50" }}>
-                                                <Typography fontWeight={700} fontSize={13} sx={{ mb: 0.5 }}>{categoryLabel(code)}</Typography>
+                                            <Paper
+                                                key={code}
+                                                variant="outlined"
+                                                onClick={() => setVrsteOtvoreno({ harbor: h, code })}
+                                                title="Klik za pregled po vrsti karte"
+                                                sx={{
+                                                    p: 1.25, borderRadius: 1.5, bgcolor: "grey.50", cursor: "pointer",
+                                                    "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" },
+                                                }}
+                                            >
+                                                <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.5 }}>
+                                                    <Typography fontWeight={700} fontSize={13}>{categoryLabel(code)}</Typography>
+                                                    <Typography fontSize={11} color="primary.main">po vrsti ›</Typography>
+                                                </Stack>
                                                 <Stack spacing={0.25}>
                                                     {!h.is_last && (
                                                         <RowInfo
@@ -886,6 +913,69 @@ function SailingDetailView({
                 )}
             </Stack>
 
+            {/* ANALITIKA PO VRSTI KARTE — otvara se klikom na karticu kategorije */}
+            <Dialog open={!!vrsteOtvoreno} onClose={() => setVrsteOtvoreno(null)} maxWidth="md" fullWidth>
+                {vrsteOtvoreno && (() => {
+                    const h = vrsteOtvoreno.harbor;
+                    const redci = vrsteZaLuku(h.harbor_id, vrsteOtvoreno.code);
+                    const stupci = [
+                        ...(!h.is_last ? [{ key: "ocekivano", naslov: "Očekivano", boja: "success.main" }] : []),
+                        ...(!h.is_last ? [{ key: "validirano", naslov: "Validirano", boja: "primary.main" }] : []),
+                        ...(!h.is_last ? [{ key: "s_drugih", naslov: "S drugih polazaka", boja: "warning.main" }] : []),
+                        ...(!h.is_first ? [{ key: "iskrcava", naslov: "Iskrcava se", boja: "error.main" }] : []),
+                        ...(!h.is_last ? [{ key: "na_brodu", naslov: "Na brodu" }] : []),
+                    ];
+                    const zbroj = (k) => redci.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+                    return (
+                        <>
+                            <DialogTitle>
+                                {h.harbor_name} · {categoryLabel(vrsteOtvoreno.code)}
+                                <Typography color="text.secondary" fontSize={13}>Po vrsti karte</Typography>
+                            </DialogTitle>
+                            <DialogContent>
+                                {redci.length === 0 ? (
+                                    <Typography color="text.secondary">Nema karata ove kategorije u ovoj luci.</Typography>
+                                ) : (
+                                    <Box sx={{ overflowX: "auto" }}>
+                                        <Table size="small" sx={{ "& td, & th": { whiteSpace: "nowrap" } }}>
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell sx={{ fontWeight: 700 }}>Vrsta karte</TableCell>
+                                                    {stupci.map((c) => (
+                                                        <TableCell key={c.key} align="right" sx={{ fontWeight: 700, color: c.boja }}>{c.naslov}</TableCell>
+                                                    ))}
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {redci.map((r) => (
+                                                    <TableRow key={r.tip}>
+                                                        <TableCell>{kratkiNaziv(r.naziv)}</TableCell>
+                                                        {stupci.map((c) => (
+                                                            <TableCell key={c.key} align="right" sx={{ color: r[c.key] ? "text.primary" : "text.disabled" }}>
+                                                                {r[c.key] || 0}
+                                                            </TableCell>
+                                                        ))}
+                                                    </TableRow>
+                                                ))}
+                                                <TableRow sx={{ "& td": { fontWeight: 700, borderTop: 2, borderColor: "divider" } }}>
+                                                    <TableCell>Ukupno</TableCell>
+                                                    {stupci.map((c) => (
+                                                        <TableCell key={c.key} align="right">{zbroj(c.key)}</TableCell>
+                                                    ))}
+                                                </TableRow>
+                                            </TableBody>
+                                        </Table>
+                                    </Box>
+                                )}
+                            </DialogContent>
+                            <DialogActions>
+                                <Button onClick={() => setVrsteOtvoreno(null)}>Zatvori</Button>
+                            </DialogActions>
+                        </>
+                    );
+                })()}
+            </Dialog>
+
             {/* CANCEL ARRIVAL DIALOG */}
             <Dialog open={cancelConfirmOpen} onClose={onCloseCancel} maxWidth="xs" fullWidth>
                 <DialogTitle>Otkazivanje uplovljavanja</DialogTitle>
@@ -913,6 +1003,12 @@ function SailingDetailView({
             </Dialog>
         </Box>
     );
+}
+
+// "Putna karta - Djeca 3-12" → "Djeca 3-12": prefiks je isti za sve vrste i
+// samo širi stupce.
+function kratkiNaziv(naziv) {
+    return String(naziv || "—").replace(/^Putna karta\s*-\s*/i, "");
 }
 
 function RowInfo({ label, value, subValue, bold, color }) {

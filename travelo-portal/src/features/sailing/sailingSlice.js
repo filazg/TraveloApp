@@ -46,6 +46,8 @@ export const fetchSailingDetailsThunk = createAsyncThunk(
                 // ostajali na nuli iako ih je posluzitelj uredno slao.
                 validation_counts: payload?.validation_counts || {},
                 ticket_counts: payload?.ticket_counts || {},
+                // Analitika po vrsti karte (po etapi i po luci ukrcaja).
+                ticket_type_stats: payload?.ticket_type_stats || {},
             };
         } catch (err) { return rejectWithValue(err.response?.data || { message: err.message }); }
     }

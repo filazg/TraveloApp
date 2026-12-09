@@ -38,6 +38,7 @@ const { managementReportController } = require('../controllers/dataControllers/m
 const { validateTicketController } = require('../controllers/dataControllers/validateTicketController');
 const { validationCountsController } = require('../controllers/dataControllers/validationCountsController');
 const { ticketCountsController } = require('../controllers/dataControllers/ticketCountsController');
+const { ticketTypeCountsController } = require('../controllers/dataControllers/ticketTypeCountsController');
 const { listBuyersController } = require('../controllers/dataControllers/buyersListController');
 const { yescorHealthController } = require('../controllers/dataControllers/yescorHealthController');
 const { yescorTestSubmitController } = require('../controllers/dataControllers/yescorTestSubmitController');
@@ -174,6 +175,12 @@ router
 router
     .route('/ticket_counts')
     .get(ticketCountsController)
+
+// Po vrsti karte: koliko karata zauzima mjesto i koliko je ocitano.
+// Kapetanskom modulu za analitiku zauzetosti po vrsti karte.
+router
+    .route('/ticket_type_counts')
+    .get(ticketTypeCountsController)
 
 router
     .route('/ticket_copy_prints')

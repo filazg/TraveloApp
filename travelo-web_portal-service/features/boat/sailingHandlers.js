@@ -93,12 +93,108 @@ const brojaciKarata = async (bookings) => {
     }
 };
 
+// Analitika po vrsti karte za kartice luka na kapetanskom modulu: za svaku luku
+// i kategoriju kapaciteta, po vrsti karte (Redovna, Djeca, Otočna…):
+//
+//   ocekivano   — prodane karte koje se ukrcavaju u ovoj luci
+//   validirano  — od toga očitane na ovom polasku
+//   s_drugih    — karte drugih polazaka očitane pri ukrcaju u ovoj luci
+//   iskrcava    — očitani putnici (ovog i drugih polazaka) kojima je ovo odredište
+//   na_brodu    — očitani putnici na etapi koja kreće iz ove luke
+//
+// Karta se vodi na relaciju putnika (npr. Zadar→Pula), a etape plovidbe su
+// susjedne luke (Zadar→Silba…). Relacije polaska zato se dohvaćaju iz boat
+// servisa (/departures/:uuid/routes za polazak iz svake luke), a karta se na
+// brodu broji na svakoj etapi koju njezina relacija pokriva.
+//
+// Izlaz: po_luci[luka][kategorija][vrsta] = { naziv, ocekivano, validirano,
+// s_drugih, iskrcava, na_brodu }
+const analitikaVrstaKarata = async (payload) => {
+    try {
+        const fizicke = payload?.physical_legs || [];
+        const luke = payload?.harbors || [];
+        if (!fizicke.length || !luke.length) return {};
+        const core = await getCoreServiceConfigData();
+        const urlBoat = core?.services?.boat?.url;
+        const urlT = core?.services?.transactions?.url;
+        const urlB = core?.services?.booking?.url;
+        if (!urlBoat || !urlT || !urlB) return {};
+
+        const odgovori = await Promise.all(fizicke.map((p) =>
+            axios.get(`${urlBoat}/departures/${p.uuid}/routes`, { timeout: 10000, validateStatus: () => true })
+        ));
+        const relacije = odgovori.flatMap((r) => (r.status === 200 ? (r.data?.data?.routes || []) : []));
+        if (!relacije.length) return {};
+
+        const [karte, preslike] = await Promise.all([
+            axios.get(`${urlT}/ticket_type_counts`, {
+                params: { route_uuids: relacije.map((r) => r.uuid).join(',') },
+                timeout: 10000, validateStatus: () => true,
+            }),
+            axios.get(`${urlB}/ticket_type_mappings`, { timeout: 10000, validateStatus: () => true }),
+        ]);
+        const vlastite = karte.data?.data?.counts || {};
+        const drugi = karte.data?.data?.drugi || {};
+        const mapa = new Map(
+            (preslike.data?.data?.mappings || [])
+                .map((m) => [m.ticket_type_uuid, m.category_code || m.category_uuid])
+        );
+
+        const redLuke = new Map(luke.map((h) => [h.harbor_id, Number(h.order) || 0]));
+        const etape = luke.slice(0, -1).map((h, i) => ({
+            od: h.harbor_id, odRed: Number(h.order) || 0, doRed: Number(luke[i + 1].order) || 0,
+        }));
+
+        const po_luci = {};
+        const zapis = (luka, kategorija, tip, naziv) => {
+            const k = ((po_luci[luka] ||= {})[kategorija] ||= {});
+            return (k[tip] ||= { naziv, ocekivano: 0, validirano: 0, s_drugih: 0, iskrcava: 0, na_brodu: 0 });
+        };
+        // Očitani putnik (bilo kojeg polaska) je na brodu na svim etapama
+        // relacije i iskrcava se u njezinoj dolaznoj luci.
+        const naBrodu = (r, kategorija, tip, naziv, n) => {
+            if (!n) return;
+            const odRed = Number(r.departure_harbor_order) || redLuke.get(r.departure_harbor_id) || 0;
+            const doRed = Number(r.arrival_harbor_order) || redLuke.get(r.arrival_harbor_id) || 0;
+            for (const e of etape) {
+                if (e.odRed >= odRed && e.doRed <= doRed) zapis(e.od, kategorija, tip, naziv).na_brodu += n;
+            }
+            zapis(r.arrival_harbor_id, kategorija, tip, naziv).iskrcava += n;
+        };
+
+        for (const r of relacije) {
+            for (const [tip, z] of Object.entries(vlastite[r.uuid] || {})) {
+                // Vrsta bez preslikavanja ne pripada nijednoj kategoriji kapaciteta
+                // (isto pravilo kao kod "Očekivano" i zauzetosti).
+                const kategorija = mapa.get(tip);
+                if (!kategorija) continue;
+                const s = zapis(r.departure_harbor_id, kategorija, tip, z.naziv);
+                s.ocekivano += z.prodano;
+                s.validirano += z.validirano;
+                naBrodu(r, kategorija, tip, z.naziv, z.validirano);
+            }
+            for (const [tip, z] of Object.entries(drugi[r.uuid] || {})) {
+                const kategorija = mapa.get(tip);
+                if (!kategorija) continue;
+                zapis(r.departure_harbor_id, kategorija, tip, z.naziv).s_drugih += z.n;
+                naBrodu(r, kategorija, tip, z.naziv, z.n);
+            }
+        }
+        return { po_luci };
+    } catch (error) {
+        // Dodatak pregledu, ne uvjet: bez njega detalj plovidbe radi kao prije.
+        console.log('analitika po vrsti karte nije dohvacena:', error?.message || error);
+        return {};
+    }
+};
+
 const handleGetSailingDetailsFeature = async (req, res) => {
     try {
         const raw = await getSailingDetailsController(req.params.uuid);
         const payload = raw?.data || { sailing: null, legs: [], bookings: [] };
         payload.validation_counts = await brojaciValidacija(payload.bookings);
         payload.ticket_counts = await brojaciKarata(payload.bookings);
+        payload.ticket_type_stats = await analitikaVrstaKarata(payload);
         res.send({ status: 200, data: payload });
     } catch (error) {
         res.status(500).send({ status: 500, error: error.message });
