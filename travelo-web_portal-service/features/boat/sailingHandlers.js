@@ -99,6 +99,7 @@ const brojaciKarata = async (bookings) => {
 //   ocekivano   — prodane karte koje se ukrcavaju u ovoj luci
 //   validirano  — od toga očitane na ovom polasku
 //   s_drugih    — karte drugih polazaka očitane pri ukrcaju u ovoj luci
+//   drugdje     — karte ovog polaska (ukrcaj ovdje) očitane na drugom polasku
 //   iskrcava    — očitani putnici (ovog i drugih polazaka) kojima je ovo odredište
 //   na_brodu    — očitani putnici na etapi koja kreće iz ove luke
 //
@@ -108,7 +109,7 @@ const brojaciKarata = async (bookings) => {
 // brodu broji na svakoj etapi koju njezina relacija pokriva.
 //
 // Izlaz: po_luci[luka][kategorija][vrsta] = { naziv, ocekivano, validirano,
-// s_drugih, iskrcava, na_brodu }
+// s_drugih, drugdje, iskrcava, na_brodu }
 const analitikaVrstaKarata = async (payload) => {
     try {
         const fizicke = payload?.physical_legs || [];
@@ -148,7 +149,7 @@ const analitikaVrstaKarata = async (payload) => {
         const po_luci = {};
         const zapis = (luka, kategorija, tip, naziv) => {
             const k = ((po_luci[luka] ||= {})[kategorija] ||= {});
-            return (k[tip] ||= { naziv, ocekivano: 0, validirano: 0, s_drugih: 0, iskrcava: 0, na_brodu: 0 });
+            return (k[tip] ||= { naziv, ocekivano: 0, validirano: 0, s_drugih: 0, drugdje: 0, iskrcava: 0, na_brodu: 0 });
         };
         // Očitani putnik (bilo kojeg polaska) je na brodu na svim etapama
         // relacije i iskrcava se u njezinoj dolaznoj luci.
@@ -171,6 +172,7 @@ const analitikaVrstaKarata = async (payload) => {
                 const s = zapis(r.departure_harbor_id, kategorija, tip, z.naziv);
                 s.ocekivano += z.prodano;
                 s.validirano += z.validirano;
+                s.drugdje += Number(z.drugdje) || 0;
                 naBrodu(r, kategorija, tip, z.naziv, z.validirano);
             }
             for (const [tip, z] of Object.entries(drugi[r.uuid] || {})) {

@@ -566,6 +566,30 @@ function SailingDetailView({
                 }
             }
         }
+
+        // Analitika po vrsti karte (BFF: ticket_type_stats.po_luci) broji karte
+        // po relaciji putnika i raspoređuje ih na sve etape koje relacija
+        // pokriva — karta Zadar→Pula ulazi u Zadru, na brodu je do Pule i ondje
+        // se iskrcava. Brojači iznad vide samo karte čija je relacija jedna
+        // etapa, pa se kad analitika postoji brojke uzimaju iz nje; tako se
+        // kartica i zbroj u prozoru "po vrsti" uvijek slažu. Bez analitike
+        // (greška u dohvatu, stariji poslužitelj) ostaje izračun iznad.
+        const poLuci = selected?.ticket_type_stats?.po_luci;
+        if (poLuci) {
+            const zbroj = (luka, code, polje) => Object.values(poLuci[luka]?.[code] || {})
+                .reduce((n, z) => n + (Number(z[polje]) || 0), 0);
+            for (const h of harbors) {
+                for (const code of categoryCodes) {
+                    const cur = stats[h.harbor_id]?.[code];
+                    if (!cur) continue;
+                    cur.board_planned = zbroj(h.harbor_id, code, "ocekivano");
+                    cur.validated = zbroj(h.harbor_id, code, "validirano");
+                    cur.validated_other = zbroj(h.harbor_id, code, "s_drugih");
+                    cur.validated_out = zbroj(h.harbor_id, code, "iskrcava");
+                    cur.on_board = zbroj(h.harbor_id, code, "na_brodu");
+                }
+            }
+        }
         return stats;
     }, [harbors, bookings, categoryCodes, selected]);
 
@@ -573,6 +597,17 @@ function SailingDetailView({
     // brod, a usao na drugi. U brojkama ove voznje stoje kao "jos nisu dosli",
     // pa se prikazuju zasebno — inace ih kapetan ceka bez potrebe.
     const drugdjeOcitanePoLuci = useMemo(() => {
+        // Iz analitike po vrsti karte kad postoji (vidi i karte preko više luka).
+        const poLuci = selected?.ticket_type_stats?.po_luci;
+        if (poLuci) {
+            const iz = {};
+            for (const [luka, poKat] of Object.entries(poLuci)) {
+                for (const poTipu of Object.values(poKat)) {
+                    for (const z of Object.values(poTipu)) iz[luka] = (iz[luka] || 0) + (Number(z.drugdje) || 0);
+                }
+            }
+            return iz;
+        }
         const brojaci = selected?.validation_counts || {};
         const out = {};
         const vidjene = new Set();
@@ -892,7 +927,7 @@ function SailingDetailView({
                                                                 jer po njemu ide kapacitet. */}
                                                             <RowInfo
                                                                 label="Na brodu"
-                                                                value={`${st.validated + st.validated_other} / ${st.capacity}`}
+                                                                value={`${st.on_board ?? (st.validated + st.validated_other)} / ${st.capacity}`}
                                                                 bold
                                                             />
                                                         </>
@@ -922,6 +957,8 @@ function SailingDetailView({
                         ...(!h.is_last ? [{ key: "ocekivano", naslov: "Očekivano", boja: "success.main" }] : []),
                         ...(!h.is_last ? [{ key: "validirano", naslov: "Validirano", boja: "primary.main" }] : []),
                         ...(!h.is_last ? [{ key: "s_drugih", naslov: "S drugih polazaka", boja: "warning.main" }] : []),
+                        ...(!h.is_last && redci.some((r) => r.drugdje > 0)
+                            ? [{ key: "drugdje", naslov: "Validirano na drugom polasku", boja: "warning.main" }] : []),
                         ...(!h.is_first ? [{ key: "iskrcava", naslov: "Iskrcava se", boja: "error.main" }] : []),
                         ...(!h.is_last ? [{ key: "na_brodu", naslov: "Na brodu" }] : []),
                     ];

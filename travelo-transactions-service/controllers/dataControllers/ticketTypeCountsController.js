@@ -1,10 +1,12 @@
 // Analitika kapetanskog modula po vrsti karte (Redovna, Djeca, Otočna…).
 //
-// counts[route][vrsta] = { naziv, prodano, validirano }
+// counts[route][vrsta] = { naziv, prodano, validirano, drugdje }
 //   prodano     — sve prodane karte relacije osim storniranih; kao i
 //                 /ticket_counts (za "Očekivano") uključuje i karte iskorištene
 //                 na drugom polasku, jer su prodane za ovaj.
 //   validirano  — od toga očitane NA OVOM polasku (očitanje bez other_voyage).
+//   drugdje     — od toga očitane na DRUGOM polasku (putnik ušao na drugi brod;
+//                 "Validirano na drugom polasku").
 //
 // drugi[route][vrsta] = { naziv, n }
 //   karte s drugih polazaka očitane na ovoj relaciji (other_voyage) — putnici
@@ -34,24 +36,22 @@ const ticketTypeCountsController = async (req, res) => {
         }
 
         const ocitaneOvdje = new Set();
+        const ocitaneDrugdje = new Set();
         if (karte.size) {
             const validacije = await TicketValidationModel.findAll({
-                where: {
-                    ticket_uuid: { [Op.in]: [...karte.keys()] },
-                    outcome: "validated",
-                    other_voyage: { [Op.not]: true },
-                },
-                attributes: ["ticket_uuid"],
+                where: { ticket_uuid: { [Op.in]: [...karte.keys()] }, outcome: "validated" },
+                attributes: ["ticket_uuid", "other_voyage"],
             });
-            for (const v of validacije) ocitaneOvdje.add(v.ticket_uuid);
+            for (const v of validacije) (v.other_voyage ? ocitaneDrugdje : ocitaneOvdje).add(v.ticket_uuid);
         }
 
         const counts = {};
         for (const [uuid, t] of karte) {
             const tip = t.ticket_type_uuid || "bez_tipa";
-            const z = ((counts[t.route_uuid] ||= {})[tip] ||= { naziv: t.ticket_type_name || "—", prodano: 0, validirano: 0 });
+            const z = ((counts[t.route_uuid] ||= {})[tip] ||= { naziv: t.ticket_type_name || "—", prodano: 0, validirano: 0, drugdje: 0 });
             z.prodano += 1;
             if (ocitaneOvdje.has(uuid)) z.validirano += 1;
+            else if (ocitaneDrugdje.has(uuid)) z.drugdje += 1;
         }
 
         // Karte drugih polazaka očitane na ovim relacijama.
