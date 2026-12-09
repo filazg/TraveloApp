@@ -157,14 +157,12 @@ export default function ModulesSelector() {
     // ugašen, pa je izgledao kao kvar: pločica je tu, klik ne radi, a nigdje ne
     // piše zašto. Sada naslovnica pokazuje samo ono što korisnik smije otvoriti.
     //
-    // Korisnik bez ijednog upisanog prava vidi sve — takav zapis znači da prava
-    // nisu postavljena, a ne da su sva oduzeta; suprotno bi mu dalo praznu
-    // naslovnicu i nikakav put dalje.
-    const jeDodijeljen = (m) => {
-        const perms = authData?.loggedUserData?.permissions || [];
-        if (perms.length === 0) return true;
-        return !!perms.find((perm) => perm.module_acr === m.acr);
-    };
+    // Korisnik bez ijednog upisanog prava ne vidi nijedan modul (dobije poruku
+    // ispod). Prije je takav korisnik vidio SVE — djelatnik kojem pravo na
+    // portal nije dodijeljeno (npr. samo operater deska/mobilne) otvarao je
+    // cijeli portal.
+    const perms = authData?.loggedUserData?.permissions || [];
+    const jeDodijeljen = (m) => !!perms.find((perm) => perm.module_acr === m.acr);
 
     const handleClick = (m) => () => {
         dispatch(setAuthData({ path: "selectedFeature", value: m }));
@@ -196,8 +194,22 @@ export default function ModulesSelector() {
     const transportRender = useFallback ? (authData.transportmodulesData || []) : transport;
     const basicRender = useFallback ? (authData.basicModulesData || []) : basic;
 
+    const jeAdmin = authData?.loggedUserData?.username === ADMIN_ONLY_USER;
+    const nemaModula = !useFallback && transportRender.length === 0 && basicRender.length === 0 && !jeAdmin;
+
     return (
         <Box sx={{ width: { xs: "100%", md: "90%", xl: "70%" }, mt: 5 }}>
+            {nemaModula && (
+                <Card sx={{ p: 4, borderRadius: 4, textAlign: "center" }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: 20 }}>
+                        Nemate dodijeljen nijedan modul
+                    </Typography>
+                    <Typography sx={{ color: "text.secondary", mt: 1 }}>
+                        Za pristup portalu obratite se administratoru da vam dodijeli prava.
+                    </Typography>
+                </Card>
+            )}
+
             {transportRender.length > 0 && (
                 <>
                     <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: 1.5 }}>
@@ -239,7 +251,7 @@ export default function ModulesSelector() {
                 </>
             )}
 
-            {authData?.loggedUserData?.username === ADMIN_ONLY_USER && (
+            {jeAdmin && (
                 <>
                     <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 700, letterSpacing: 1.5 }}>
                         SISTEM
