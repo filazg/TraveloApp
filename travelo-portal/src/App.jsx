@@ -3,6 +3,7 @@ import LoginPage from './features/auth/Login';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './features/auth/Layout';
 import RequireAuth from './features/auth/RequireAuth';
+import RequireModule from './features/auth/RequireModule';
 import ModuleSelectorPage from './features/modules/ModulesSelector';
 import AppLayout from './layout/AppLayout';
 import BackofficePage from './features/backoffice/BackofficePage';
@@ -83,6 +84,8 @@ function App() {
             <Route element={<RequireAuth />}>
               <Route element={<AppLayout />}>
                 <Route path='home' element={<ModuleSelectorPage/>}></Route>
+                {/* Sve ostale stranice: samo uz pravo na modul (RequireModule). */}
+                <Route element={<RequireModule />}>
                 <Route path='backoffice' element={<BackofficePage/>}></Route>
                 <Route path='backoffice/company' element={<CompanyPage/>}></Route>
                 <Route path='backoffice/business_premises' element={<BusinessPremisesPage/>}></Route>
@@ -144,6 +147,7 @@ function App() {
                 <Route path='kontrola/f2_greske' element={<F2ErrorsPage/>}></Route>
                 <Route path='kontrola/offline_prodaja' element={<SeopOfflineSalesPage/>}></Route>
                 <Route path='kontrola/storniranje' element={<TicketStornosPage/>}></Route>
+                </Route>
               </Route>
             </Route>
           </Route>
