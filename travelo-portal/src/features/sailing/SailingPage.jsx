@@ -32,6 +32,9 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import SearchIcon from "@mui/icons-material/Search";
 import DirectionsBoatIcon from "@mui/icons-material/DirectionsBoat";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
+import XLSX from "xlsx-js-style";
+import { buildKapetanWorkbook, kapetanFileName } from "./kapetanExcel";
 import {
     cancelLegThunk,
     clearSelected,
@@ -683,6 +686,54 @@ function SailingDetailView({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [harbors, legs]);
 
+    // Excel izvoz — iste brojke kao kartice luka i dijalog "po vrsti".
+    const preuzmiExcel = () => {
+        const poLuci = selected?.ticket_type_stats?.po_luci;
+        const luke = harbors.map((h, idx) => {
+            const prev = harbors[idx - 1];
+            const next = harbors[idx + 1];
+            const incomingLeg = prev ? legBetween(prev.harbor_id, h.harbor_id) : null;
+            const outgoingLeg = next ? legBetween(h.harbor_id, next.harbor_id) : null;
+            const hStatus = harborStatus(incomingLeg, outgoingLeg);
+            const opis = [
+                h.is_first ? "POLAZIŠTE" : h.is_last ? "ODREDIŠTE" : null,
+                !h.is_first ? `Uplovljavanje ${timeFromPlanned(h.planned_arrival)}` : null,
+                !h.is_last ? `Isplovljavanje ${timeFromPlanned(h.planned_departure)}` : null,
+                STATUS_LABEL[hStatus] || hStatus,
+            ].filter(Boolean).join(" · ");
+            const kategorije = categoryCodes.map((code, ci) => {
+                const st = harborStats[h.harbor_id]?.[code] || {};
+                const vrste = vrsteZaLuku(h.harbor_id, code).map((v) => ({ ...v, naziv: kratkiNaziv(v.naziv) }));
+                const drugdje = poLuci
+                    ? vrste.reduce((z, v) => z + (Number(v.drugdje) || 0), 0)
+                    : (ci === 0 ? Number(drugdjeOcitanePoLuci[h.harbor_id]) || 0 : 0);
+                return {
+                    naziv: categoryLabel(code),
+                    kapacitet: st.capacity || 0,
+                    ocekivano: st.board_planned || 0,
+                    validirano: st.validated || 0,
+                    s_drugih: st.validated_other || 0,
+                    drugdje,
+                    iskrcava: st.validated_out || 0,
+                    na_brodu: st.on_board ?? ((st.validated || 0) + (st.validated_other || 0)),
+                    vrste,
+                };
+            });
+            return { rb: idx + 1, naziv: h.harbor_name, opis, is_first: h.is_first, is_last: h.is_last, kategorije };
+        });
+        const sad = new Date();
+        const dd = (n) => String(n).padStart(2, "0");
+        const knjiga = buildKapetanWorkbook({
+            naslov: `${sailing.line_code || ""} · ${sailing.line_name || ""}`,
+            meta: [
+                `Polazak: ${sailing.departure_planed || "—"} · smjer: ${sailing.direction || "—"} · status: ${SAILING_LABEL[sailing.sailing_status] || sailing.sailing_status || "—"}`,
+                `Preuzeto: ${dd(sad.getDate())}.${dd(sad.getMonth() + 1)}.${sad.getFullYear()}. ${dd(sad.getHours())}:${dd(sad.getMinutes())}`,
+            ],
+            luke,
+        });
+        XLSX.writeFile(knjiga, kapetanFileName(sailing));
+    };
+
     return (
         <Box sx={{ width: "100%", maxWidth: 1400, p: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
@@ -693,6 +744,7 @@ function SailingDetailView({
                 </Typography>
                 {sailingChip(sailing.sailing_status)}
                 <Box sx={{ flex: 1 }} />
+                <Button startIcon={<FileDownloadIcon />} onClick={preuzmiExcel} disabled={!harbors.length}>Excel</Button>
                 <Button startIcon={<RefreshIcon />} onClick={onRefresh}>Osvježi</Button>
             </Stack>
 
