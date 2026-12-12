@@ -270,9 +270,10 @@ const finalizeWebSaleController = async (req, res) => {
 
         const invoice_year = invoiceDate.getFullYear();
         const invoice_no = await nextInvoiceNo(InvoiceModel, invoice_year, bd.uuid);
-        // F2 = kupac dao OIB → nema fiskalni broj (e-račun). Inače sekvencijalni F1 broj.
-        // Fiskalizacija: R1 (kupac s OIB-om) uvijek, inače kako je postavljeno na kanalu.
-        const fiskalRequired = Boolean(buyer.summary_buyer_company_vat_id) || cs.fiskal_required === true;
+        // F2 (e-račun, YesCor) samo za račun na tvrtku (R1, kupac dao OIB) i samo
+        // ako je na web kanalu dopušten (prekidač u postavkama kanala). Sve ostalo
+        // — građani, ali i R1 kad F2 nije dopušten — ide kao F1 s fiskalnim brojem.
+        const fiskalRequired = Boolean(buyer.summary_buyer_company_vat_id) && cs.fiskal_required === true;
         const invoice_fiskal_no = fiskalRequired
             ? null
             : await nextInvoiceFiskalNo(InvoiceModel, invoice_year, bd.uuid);
@@ -351,7 +352,7 @@ const finalizeWebSaleController = async (req, res) => {
             buyer_tel: buyer.summary_buyer_phone || null,
         }).catch(() => {});
 
-        // F2 fiskalizacija preko YesCor — ako je buyer dao OIB.
+        // F2 fiskalizacija preko YesCor — račun na tvrtku uz dopušten F2 na kanalu.
         if (fiskalRequired) {
             try {
                 const { sendInvoiceToYescor } = require("../integrations/sendInvoiceToYescor");

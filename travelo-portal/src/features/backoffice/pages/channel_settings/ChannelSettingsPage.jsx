@@ -216,8 +216,15 @@ export default function ChannelSettingsPage({ channel, title, subtitle, hint, sh
                                 onChange={(e) => set({ fiskal_required: e.target.checked })}
                             />
                         }
-                        label="Fiskalizacija računa (F2 / YesCor)"
+                        label={channel === "web"
+                            ? "Dopusti F2 (e-račun, YesCor) za račune na tvrtku (R1)"
+                            : "Fiskalizacija računa (F2 / YesCor)"}
                     />
+                    {channel === "web" && (
+                        <Typography variant="caption" color="text.secondary" sx={{ mt: -1.5 }}>
+                            Vrijedi samo kad kupac upiše OIB tvrtke. Svi ostali računi izdaju se kao F1 s fiskalnim brojem.
+                        </Typography>
+                    )}
 
                     <TextField
                         fullWidth
