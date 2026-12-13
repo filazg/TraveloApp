@@ -8,12 +8,18 @@ const BROKER_NS = process.env.TRAVELO_BROKER_NS || 'boat';
 const travelo_publisher = (queueName, message)=>{
     try {
         amqp.connect(process.env.RABBITMQ_URL || 'amqp://kl-admin1:kl-admin123@209.38.200.220', (err, connection)=>{
+        // Bez brokera se poruka gubi, ali servis radi dalje — prije je
+        // `throw` iz callbacka rušio cijeli proces.
         if(err){
-            throw err;
+            console.log('PUBLISHER connect error:', err?.message || err);
+            return;
         }
+            connection.on('error', (e)=> console.log('PUBLISHER connection error:', e?.message || e));
             connection.createChannel((err, channel)=>{
                 if(err){
-                    throw err;
+                    console.log('PUBLISHER channel error:', err?.message || err);
+                    try { connection.close(); } catch (_) { /* vec zatvoreno */ }
+                    return;
                 }
                 let queue = `${queueName}_${BROKER_NS}`;
                 let msg = JSON.stringify(message);
