@@ -205,7 +205,7 @@ export function ZamjenaTraka() {
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                 <SwapHorizIcon color="warning" />
-                <Box sx={{ flex: 1 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography fontWeight={800} fontSize={14}>
                         ZAMJENA {stare.length === 1 ? "KARTE" : `${stare.length} KARATA`}
                     </Typography>
@@ -214,16 +214,21 @@ export function ZamjenaTraka() {
                         {" — odaberite novi polazak i dodajte "}{stare.length === 1 ? "kartu" : `${stare.length} karte`}
                     </Typography>
                 </Box>
-                <Button size="small" variant="outlined" color="inherit" onClick={() => dispatch(setStateData({ path: "zamjena", value: null }))}>
-                    Odustani od zamjene
+                <Button size="small" variant="outlined" color="inherit" sx={{ whiteSpace: "nowrap", flexShrink: 0 }} onClick={() => dispatch(setStateData({ path: "zamjena", value: null }))}>
+                    Odustani
                 </Button>
             </Box>
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 1, pt: 1, borderTop: 1, borderColor: "warning.main" }}>
-                <Typography fontWeight={700}>
-                    Priznato s karte {oznake} ({z.postotak} %)
+            {/* Naziv se smije prelomiti, iznos s valutom nikad — stoji desno u
+                jednom komadu, i kad je stupac košarice uzak. */}
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, mt: 1, pt: 1, borderTop: 1, borderColor: "warning.main" }}>
+                <Typography fontWeight={700} fontSize={14} sx={{ flex: 1, minWidth: 0 }}>
+                    Priznato ({z.postotak} %)
+                    <Typography component="span" fontSize={12} color="text.secondary" sx={{ display: "block", wordBreak: "break-word" }}>
+                        {stare.length === 1 ? "karta" : "karte"} {oznake}
+                    </Typography>
                 </Typography>
-                <Typography fontWeight={800} color="error.main">
-                    − {fmt(z.priznato)}
+                <Typography fontWeight={800} fontSize={16} color="error.main" sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                    −{" "}{(Number(z.priznato) || 0).toFixed(2)}{" "}EUR
                 </Typography>
             </Box>
         </Paper>
