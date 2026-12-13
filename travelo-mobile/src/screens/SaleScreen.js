@@ -125,6 +125,18 @@ export default function SaleScreen() {
     // Za koje se vrste roditelja otvara prozor dodatnih karata (niz uuid-a).
     const [extrasZa, setExtrasZa] = useState(null);
     const [scanResult, setScanResult] = useState(null); // { code, at }
+    // Zeleno "VALIDIRANO" se samo zatvara nakon 2 s — djelatnik ne mora tapkati
+    // između putnika. Crvene i žute poruke (odbijeno, već validirano) i ekran
+    // s gumbima ostaju dok ih djelatnik ne zatvori, da odbijena karta ne promakne.
+    // Zatvara se samo isto očitanje (`at`); novo očitanje u međuvremenu ostaje.
+    useEffect(() => {
+        if (scanResult?.result?.kind !== 'validated') return undefined;
+        const ovo = scanResult.at;
+        const t = setTimeout(() => {
+            setScanResult((trenutno) => (trenutno?.at === ovo ? null : trenutno));
+        }, 2000);
+        return () => clearTimeout(t);
+    }, [scanResult]);
     const [paymentMethodUuid, setPaymentMethodUuid] = useState(null);
     // Otočne karte u košarici — svaka kao zaseban entry s SEOP metadata.
     const [islandTickets, setIslandTickets] = useState([]);
