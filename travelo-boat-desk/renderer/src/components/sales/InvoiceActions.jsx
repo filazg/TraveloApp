@@ -139,7 +139,7 @@ export default function InvoicesActions ({ params, rowId}) {
                 payment = await window.api.app.cardPaymentIPC({
                     comPort: appData.basicData.settings.pos_port,
                     transactionType: "05",// polje 5 (2) Sale OVO 
-                    printerFlag: appData.basicData.settings.pos_print_on_app,     // polje 6 (1)
+                    printerFlag: appData.basicData.settings.pos_print_on_app ? "0" : "1", // isto kao kod prodaje; prije je odlazio true/false
                     cashierId: "01",      // polje 7 (2)
                     // seq: invoice.payment_details.seq,
                     authCode: params.row.payment_data.authCode, 

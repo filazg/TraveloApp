@@ -105,7 +105,7 @@ export default function TicketsActions ({ params, rowId}) {
             payment = await window.api.app.cardPaymentIPC({
                 comPort: appData.basicData.settings.pos_port,
                 transactionType: "05",
-                printerFlag: appData.basicData.settings.pos_print_on_app,
+                printerFlag: appData.basicData.settings.pos_print_on_app ? "0" : "1", // isto kao kod prodaje; prije je odlazio true/false
                 cashierId: "01",
                 authCode: racun.payment_data.authCode,
                 tid: racun.payment_data.tid,
