@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const axios = require('axios');
 const { suffixOriginala, suffixKopije, qrSaSuffixom, MAX_KOPIJA } = require("../helpers/ticketCopyMark.cjs");
-const { nasumicanBroj: brojKarte } = require("../helpers/ticketCode.cjs");
+const { nasumicanBroj: brojKarte, DULJINA: BROJ_KARTE_DULJINA } = require("../helpers/ticketCode.cjs");
 const https = require("https");
 const { Op } = require("sequelize");
 const { pairingDataModel } = require("../db/models/Pairing.cjs");
@@ -1726,16 +1726,31 @@ const prikazKarte = (karta, lokalna) => (lokalna ? {
   status: karta.status,
 });
 
+// Na ispisu se iza broja karte (12 znakova) dopisuju tri znaka oznake
+// originala/kopije. Blagajnik zna prepisati sve što vidi, pa se traži prvo
+// točno upisano (karte iz starog sustava i partnerske imaju drugi format), a
+// ako nema — samo prvih 12 znakova.
+const oznakeZaTrazenje = (upisano) => {
+  const o = String(upisano || '').replace(/\s+/g, '').trim();
+  if (!o) return [];
+  return o.length > BROJ_KARTE_DULJINA ? [o, o.slice(0, BROJ_KARTE_DULJINA)] : [o];
+};
+
 const lookupExternalTicketService = async (ticketCode) => {
   try {
-    const oznaka = String(ticketCode || '').trim();
-    if (!oznaka) return { ok: false, reason: 'Upiši oznaku karte.' };
+    const oznake = oznakeZaTrazenje(ticketCode);
+    if (!oznake.length) return { ok: false, reason: 'Upiši oznaku karte.' };
+    let oznaka = oznake[0];
 
     // Vlastita karta se ne šalje natrag na traženje — nudi se odmah, samo se
     // stornira drugim putem: ondje su i račun i stavke, pa storno ispravlja
     // izvorni račun umjesto da radi zaseban. Traži se bez razlike velikih i
     // malih slova (SQLite LIKE je za ASCII neosjetljiv na veličinu).
-    const lokalna = await ticketsModel.findOne({ where: { ticket_code: { [Op.like]: oznaka } } });
+    let lokalna = null;
+    for (const o of oznake) {
+      lokalna = await ticketsModel.findOne({ where: { ticket_code: { [Op.like]: o } } });
+      if (lokalna) { oznaka = o; break; }
+    }
     if (lokalna) {
       const karta = lokalna.toJSON();
       const stornirana = karta.ticket_status === 'CANCELED' || !!karta.ticket_is_canceled || !!karta.ticket_deactivate;
@@ -1783,18 +1798,23 @@ const lookupExternalTicketService = async (ticketCode) => {
     const backendUrl = settingsData?.backend_url;
     if (!backendUrl) return { ok: false, reason: 'Backend nije postavljen u postavkama.' };
 
-    const odgovor = await axios.get(backendUrl + '/terminals/terminal/external_ticket', {
-      params: { ticket_code: oznaka },
-      headers: { authorization: 'Bearer ' + pairingData?.token },
-      httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-      timeout: 20000,
-      validateStatus: () => true,
-    });
-    if (odgovor.status !== 200) {
-      const poruka = odgovor.data?.data?.message || odgovor.data?.message || ('HTTP ' + odgovor.status);
-      return { ok: false, reason: poruka };
+    let odgovor = null;
+    let podaci = {};
+    for (const o of oznake) {
+      odgovor = await axios.get(backendUrl + '/terminals/terminal/external_ticket', {
+        params: { ticket_code: o },
+        headers: { authorization: 'Bearer ' + pairingData?.token },
+        httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+        timeout: 20000,
+        validateStatus: () => true,
+      });
+      if (odgovor.status !== 200) {
+        const poruka = odgovor.data?.data?.message || odgovor.data?.message || ('HTTP ' + odgovor.status);
+        return { ok: false, reason: poruka };
+      }
+      podaci = odgovor.data?.data ?? odgovor.data ?? {};
+      if (podaci.found) break;
     }
-    const podaci = odgovor.data?.data ?? odgovor.data ?? {};
     if (!podaci.found) {
       return { ok: false, reason: podaci.message || 'Karta s tom oznakom ne postoji.' };
     }
