@@ -8,7 +8,7 @@ const BROKER_NS = process.env.TRAVELO_BROKER_NS || 'boat';
 
 const travelo_subscriber = async (queueName) => {
     try {
-        amqp.connect('amqp://kl-admin1:kl-admin123@209.38.200.220', (err, connection) => {
+        amqp.connect(process.env.RABBITMQ_URL || 'amqp://kl-admin1:kl-admin123@209.38.200.220', (err, connection) => {
             if(err){
                 throw(err)
             }
