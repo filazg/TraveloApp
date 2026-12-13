@@ -359,8 +359,10 @@ export default function SaleScreen() {
                 });
                 soundError();
             } else {
-                // Uvijek tražimo ručnu potvrdu — scan samo prikaže info, user tap-ne
-                // gumb za validaciju. Harbor mismatch je flag koji mijenja boju/poruku.
+                // Ručna potvrda samo kad djelatnik ima što odlučiti: kriva luka,
+                // karta s drugog polaska ili povezane karte iste narudžbe (jedna
+                // ili sve). Obična valjana karta validira se odmah, bez klika —
+                // na vratima je to velika većina očitanja.
                 const selectedHarbor = fromHarbor;
                 const harborMismatch = Boolean(
                     selectedHarbor
@@ -386,7 +388,15 @@ export default function SaleScreen() {
                     currentVoyageTime: fromTime || '',
                     related,
                 };
-                soundPrompt();
+                if (!harborMismatch && !otherVoyageSameRelation && related.length === 0) {
+                    doValidate([local], code, null);
+                    result = {
+                        kind: 'validated',
+                        ticket: { ...local, status: 'validated', validate_data: new Date().toISOString() },
+                    };
+                } else {
+                    soundPrompt();
+                }
             }
             setScanResult({ code, at: new Date(), result });
         } catch (err) {
