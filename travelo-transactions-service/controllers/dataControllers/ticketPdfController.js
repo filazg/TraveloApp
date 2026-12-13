@@ -73,7 +73,7 @@ const toTemplateTicket = async (t) => ({
     seop_pravo: t.seop_pravo || null,
     seop_otok: t.seop_otok || null,
     seop_discount_pct: t.seop_discount_pct ?? null,
-    qr_data_url: await QRCode.toDataURL(qrPayload(t), { width: 240, margin: 1 }),
+    qr_data_url: await QRCode.toDataURL(qrPayload(t), { width: 440, margin: 1 }),
     qr_payload: qrPayload(t),
     // Ujednacen zapis za novi predlozak; stari i dalje cita sirova polja.
     departure_fmt: fmtDatum(t.departure || t.departure_planed),
@@ -161,7 +161,7 @@ const obojiQr = async (ticketsData, izabran) => {
     return Promise.all(ticketsData.map(async (t) => ({
         ...t,
         qr_data_url: await QRCode.toDataURL(t.qr_payload, {
-            width: 240, margin: 1, color: { dark: izabran.qr_color, light: "#ffffff" },
+            width: 440, margin: 1, color: { dark: izabran.qr_color, light: "#ffffff" },
         }),
     })));
 };

@@ -28,8 +28,8 @@ const PREDLOSCI = [
         description: "Krilo dizajn (KRILO RADNI PRIJEDLOG 2): svaka karta na svojoj A4 stranici.",
         file: "ticketsKriloTemplate.ejs",
         supports_summary: false,
-        // QR u plavoj boji dizajna; skeneri ga citaju jednako kao crni.
-        qr_color: "#2e54a2",
+        // QR je crn (zadano), ne u plavoj boji dizajna: bolji kontrast na
+        // ekranu mobitela i na slabijem ispisu, skeneri ga brze hvataju.
     },
 ];
 
