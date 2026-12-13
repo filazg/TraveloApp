@@ -62,6 +62,10 @@ const getBookingDataService = async(data) =>{
                 vip_free:book.passanger_vip_capacity - book.passanger_vip_occupied,
                 pets_free:book.pets_capacity - book.pets_occupied,
                 bicycle_free:book.bicycle_capacity - book.bicycle_occupied,
+                // Prodano (zauzeto) po kategoriji — prikazuje se uz slobodna mjesta.
+                passanger_sold:Number(book.passanger_occupied) || 0,
+                pets_sold:Number(book.pets_occupied) || 0,
+                bicycle_sold:Number(book.bicycle_occupied) || 0,
             }
             dataToSendd = [...dataToSendd, newBook]
         }

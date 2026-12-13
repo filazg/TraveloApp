@@ -24,6 +24,20 @@ export default function TripsBar() {
         return Math.min(...spanning.map((b) => Number(b[type]) || 0));
     };
 
+    // Prodano na relaciji: najveća zauzetost među etapama koje relacija
+    // pokriva — par slobodnim mjestima (najmanje slobodnih = najviše prodanih).
+    const sold = ({ type, id }) => {
+        const bookings = appData.searchData?.bookingData || [];
+        const depOrder = Number(id.departure_harbor_order);
+        const arrOrder = Number(id.arrival_harbor_order);
+        const spanning = bookings.filter((b) =>
+          Number(b.departure_harbor_order) >= depOrder &&
+          Number(b.arrival_harbor_order) <= arrOrder
+        );
+        if (spanning.length === 0) return 0;
+        return Math.max(...spanning.map((b) => Number(b[type]) || 0));
+    };
+
     const handleSelectTrip = async (data) => {
         console.log(data)
             dispatch(
@@ -177,6 +191,7 @@ export default function TripsBar() {
                   >
                     <TableHead>
                       <TableRow>
+                        <TableCell />
                         <TableCell align="center">PUTNICI</TableCell>
                         <TableCell align="center">KAVEZI</TableCell>
                         <TableCell align="center">BICIKLI</TableCell>
@@ -188,14 +203,31 @@ export default function TripsBar() {
                           "&:last-child td, &:last-child th": { border: 0 },
                         }}
                       >
-                        <TableCell align="center" component="th" scope="row">
+                        <TableCell component="th" scope="row" sx={{ fontSize: 11, color: "text.secondary" }}>
+                          Slobodno
+                        </TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 700 }}>
                           {capacity({ type: "passanger_free", id: departure })}
                         </TableCell>
-                        <TableCell align="center">
+                        <TableCell align="center" sx={{ fontWeight: 700 }}>
                           {capacity({ type: "pets_free", id: departure })}
                         </TableCell>
-                        <TableCell align="center">
+                        <TableCell align="center" sx={{ fontWeight: 700 }}>
                           {capacity({ type: "bicycle_free", id: departure })}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow sx={{ "& td, & th": { border: 0 } }}>
+                        <TableCell component="th" scope="row" sx={{ fontSize: 11, color: "text.secondary" }}>
+                          Prodano
+                        </TableCell>
+                        <TableCell align="center">
+                          {sold({ type: "passanger_sold", id: departure })}
+                        </TableCell>
+                        <TableCell align="center">
+                          {sold({ type: "pets_sold", id: departure })}
+                        </TableCell>
+                        <TableCell align="center">
+                          {sold({ type: "bicycle_sold", id: departure })}
                         </TableCell>
                       </TableRow>
                     </TableBody>
