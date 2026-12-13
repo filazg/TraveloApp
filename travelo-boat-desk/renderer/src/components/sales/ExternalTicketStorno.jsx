@@ -5,6 +5,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
+import { jeKartica } from "./RefundMethodPicker";
 
 // Storno karte prodane na drugom prodajnom mjestu. Putnik dolazi s kartom koju
 // ova blagajna nikad nije izdala, pa se karta traži na poslužitelju po oznaci.
@@ -21,7 +22,10 @@ export default function ExternalTicketStorno() {
     const [zauzeto, setZauzeto] = useState(false);
     const [sredstvoUuid, setSredstvoUuid] = useState("");
 
-    const sredstva = appData.basicData?.payment_methods || [];
+    // Ovdje se ne radi povrat kroz POS terminal, pa kartica nije ponuđena — novac
+    // se vraća gotovinom ili drugim nekartičnim sredstvom. Kartični povrat ide
+    // iz popisa karata/računa na blagajni gdje je karta plaćena.
+    const sredstva = (appData.basicData?.payment_methods || []).filter((p) => !jeKartica(p));
 
     const ocisti = () => {
         setNalaz(null);

@@ -1,22 +1,19 @@
-import { Box, Button, Fab, Modal, Stack, Typography } from "@mui/material";
+import { Box, Fab } from "@mui/material";
 
 import PrintIcon from '@mui/icons-material/Print';
 import CancelIcon from '@mui/icons-material/Cancel';
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
-import { useCallback, useRef, useState } from "react";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
+import { useRefundMethodPicker, jeKartica } from "./RefundMethodPicker";
 
 export default function TicketsActions ({ params, rowId}) {
     const dispatch = useDispatch()
     const appData = useSelector(allAppData);
-    const [cancelPaymentMethod, setCancelPaymentMethod] = useState()
-    const [cancelPaymentModal, setCancelPaymentModal] = useState(false)
-
-    const [confirmed, setConfirmed] = useState(false);
 
     // Postotak povrata — zajednička komponenta, ista i za storno računa.
     const stornoPicker = useStornoPercentagePicker()
+    const refundPicker = useRefundMethodPicker()
 
     // Stornirana karta se ni ne ispisuje ni ne stornira ponovno. Gumbi se gase
     // umjesto da se klik dočeka porukom — blagajnik odmah vidi da ne ide.
@@ -25,10 +22,6 @@ export default function TicketsActions ({ params, rowId}) {
         || !!params.row?.ticket_deactivate
 
 
-    const handleCloseCancelModal = async()=>{
-        setCancelPaymentModal(false)
-    }
-
     const handlePrintTicket = async()=>{
         await dispatch(setStateData({path:'status', value:'loading'}))
         await dispatch(setStateData({path:'loadingText', value:'Ispis kopije karte...'}))
@@ -36,28 +29,6 @@ export default function TicketsActions ({ params, rowId}) {
         await dispatch(setStateData({path:'status', value:'ready'}))
     }
 
-    const resolverRef = useRef(null);
-
-    const askForConfirmation = useCallback(() => {
-        setCancelPaymentModal(true);
-
-        return new Promise((resolve) => {
-            resolverRef.current = resolve;
-        });
-    }, []);
-
-    const closeWithAnswer = (answer) => {
-        console.log('ANSSWER ', answer)
-
-        setCancelPaymentModal(false);
-
-        // resolve promise
-        if (resolverRef.current) {
-        resolverRef.current(answer);
-        resolverRef.current = null;
-        }
-    };
-    
     const handleCancelTicket = async()=>{
         // Rok s obzirom na polazak provjerava se prije svega — prije odabira
         // postotka i prije kartičnog povrata, koji se ne da poništiti.
@@ -83,6 +54,36 @@ export default function TicketsActions ({ params, rowId}) {
         if (!pctAnswer?.status) return
         const stornoPct = pctAnswer.value
 
+        const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
+        const racun = invoiceData?.data?.invoice || {}
+        if (racun.invoice_status === 'canceled-orginal' || racun.invoice_status === 'canceled') {
+            await dispatch(setStateData({path:'alertData', value:{message:'Kartu nije moguće stornirati',severity:'error'}}))
+            return
+        }
+        if (params.row.ticket_status === 'CANCELED') {
+            await dispatch(setStateData({path:'alertData', value:{message:'Karta je već stornirana',severity:'error'}}))
+            return
+        }
+
+        // Sredstvo povrata. Na karticu samo ako je račun plaćen karticom — povrat
+        // ide kroz POS na istu transakciju. Nakon djelomičnog storna kartični
+        // povrat na tu transakciju više nije moguć, pa tada ostaju nekartična.
+        const iznosPovrata = +(Number(params.row?.ticket_single_price || 0) * stornoPct / 100).toFixed(2)
+        const karticniRacun = racun.invoice_payment_method_fiscal_mark === 'K' && !!racun.payment_data
+        const djelomicnoStorniran = racun.invoice_status === 'canceled-partial'
+        const placenoKarticom = karticniRacun && !djelomicnoStorniran
+        const methodAnswer = await refundPicker.ask({
+            label: `Karta ${params.row?.ticket_code || ''}`,
+            amount: iznosPovrata,
+            karticaDopustena: placenoKarticom,
+            razlogBezKartice: karticniRacun
+                ? 'Na ovom računu već je napravljen kartični povrat, pa drugi povrat na karticu nije moguć.'
+                : 'Račun nije plaćen karticom, pa povrat na karticu nije moguć.',
+            izvorniUuid: racun.invoice_payment_method_uuid,
+        })
+        if (!methodAnswer?.status) return
+        const odabranoSredstvo = methodAnswer.method
+
         await dispatch(setStateData({path:'status', value:'loading'}))
         await dispatch(setStateData({path:'loadingText', value:'Priprema podataka...'}))
         let payment = {};
@@ -90,95 +91,49 @@ export default function TicketsActions ({ params, rowId}) {
         let message = '';
         let severity = 'success'
         let paymentResponse = {};
-        let paymentMethod = {}
-        const pay= true
-        const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
-        console.log('INOVOICE DATA:', invoiceData.data.invoice)
-        if(invoiceData.data.invoice?.invoice_status === 'canceled-orginal' || invoiceData.data.invoice?.invoice_status === 'canceled'){
-            await dispatch(setStateData({path:'alertData', value:{message:'Kartu nije moguće stornirati',severity:'error'}}))
-        }else if(invoiceData.data.invoice?.invoice_status === 'canceled-partial'){
-            // Validaciju na ukrcaju provjerava poslužitelj (checkStornoRokIPC gore);
-            // 'VALIDATE' je ovdje automatska validacija pri prodaji i ne priječi
-            // storno. Prije je ova grana javljala grešku, a storno svejedno
-            // prolazio jer isOk nije bio spušten.
-            if(params.row.ticket_status === 'CANCELED'){
-                isOk = false
-                await dispatch(setStateData({path:'alertData', value:{message:'Karta je već stornirana',severity:'error'}}))
-            }else{
-               if (!cancelPaymentMethod) {
-                    const answer = await askForConfirmation(); // <— ovdje "stane" dok user ne klikne
-                    if (!answer.status) {
-                        console.log('odustao je faca')
-                        isOk = false
-                    }
-                    setCancelPaymentMethod(answer.data);
-                    message = "Račun je uspiješno storniran";
-                    severity = 'success'
-                    paymentMethod= answer.data
-                    console.log("✅ User potvrdio, state postavljen u true.");
-                }
+        let paymentMethod = odabranoSredstvo
+
+        if (placenoKarticom && jeKartica(odabranoSredstvo)) {
+            await dispatch(setStateData({path:'loadingText', value:'Kartični povrat...'}))
+            payment = await window.api.app.cardPaymentIPC({
+                comPort: appData.basicData.settings.pos_port,
+                transactionType: "05",
+                printerFlag: appData.basicData.settings.pos_print_on_app,
+                cashierId: "01",
+                authCode: racun.payment_data.authCode,
+                tid: racun.payment_data.tid,
+                cardDataSource : racun.payment_data.cardDataSource,
+                // Na karticu se vraća iznos povrata (s postotkom), ne puna cijena karte.
+                amount1: iznosPovrata.toFixed(2),
+                amount2: "",
+            });
+            const data = payment.data || {};
+            const flag = data.transactionFlag || '';
+            const approvedFlags = ["01", "02", "99"];
+            if (!payment.ok) {
+                message = payment.error || 'Došlo je do greške pri kartičnom plaćanju. NOK';
+                severity = 'error'
+                isOk = false;
+            } else if (data.displayMessage === "LIMIT PREKORACEN") {
+                message = "LIMIT PREKORACEN";
+                severity = 'error'
+                isOk = false;
+            } else if (data.displayMessage === "ALREADY REF") {
+                message = "Transakcija je već stornirana.";
+                severity = 'error'
+                isOk = false;
+            } else if (data.displayMessage === "") {
+                message = "Došlo je do greške pri kartičnom plaćanju. Nepoznat razlog";
+                severity = 'error'
+                isOk = false;
+            } else if (!approvedFlags.includes(flag)) {
+                message = `Kartično plaćanje nije odobreno. Kod: ${flag} - ${data.displayMessage || 'Nepoznat razlog'}`;
+                severity = 'error'
+                isOk = false;
+            } else {
+                message = "Karta je uspješno stornirana";
+                paymentResponse = data;
             }
-        }else{
-            if(params.row.ticket_status === 'CANCELED'){
-                isOk = false
-                await dispatch(setStateData({path:'alertData', value:{message:'Karta je već stornirana',severity:'error'}}))
-            }else{
-                if(invoiceData.data.invoice.invoice_payment_method_fiscal_mark === 'K'){
-                    console.log('IFFFFF JEEEEE')
-                    await dispatch(setStateData({path:'loadingText', value:'Kartično plačanje...'}))
-                    payment = await window.api.app.cardPaymentIPC({
-                        comPort: appData.basicData.settings.pos_port,
-                        transactionType: "05",// polje 5 (2) Sale OVO 
-                        printerFlag: appData.basicData.settings.pos_print_on_app,     // polje 6 (1)
-                        cashierId: "01",      // polje 7 (2)
-                        authCode: invoiceData.data.invoice.payment_data.authCode, 
-                        tid: invoiceData.data.invoice.payment_data.tid,
-                        cardDataSource : invoiceData.data.invoice.payment_data.cardDataSource,
-                        //transactionNumber: "",// polje 8 (0 or 6) - prazno
-                        amount1: params.row.ticket_single_price.toFixed(2),      // polje 10 (Transaction Amount 1) - u najmanjim jedinicama (100 -> 1.00 HRK ako exponent +2) OVO 
-                        amount2: "",          // polje 12 OVO
-                    
-                    });
-                    console.log('PAYMENT ', payment)
-                    const data = payment.data || {};
-                    const flag = data.transactionFlag || '';
-                    const approvedFlags = ["01", "02", "99"];
-                    if (!payment.ok) {
-                        message = payment.error || 'Došlo je do greške pri kartičnom plaćanju. NOK';
-                        severity = 'error'
-                        isOk = false;
-                    }else if (data.displayMessage === "LIMIT PREKORACEN") {
-                        message = "LIMIT PREKORACEN";
-                        severity = 'error'
-                        isOk = false;
-                        
-                    }else if (data.displayMessage === "ALREADY REF") {
-                        message = "Transakcija je već stornirana.";
-                        severity = 'error'
-                        isOk = false;                
-                    }else if (data.displayMessage === "") {
-                        message = "Došlo je do greške pri kartičnom plaćanju. Nepoznat razlog";
-                        severity = 'error'
-                        isOk = false;                
-                    }else if (!approvedFlags.includes(flag)) {
-                        message = `Kartično plaćanje nije odobreno. Kod: ${flag} - ${data.displayMessage || 'Nepoznat razlog'}`;
-                        severity = 'error'
-                        isOk = false;
-                    }else if(approvedFlags.includes(flag)){
-                        message = "Račun je uspiješno storniran";
-                        severity = 'success'
-                        paymentResponse = data;
-                        paymentMethod = await appData.basicData.payment_methods.find((pay)=> (pay.uuid || pay.payment_method_uuid) === invoiceData.data.invoice.invoice_payment_method_uuid)
-                    }else{
-                        message = "Nepoznat status";
-                        severity = 'error'
-                        isOk = false;
-                    }
-                }else{
-                    paymentMethod = await appData.basicData.payment_methods.find((pay)=> (pay.uuid || pay.payment_method_uuid) === invoiceData.data.invoice.invoice_payment_method_uuid)
-                }
-            }
-            
         }
         if(isOk){
             const dataToSend = {
@@ -206,79 +161,11 @@ export default function TicketsActions ({ params, rowId}) {
         await dispatch(setStateData({path:'status', value:'ready'}))
     }
 
-    const style = {
-        position: "absolute",
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        width: 400,
-        bgcolor: "background.paper",
-        border: "2px solid #000",
-        boxShadow: 24,
-        p: 4,
-    };
-
     return(
         <>
         {stornoPicker.dialog}
 
-        <Modal
-            open={cancelPaymentModal}
-            onClose={() => closeWithAnswer({status:false, data:''})}
-            aria-labelledby="parent-modal-title"
-            aria-describedby="parent-modal-description"
-            sx={{
-                zIndex: (theme) => theme.zIndex.modal + 10
-            }}
-        >
-            <Box
-                sx={{
-                    ...style,
-                    width: '40%',
-                    maxHeight: '90vh',
-                    overflowY: 'auto',
-                }}
-            >
-                 <Typography
-                    id="modal-modal-title"
-                    variant="h6"
-                    component="h2"
-                    align="center"
-                    sx={{ mb: 2 }}
-                    >
-                    Nije moguće izvršiti kartični povrat sredstava
-                </Typography>
-                 <Typography
-                    id="modal-modal-title"
-                    variant="h6"
-                    component="h2"
-                    align="center"
-                    sx={{ mb: 4  }}
-                    >
-                    Izaberite drugo sredstvo plaćanja za povrat
-                </Typography>
-
-                 <Stack direction="row" spacing={2}>
-                    {appData.basicData.payment_methods.map((payment)=>(
-                        payment.payment_type_acr === 'K' ? '': 
-
-                            <Button
-                            key={payment.id}
-                            variant="contained"
-                            sx={{
-                                height: 150,
-                                mb: 1,
-                                width: "100%",
-                            }}
-                            onClick={() => closeWithAnswer({status:true, data:payment})}
-                            >
-                            {payment.payment_method_name}
-                            </Button>
-                        
-                    ))}
-                </Stack>
-            </Box>
-        </Modal>
+        {refundPicker.dialog}
         <Box
             sx={{
                 m: 1,

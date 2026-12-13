@@ -8,6 +8,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useEffect } from "react";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
+import { useRefundMethodPicker, jeKartica } from "./RefundMethodPicker";
 
 export default function InvoicesActions ({ params, rowId}) {
     const dispatch = useDispatch()
@@ -15,6 +16,7 @@ export default function InvoicesActions ({ params, rowId}) {
 
     // Postotak povrata — isti šifarnik i isti modal kao kod storna pojedine karte.
     const stornoPicker = useStornoPercentagePicker()
+    const refundPicker = useRefundMethodPicker()
 
     // Storno račun se ne stornira dalje, a već storniran original ne stornira se
     // dvaput. 'canceled' je sam storno dokument, 'canceled-orginal' je original
@@ -86,6 +88,20 @@ export default function InvoicesActions ({ params, rowId}) {
         })
         if (!pctAnswer?.status) return
         const stornoPct = pctAnswer.value
+        const iznosPovrata = +(Number(params.row?.invoice_amount || 0) * stornoPct / 100).toFixed(2)
+
+        // Sredstvo povrata: na karticu samo ako je račun plaćen karticom (povrat
+        // ide kroz POS na istu transakciju). Inače bilo koje nekartično sredstvo.
+        const placenoKarticom = params.row?.invoice_payment_method_fiscal_mark === 'K' && !!params.row?.payment_data
+        const methodAnswer = await refundPicker.ask({
+            label: `Račun ${params.row?.invoice_code || ''}`,
+            amount: iznosPovrata,
+            karticaDopustena: placenoKarticom,
+            razlogBezKartice: 'Račun nije plaćen karticom, pa povrat na karticu nije moguć.',
+            izvorniUuid: params.row?.invoice_payment_method_uuid,
+        })
+        if (!methodAnswer?.status) return
+        const odabranoSredstvo = methodAnswer.method
 
         let payment = {};
         let isOk = true;
@@ -109,7 +125,7 @@ export default function InvoicesActions ({ params, rowId}) {
             
         }else{
             let payment = {};
-            if(params.row.payment_data && params.row.invoice_payment_method_fiscal_mark === 'K'){
+            if(placenoKarticom && jeKartica(odabranoSredstvo)){
                 await dispatch(setStateData({path:'loadingText', value:'Kartično plaćanje...'}))
                 
                 payment = await window.api.app.cardPaymentIPC({
@@ -122,7 +138,8 @@ export default function InvoicesActions ({ params, rowId}) {
                     tid: params.row.payment_data.tid,
                     cardDataSource : params.row.payment_data.cardDataSource,
                     // transactionNumber: invoice.payment_details.transactionNumber,// polje 8 (0 or 6) - prazno
-                    amount1: params.row.invoice_amount,       // polje 10 (Transaction Amount 1) - u najmanjim jedinicama (100 -> 1.00 HRK ako exponent +2) OVO 
+                    // Na karticu se vraća iznos povrata (s postotkom), ne cijeli račun.
+                    amount1: iznosPovrata.toFixed(2),       // polje 10 (Transaction Amount 1)
                     amount2: "",          // polje 12 OVO
                 
                 });
@@ -162,7 +179,7 @@ export default function InvoicesActions ({ params, rowId}) {
                     }
             }
             if(isOk){
-                paymentMethod = await appData.basicData.payment_methods.find((pay)=> (pay.uuid || pay.payment_method_uuid) === params.row.invoice_payment_method_uuid)
+                paymentMethod = odabranoSredstvo
                 const dataToSend = {
                     invoice: params.row,
                     user: appData.logedUser,
@@ -193,6 +210,7 @@ export default function InvoicesActions ({ params, rowId}) {
     return(
         <>
         {stornoPicker.dialog}
+        {refundPicker.dialog}
         <Box
             sx={{
                 m: 1,
