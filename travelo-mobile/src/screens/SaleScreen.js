@@ -73,28 +73,9 @@ import CashChangeModal from '../components/CashChangeModal';
 import { ucitajIzracunOstatka, jeGotovina } from '../services/izracunOstatka';
 import LoadingOverlay from '../components/LoadingOverlay';
 import { poruka } from '../components/AppDialog';
+import { odluciOcitanje, timeOnly, datumSamo } from '../services/scanDecision';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
-
-// Extract HH:MM from string like "DD/MM/YYYY HH:MM" or "DD.MM.YYYY.HH:MM" or already "HH:MM".
-const timeOnly = (s) => {
-    if (!s) return '';
-    const m = /(\d{1,2}):(\d{2})/.exec(String(s));
-    return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
-};
-
-// Datum na DD/MM/YYYY. Plovidbeni red drži "28/08/2026", karta "28.08.2026. 10:00",
-// a backend zna vratiti i ISO — bez svođenja na isti oblik usporedba datuma
-// karte i polaska nikad ne prolazi.
-const datumSamo = (v) => {
-    const s = String(v || '').trim();
-    if (!s) return '';
-    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-    if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
-    const dmy = /^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/.exec(s);
-    if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
-    return s.slice(0, 10);
-};
 
 // Extract ordered unique harbors from a voyage's legs.
 // Returns [{ id, name, order }] sorted by leg departure order.
@@ -245,80 +226,24 @@ export default function SaleScreen() {
             if (!local) {
                 local = await lookupTicketRemote(ticketUuid);
             }
-            // Provjera pripada li karta TRENUTNOM polasku. SQLite fallback
-            // (findTicketByUuidOrCode) vraća bilo koju kartu koju je terminal
-            // prodao — može biti za drugi datum/liniju, pa moramo dodatno filtrirati.
-            // voyageRouteUuids je već filtriran po (timetable_uuid, sequence, date)
-            // pa match na route_uuid implicitno potvrđuje i polazak i datum.
-            const voyageMismatch = Boolean(
-                local
-                && voyageRouteUuids.length
-                && local.route_uuid
-                && !voyageRouteUuids.includes(String(local.route_uuid))
-            );
-            // Date fallback: ako karta nema route_uuid, usporedi datum polaska.
-            const dateMismatch = Boolean(
-                local
-                && !local.route_uuid
-                && local.departure_planed
-                && v?.departure_date
-                && datumSamo(local.departure_planed) !== datumSamo(v.departure_date)
-            );
-
-            // Iznimka: karta za isti dan i istu relaciju, ali drugi polazak —
-            // uključujući polazak druge linije. Putnik je propustio svoj brod,
-            // došao na raniji ili mu je karta izdana na drugoj liniji za istu
-            // relaciju; to nije neispravna karta, pa se ne odbija nego se
-            // djelatniku ponudi da sam odobri ukrcaj. Validacija ni tada nije
-            // automatska.
-            const ticketRoute = voyageMismatch
-                ? (sync.salesRoutes || []).find((r) => String(r.uuid) === String(local.route_uuid))
-                : null;
-            // Ruta karte ne mora postojati na uređaju — druga linija mu je možda
-            // uskraćena — pa podaci padaju natrag na samu kartu.
-            const ticketDate = datumSamo(ticketRoute?.departure_date || local?.departure_planed);
-            const ticketDepId = ticketRoute?.departure_harbor_id ?? local?.departure_harbor_id;
-            const ticketArrId = ticketRoute?.arrival_harbor_id ?? local?.arrival_harbor_id;
-            const ticketLineCode = String(ticketRoute?.line_code || local?.line_code || '');
-            const otherVoyageSameRelation = Boolean(
-                local
-                && (voyageMismatch || dateMismatch)
-                && voyageRoutes.some((r) => datumSamo(r.departure_date) === ticketDate
-                    && String(r.departure_harbor_id) === String(ticketDepId)
-                    && String(r.arrival_harbor_id) === String(ticketArrId))
-            );
-            // Karta za kasniji datum, ista relacija (polazna i dolazna luka) —
-            // putnik putuje ranije nego što je kupio. Ne odbija se, ali ni ne
-            // validira sama: djelatnik mora potvrditi. Na poslužitelju ide kao
-            // karta s drugog polaska (broji se ovdje, mjesto na njenom polasku
-            // se oslobađa). Karte za prošle datume i dalje se odbijaju.
-            const datumKljuc = (d) => (d ? d.split('/').reverse().join('') : '');
-            const datumOvogPolaska = datumSamo(voyageRoutes[0]?.departure_date || v?.departure_date);
-            const futureSameRelation = Boolean(
-                local
-                && (voyageMismatch || dateMismatch)
-                && !otherVoyageSameRelation
-                && ticketDate
-                && datumOvogPolaska
-                && datumKljuc(ticketDate) > datumKljuc(datumOvogPolaska)
-                && voyageRoutes.some((r) => String(r.departure_harbor_id) === String(ticketDepId)
-                    && String(r.arrival_harbor_id) === String(ticketArrId))
-            );
-            // Druga linija se posebno označava: to je krupnija odluka od
-            // propuštenog polaska iste linije, pa djelatnik mora vidjeti obje.
-            const otherLine = Boolean(
-                (otherVoyageSameRelation || futureSameRelation)
-                && ticketLineCode
-                && voyageRoutes.length
-                && String(voyageRoutes[0].line_code) !== ticketLineCode
-            );
+            // Odluka je izdvojena u čistu funkciju (services/scanDecision) —
+            // ista se pokreće i u simulaciji scenarija. Ovdje ostaju samo
+            // sporedni učinci: zvuk, prijava poslužitelju, validacija.
+            const odluka = odluciOcitanje({
+                local,
+                voyageRoutes,
+                voyage: v,
+                salesRoutes: sync.salesRoutes || [],
+                fromHarbor,
+                fromTime,
+                nadjiPovezane: findRelatedTickets,
+            });
 
             let result;
-            if (!local) {
+            if (odluka.kind === 'not_found') {
                 result = { kind: 'reject', message: 'Karta nije pronađena za ovaj polazak.' };
-                // I ocitanje koje nije nasl kartu je dogadaj na vratima: netko je
-                // nesto prislonio. Ostaje u povijesti uredaja s onim sto je
-                // procitano, da se poslije zna sto je pokusano.
+                // I ocitanje koje nije naslo kartu je dogadaj na vratima — ostaje
+                // u povijesti uredaja s onim sto je procitano.
                 zabiljeziOcitanje({
                     ticketCode: ticketUuid,
                     outcome: 'not_found',
@@ -326,14 +251,9 @@ export default function SaleScreen() {
                     routeUuid: rutaOcitanja(),
                 });
                 soundError();
-            } else if (local.is_canceled) {
-                // Storno se javlja prije provjere polaska: putniku i djelatniku
-                // je važnije da je karta vraćena nego to što je bila za drugi
-                // polazak. Prije je takva karta znala izaći kao "nije za ovaj
-                // polazak", pa se nije znalo o čemu se radi.
+            } else if (odluka.kind === 'canceled') {
                 result = { kind: 'reject', message: 'Karta je stornirana i ne vrijedi.', ticket: local };
-                // Pokušaj ukrcaja storniranom kartom je nalaz za kontrolu, ne
-                // samo poruka djelatniku — zato se javlja poslužitelju.
+                // Pokušaj ukrcaja storniranom kartom je nalaz za kontrolu.
                 prijaviPokusaj({
                     ticketUuid: local.ticket_uuid,
                     ticketCode: local.ticket_code,
@@ -345,11 +265,10 @@ export default function SaleScreen() {
                     routeUuid: rutaOcitanja(),
                 });
                 soundError();
-            } else if ((voyageMismatch || dateMismatch) && !otherVoyageSameRelation && !futureSameRelation) {
+            } else if (odluka.kind === 'wrong_voyage') {
                 result = { kind: 'reject', message: 'Karta nije za ovaj polazak.', ticket: local };
-                // Karta tudjeg polaska koju uredaj odbija sam. Posluzitelju se ne
-                // javlja — poziv za validaciju bi je upravo validirao — ali u
-                // povijesti uredaja mora ostati trag da je bila na vratima.
+                // Poslužitelju se ne javlja (poziv bi je validirao), ali trag
+                // ostaje u povijesti uređaja.
                 zabiljeziOcitanje({
                     ticketUuid: local.ticket_uuid,
                     ticketCode: local.ticket_code,
@@ -359,11 +278,9 @@ export default function SaleScreen() {
                     routeUuid: rutaOcitanja(),
                 });
                 soundError();
-            } else if (local.status === 'validated' || local.validate_data) {
+            } else if (odluka.kind === 'already') {
                 result = { kind: 'already', ticket: local };
-                // Ponovno očitanje već validirane karte je sukob koji kontrola
-                // traži; uređaj ga odbija sam, pa bi bez prijave ostao vidljiv
-                // samo ovdje na zaslonu.
+                // Ponovno očitanje validirane karte je sukob koji kontrola traži.
                 prijaviPokusaj({
                     ticketUuid: local.ticket_uuid,
                     ticketCode: local.ticket_code,
@@ -375,48 +292,16 @@ export default function SaleScreen() {
                     routeUuid: rutaOcitanja(),
                 });
                 soundError();
-            } else {
-                // Ručna potvrda samo kad djelatnik ima što odlučiti: kriva luka,
-                // karta s drugog polaska ili povezane karte iste narudžbe (jedna
-                // ili sve). Obična valjana karta validira se odmah, bez klika —
-                // na vratima je to velika većina očitanja.
-                const selectedHarbor = fromHarbor;
-                const harborMismatch = Boolean(
-                    selectedHarbor
-                    && local.departure_harbor_id
-                    && String(local.departure_harbor_id) !== String(selectedHarbor.id)
-                );
-                const related = findRelatedTickets(local.order_uuid, local.ticket_uuid);
+            } else if (odluka.kind === 'auto') {
+                // Obična valjana karta — validira se odmah, bez klika.
+                doValidate([local], code, null);
                 result = {
-                    kind: 'confirm',
-                    ticket: local,
-                    harborMismatch,
-                    expectedHarborName: local.departure_harbor_name,
-                    selectedHarborName: selectedHarbor?.name || '',
-                    // Karta s drugog polaska iste relacije i datuma — djelatnik
-                    // odlučuje pušta li putnika. `otherLine` znači da je i
-                    // linija druga.
-                    otherVoyage: otherVoyageSameRelation || futureSameRelation,
-                    futureDate: futureSameRelation,
-                    ticketDateText: futureSameRelation ? ticketDate.replace(/\//g, '.') + '.' : '',
-                    currentDateText: futureSameRelation ? datumOvogPolaska.replace(/\//g, '.') + '.' : '',
-                    otherLine,
-                    ticketLineName: String(ticketRoute?.line_name || local.line_name || local.line_code || ''),
-                    currentLineName: String(voyageRoutes[0]?.line_name || v?.line_name || ''),
-                    ticketVoyageTime: timeOnly(ticketRoute?.departure_time)
-                        || timeOnly(local.departure_planed),
-                    currentVoyageTime: fromTime || '',
-                    related,
+                    kind: 'validated',
+                    ticket: { ...local, status: 'validated', validate_data: new Date().toISOString() },
                 };
-                if (!harborMismatch && !otherVoyageSameRelation && !futureSameRelation && related.length === 0) {
-                    doValidate([local], code, null);
-                    result = {
-                        kind: 'validated',
-                        ticket: { ...local, status: 'validated', validate_data: new Date().toISOString() },
-                    };
-                } else {
-                    soundPrompt();
-                }
+            } else {
+                result = { kind: 'confirm', ticket: local, ...odluka.confirm };
+                soundPrompt();
             }
             setScanResult({ code, at: new Date(), result });
         } catch (err) {
