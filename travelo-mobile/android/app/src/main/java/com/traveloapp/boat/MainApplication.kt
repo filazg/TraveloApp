@@ -16,6 +16,7 @@ import com.traveloapp.boat.akd.AkdCardPackage
 import com.traveloapp.boat.sound.AppSoundPackage
 import com.traveloapp.boat.auth.AppAuthPackage
 import com.traveloapp.boat.sevenpay.SevenPayPackage
+import com.traveloapp.boat.lansync.LanSyncPackage
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 
@@ -37,6 +38,7 @@ class MainApplication : Application(), ReactApplication {
                     add(AppSoundPackage())
                     add(AppAuthPackage())
                     add(SevenPayPackage())
+                    add(LanSyncPackage())
                 }
 
             override fun getJSMainModuleName(): String = "index"

@@ -7,6 +7,7 @@ import { naIstekSesije } from '../api/sessionEvents';
 import SessionExpiredModal from '../components/SessionExpiredModal';
 import { syncBasicDataThunk, syncTransportDataThunk, syncData, hydrateFromDbThunk } from '../store/slices/syncSlice';
 import { startSyncStream, stopSyncStream } from '../api/syncStream';
+import { pokreniLanSync, zaustaviLanSync } from '../services/lanSync';
 import { autoCloseStaleShiftThunk, loadCurrentOpenThunk, loadRecentShiftsThunk, shiftsData, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
 import { syncPendingSalesThunk } from '../store/slices/salesSlice';
 import { posaljiKopije } from '../services/ticketCopies';
@@ -155,6 +156,23 @@ export default function AppNavigator() {
             stopSyncStream();
         };
     }, [auth.token, dispatch]);
+
+    // Skeneri na istom routeru javljaju si validacije i bez interneta (UDP
+    // broadcast, potpisano ključem tvrtke). Bez ključa ili bez Wi-Fi-ja se samo
+    // ne pokrene — sve ostalo radi kao i bez toga.
+    const lanKljuc = sync.basicData?.lan_sync_key;
+    const uredajId = sync.basicData?.billing_device_uuid;
+    useEffect(() => {
+        if (!auth.token || !lanKljuc) return undefined;
+        pokreniLanSync({
+            kljuc: lanKljuc,
+            uredajId,
+            naValidaciju: (v) => {
+                if (primijeniTuduValidaciju(v)) dispatch(cacheOsvjezen());
+            },
+        });
+        return () => zaustaviLanSync();
+    }, [auth.token, lanKljuc, uredajId, dispatch]);
 
     // Load operator's open shift + recent shifts after operator login. Also push pending
     // (offline-saved) snapshots to backend best-effort whenever auth+basic_data are ready.

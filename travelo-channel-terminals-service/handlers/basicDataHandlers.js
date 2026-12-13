@@ -1,4 +1,5 @@
 const { getCompanyController, getBusinessPremisesController, getBillingDevicesController, getUsersController, getPaymentMethodsController, getStornoPercentagesController } = require("../controllers/coreServiceControllers/backofficeServiceControllers")
+const { lanSyncKljuc } = require("./lanSyncKey");
 const { getSeopRightDiscountsController } = require("../controllers/coreServiceControllers/akdServiceControllers")
 const { getTicketTypeExtrasController } = require("../controllers/coreServiceControllers/boatServiceControllers")
 const { getIntegrationsConfigData } = require("../controllers/configServices/configSyncController")
@@ -112,6 +113,8 @@ const getTerminalBasicDataHandler = async(data)=>{
                 business_premise_own:businessPremiseDataForTerminal.bp_own || '',
                 business_premise_partner_name:businessPremiseDataForTerminal.partner_name || '',
                 billing_device_uuid:terminaData.uuid || '',
+                // Ključ za potpis poruka između skenera u lokalnoj mreži.
+                lan_sync_key: lanSyncKljuc(companyData.data.company.legal_id || companyData.data.company.vat_id || ''),
                 billing_device_fiscal_mark:terminaData.fiscal_mark || '',
                 billing_device_name:terminaData.name || '',
                 billing_device_description:terminaData.description || '',

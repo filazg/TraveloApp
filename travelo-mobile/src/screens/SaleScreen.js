@@ -26,6 +26,7 @@ import {
 import api from '../api/client';
 import { payByCard, TX_SALE } from '../services/cardPayment';
 import { prijaviPokusaj, zabiljeziOcitanje, validirajOdmah } from '../services/validationAttempts';
+import { javiValidaciju } from '../services/lanSync';
 import { popustBezMreze, cijenaPovlastene, primijeniStupanj, POPUSTI_POVJERENJE, otocnaCijenaZaPravo, nemaCijeneZaPravo } from '../services/seopOffline';
 import { ENDPOINTS } from '../api/config';
 import { loadAllBuyers, saveBuyer, syncAddressbook, findTicketByUuidOrCode, loadValidationLogForRoutes } from '../db/repo';
@@ -365,6 +366,15 @@ export default function SaleScreen() {
             } else {
                 updateCachedTicket(t.ticket_uuid, { status: 'validated', validate_data: o.validateData || nowIso });
                 rez.ok.push(t);
+                // Ostali skeneri na istom routeru doznaju odmah, i bez interneta.
+                javiValidaciju({
+                    ticket_uuid: t.ticket_uuid,
+                    ticket_code: t.ticket_code || null,
+                    route_uuid: t.route_uuid || null,
+                    validate_data: o.validateData || nowIso,
+                    terminal_name: sync.basicData?.billing_device_name || null,
+                    operator: imeOperatera(),
+                });
             }
         });
         if (rez.ok.length && !rez.already.length && !rez.rejected.length) soundSuccess();
