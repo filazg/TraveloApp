@@ -581,17 +581,6 @@ export default function SelectedTicketsBar() {
           </>
         ) : ''}
 
-        {/* Zamjena: priznati iznos sa stare karte umanjuje novu kupnju. */}
-        {appData.zamjena ? (
-          <Paper variant="outlined" sx={{ my: 1, p: 1.5, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Typography fontWeight={700}>
-              Priznato s karte {appData.zamjena.stare?.[0]?.ticket_code} ({appData.zamjena.postotak} %)
-            </Typography>
-            <Typography fontWeight={800} color="error.main">
-              − {(Number(appData.zamjena.priznato) || 0).toFixed(2)} EUR
-            </Typography>
-          </Paper>
-        ) : null}
 
       </Grid>
 

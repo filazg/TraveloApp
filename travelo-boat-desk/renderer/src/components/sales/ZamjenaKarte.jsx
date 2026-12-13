@@ -189,31 +189,43 @@ export function useZamjenaKarte() {
     return { pokreni, dialog: (<>{prozorOdabira}{stornoPicker.dialog}</>) };
 }
 
-// Traka na prodajnom ekranu dok zamjena traje.
+// Traka na prodajnom ekranu dok zamjena traje — na vrhu košarice, zajedno s
+// priznatim iznosom koji umanjuje novu kupnju.
 export function ZamjenaTraka() {
     const dispatch = useDispatch();
     const appData = useSelector(allAppData);
     const z = appData.zamjena;
     if (!z) return null;
-    const stara = z.stare?.[0] || {};
+    const stare = z.stare || [];
+    const oznake = stare.map((k) => k.ticket_code).filter(Boolean).join(", ");
     return (
         <Paper
             variant="outlined"
-            sx={{ p: 1, mb: 1, display: "flex", alignItems: "center", gap: 1.5, borderColor: "warning.main", bgcolor: "warning.light" }}
+            sx={{ p: 1, mb: 1, borderColor: "warning.main", bgcolor: "warning.light" }}
         >
-            <SwapHorizIcon color="warning" />
-            <Box sx={{ flex: 1 }}>
-                <Typography fontWeight={800} fontSize={14}>
-                    ZAMJENA KARTE {stara.ticket_code} · priznato {fmt(z.priznato)} ({z.postotak} %)
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                <SwapHorizIcon color="warning" />
+                <Box sx={{ flex: 1 }}>
+                    <Typography fontWeight={800} fontSize={14}>
+                        ZAMJENA {stare.length === 1 ? "KARTE" : `${stare.length} KARATA`}
+                    </Typography>
+                    <Typography fontSize={12} color="text.secondary">
+                        {[z.opis?.tip, z.opis?.relacija, z.opis?.polazak].filter(Boolean).join(" · ")}
+                        {" — odaberite novi polazak i dodajte "}{stare.length === 1 ? "kartu" : `${stare.length} karte`}
+                    </Typography>
+                </Box>
+                <Button size="small" variant="outlined" color="inherit" onClick={() => dispatch(setStateData({ path: "zamjena", value: null }))}>
+                    Odustani od zamjene
+                </Button>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 1, pt: 1, borderTop: 1, borderColor: "warning.main" }}>
+                <Typography fontWeight={700}>
+                    Priznato s karte {oznake} ({z.postotak} %)
                 </Typography>
-                <Typography fontSize={12} color="text.secondary">
-                    {[z.opis?.tip, z.opis?.relacija, z.opis?.polazak].filter(Boolean).join(" · ")}
-                    {" — odaberite novi polazak i dodajte "}{(z.stare?.length || 1) === 1 ? "kartu" : `${z.stare.length} karte`}
+                <Typography fontWeight={800} color="error.main">
+                    − {fmt(z.priznato)}
                 </Typography>
             </Box>
-            <Button size="small" variant="outlined" color="inherit" onClick={() => dispatch(setStateData({ path: "zamjena", value: null }))}>
-                Odustani od zamjene
-            </Button>
         </Paper>
     );
 }
