@@ -11,7 +11,10 @@ const STATUSI_ZA_PROMJENU = ["created", "issued", "CREATED", "ISSUED", "trip_can
 
 const jeOtkazanoPutovanje = (t) => String(t?.status || "").toLowerCase() === "trip_canceled";
 
-const jePrebaciva = (t) => {
+// `bezStatusa`: zamjena s blagajne. Karta s blagajne s automatskom validacijom
+// nosi status "validirano" od same prodaje, a to nije ukrcaj — stvarni ukrcaj
+// i rok blagajna provjerava na posluzitelju (storno_check) prije zamjene.
+const jePrebaciva = (t, { bezStatusa = false } = {}) => {
     if (!t) return { ok: false, razlog: "karta ne postoji" };
     // Karta otkazanog putovanja nosi `is_canceled`, ali nije stornirana — nju
     // se smije prebaciti; provjeru statusa niže obavlja popis dopuštenih.
@@ -27,10 +30,83 @@ const jePrebaciva = (t) => {
     if (t.partner_uuid) return { ok: false, razlog: "partnerska karta — promjena ide preko partnera" };
     if (t.transferred_to_ticket_uuid) return { ok: false, razlog: "karta je već prebačena na drugi polazak" };
     const status = String(t.status || "").trim();
-    if (status && !STATUSI_ZA_PROMJENU.includes(status)) {
+    if (!bezStatusa && status && !STATUSI_ZA_PROMJENU.includes(status)) {
         return { ok: false, razlog: `karta je u statusu ${status}` };
     }
     return { ok: true };
+};
+
+// Zatvara stare karte i veze ih na nove (stara -> nova). Zajednicko za portal
+// (/transfer_tickets) i blagajnu (zamjena stize uz racun kroz add_invoices).
+// Prvo provjeri sve, pa tek onda mijenja; idempotentno za vec obavljene parove.
+const prebaciKarte = async (TicketsModel, pairs, percentage, opcije = {}) => {
+    const stareUuids = pairs.map((p) => p.from_ticket_uuid).filter(Boolean);
+    const stare = await TicketsModel.findAll({ where: { ticket_uuid: { [Op.in]: stareUuids } } });
+    const poUuidu = new Map(stare.map((t) => [t.ticket_uuid, t]));
+
+    // Nova karta mora stvarno postojati. Bez ove provjere stara bi se
+    // zatvorila i pokazivala na ništa, a putnik bi ostao bez obje.
+    const noveUuids = pairs.map((p) => p.to_ticket_uuid).filter(Boolean);
+    const nove = await TicketsModel.findAll({
+        where: { ticket_uuid: { [Op.in]: noveUuids } },
+        attributes: ["ticket_uuid"],
+    });
+    const postojece = new Set(nove.map((t) => t.ticket_uuid));
+
+    // Prvo provjeri sve, pa tek onda mijenjaj — da djelomican prijenos ne
+    // ostavi dio karata prebacen a dio ne.
+    const problemi = [];
+    for (const par of pairs) {
+        const stara = poUuidu.get(par.from_ticket_uuid);
+        if (stara?.transferred_to_ticket_uuid === par.to_ticket_uuid) continue; // vec obavljeno
+        if (!par.to_ticket_uuid || !postojece.has(par.to_ticket_uuid)) {
+            problemi.push({ ticket_uuid: par.from_ticket_uuid, razlog: "nova karta ne postoji" });
+            continue;
+        }
+        const provjera = jePrebaciva(stara, opcije);
+        if (!provjera.ok) problemi.push({ ticket_uuid: par.from_ticket_uuid, razlog: provjera.razlog });
+    }
+    if (problemi.length) {
+        return { ok: false, problemi };
+    }
+
+    let prebaceno = 0;
+    // Mjesta koja treba osloboditi na starom polasku. Skupljaju se prije
+    // izmjene, jer se poslije s karte više ne čita polazak s kojeg je otišla.
+    const zaOslobodit = [];
+    await sequelize.transaction(async (t) => {
+        for (const par of pairs) {
+            const stara = poUuidu.get(par.from_ticket_uuid);
+            if (stara.transferred_to_ticket_uuid === par.to_ticket_uuid) continue;
+
+            const priznato = +(Number(stara.single_price || 0) * percentage / 100).toFixed(2);
+            if (stara.route_uuid && stara.ticket_type_uuid) {
+                zaOslobodit.push({ route_uuid: stara.route_uuid, ticket_type_uuid: stara.ticket_type_uuid, qty: 1 });
+            }
+            await stara.update({
+                is_active: false,
+                is_canceled: true,
+                status: "transferred",
+                transferred_to_ticket_uuid: par.to_ticket_uuid,
+                transfer_percentage: percentage,
+                transfer_credit: priznato,
+            }, { transaction: t });
+
+            // Nova karta pokazuje natrag, da se s nje vidi odakle je dosla.
+            await TicketsModel.update(
+                { transferred_from_ticket_uuid: par.from_ticket_uuid },
+                { where: { ticket_uuid: par.to_ticket_uuid }, transaction: t }
+            );
+            prebaceno++;
+        }
+    });
+
+    // Mjesto na starom polasku mora se osloboditi, inače dispečer i dalje
+    // broji putnika na polasku s kojeg je otišao, a kapacitet ostaje zauzet.
+    // Novi polazak je mjesto već rezervirao kroz prodaju.
+    if (zaOslobodit.length) await releaseBookings(zaOslobodit);
+
+    return { ok: true, prebaceno, oslobodeno: zaOslobodit.length };
 };
 
 // POST /transfer_tickets
@@ -64,71 +140,12 @@ const transferTicketsController = async (req, res) => {
             return res.status(400).json({ status: 400, data: { message: "percentage mora biti 0-100" } });
         }
 
-        const stareUuids = pairs.map((p) => p.from_ticket_uuid).filter(Boolean);
-        const stare = await TicketsModel.findAll({ where: { ticket_uuid: { [Op.in]: stareUuids } } });
-        const poUuidu = new Map(stare.map((t) => [t.ticket_uuid, t]));
-
-        // Nova karta mora stvarno postojati. Bez ove provjere stara bi se
-        // zatvorila i pokazivala na ništa, a putnik bi ostao bez obje.
-        const noveUuids = pairs.map((p) => p.to_ticket_uuid).filter(Boolean);
-        const nove = await TicketsModel.findAll({
-            where: { ticket_uuid: { [Op.in]: noveUuids } },
-            attributes: ["ticket_uuid"],
-        });
-        const postojece = new Set(nove.map((t) => t.ticket_uuid));
-
-        // Prvo provjeri sve, pa tek onda mijenjaj — da djelomican prijenos ne
-        // ostavi dio karata prebacen a dio ne.
-        const problemi = [];
-        for (const par of pairs) {
-            const stara = poUuidu.get(par.from_ticket_uuid);
-            if (stara?.transferred_to_ticket_uuid === par.to_ticket_uuid) continue; // vec obavljeno
-            if (!par.to_ticket_uuid || !postojece.has(par.to_ticket_uuid)) {
-                problemi.push({ ticket_uuid: par.from_ticket_uuid, razlog: "nova karta ne postoji" });
-                continue;
-            }
-            const provjera = jePrebaciva(stara);
-            if (!provjera.ok) problemi.push({ ticket_uuid: par.from_ticket_uuid, razlog: provjera.razlog });
+        const ishod = await prebaciKarte(TicketsModel, pairs, percentage);
+        if (!ishod.ok) {
+            return res.status(409).json({ status: 409, data: { message: "promjena nije moguca", problemi: ishod.problemi } });
         }
-        if (problemi.length) {
-            return res.status(409).json({ status: 409, data: { message: "promjena nije moguca", problemi } });
-        }
-
-        let prebaceno = 0;
-        // Mjesta koja treba osloboditi na starom polasku. Skupljaju se prije
-        // izmjene, jer se poslije s karte više ne čita polazak s kojeg je otišla.
-        const zaOslobodit = [];
-        await sequelize.transaction(async (t) => {
-            for (const par of pairs) {
-                const stara = poUuidu.get(par.from_ticket_uuid);
-                if (stara.transferred_to_ticket_uuid === par.to_ticket_uuid) continue;
-
-                const priznato = +(Number(stara.single_price || 0) * percentage / 100).toFixed(2);
-                if (stara.route_uuid && stara.ticket_type_uuid) {
-                    zaOslobodit.push({ route_uuid: stara.route_uuid, ticket_type_uuid: stara.ticket_type_uuid, qty: 1 });
-                }
-                await stara.update({
-                    is_active: false,
-                    is_canceled: true,
-                    status: "transferred",
-                    transferred_to_ticket_uuid: par.to_ticket_uuid,
-                    transfer_percentage: percentage,
-                    transfer_credit: priznato,
-                }, { transaction: t });
-
-                // Nova karta pokazuje natrag, da se s nje vidi odakle je dosla.
-                await TicketsModel.update(
-                    { transferred_from_ticket_uuid: par.from_ticket_uuid },
-                    { where: { ticket_uuid: par.to_ticket_uuid }, transaction: t }
-                );
-                prebaceno++;
-            }
-        });
-
-        // Mjesto na starom polasku mora se osloboditi, inače dispečer i dalje
-        // broji putnika na polasku s kojeg je otišao, a kapacitet ostaje zauzet.
-        // Novi polazak je mjesto već rezervirao kroz prodaju.
-        if (zaOslobodit.length) await releaseBookings(zaOslobodit);
+        const prebaceno = ishod.prebaceno;
+        const zaOslobodit = { length: ishod.oslobodeno };
 
         res.status(200).json({
             status: 200,
@@ -146,4 +163,4 @@ const transferTicketsController = async (req, res) => {
     }
 };
 
-module.exports = { transferTicketsController };
+module.exports = { transferTicketsController, prebaciKarte, jePrebaciva };

@@ -11,6 +11,7 @@ const { zabiljeziF2Gresku } = require("../../helpers/f2Greske");
 const { upsertKupcaUAdresar } = require("../../helpers/addressbookWriteThrough");
 const { poljaUredaja } = require("../../helpers/naplatniUredaj");
 const { zabiljeziStorna } = require("../../helpers/stornoEvidencija");
+const { prebaciKarte } = require("./ticketTransferControllers");
 const { podigniSignal } = require("./syncSignalsController");
 const sequelize = getSequelize();
 
@@ -290,6 +291,34 @@ const addTerminalSaleController = async(req,res)=>{
                 // Račun je već spremljen; karte će ostati aktivne dok se ne
                 // storniraju drugim putem, ali prodaja se ne smije srušiti.
                 console.log("[storno] karte s blagajne nisu označene:", e?.message || e);
+            }
+        }
+
+        // Zamjena karte s blagajne: novi račun (nove karte + priznati iznos sa
+        // stare) stiže kao obična prodaja, a `data.transfer` nosi parove
+        // stara -> nova. Stara se zatvara i veže na novu, mjesto na starom
+        // polasku se oslobađa. Ide uz račun, pa radi i kad je blagajna bila
+        // bez mreže (račun stigne naknadno, zamjena s njim).
+        if (createdNewInvoice && Array.isArray(data.transfer?.pairs) && data.transfer.pairs.length) {
+            try {
+                const ishod = await prebaciKarte(
+                    TicketsModel,
+                    data.transfer.pairs,
+                    Number(data.transfer.percentage),
+                    { bezStatusa: true },
+                );
+                if (!ishod.ok) {
+                    console.log("[zamjena] stare karte nisu zatvorene:", JSON.stringify(ishod.problemi));
+                } else {
+                    await podigniSignal({
+                        SyncSignalsModel: req.app.locals.models.SyncSignalsModel,
+                        kind: "tickets",
+                        event: `zamjena ${data.invoice?.invoice_code || data.invoice?.invoice_uuid}`,
+                    }).catch(() => {});
+                }
+            } catch (e) {
+                // Račun je spremljen; zamjena se ne smije srušiti prodaju.
+                console.log("[zamjena] greška pri zatvaranju starih karata:", e?.message || e);
             }
         }
 
