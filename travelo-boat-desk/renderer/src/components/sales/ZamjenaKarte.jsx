@@ -1,5 +1,5 @@
-import { Box, Button, Checkbox, Modal, Paper, Typography } from "@mui/material";
-import { useCallback, useRef, useState } from "react";
+import { Box, Button, Paper, Typography } from "@mui/material";
+import { useOdabirKupnje } from "./KupnjaOdabir";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, resetStateData, setStateData } from "../../store/appSlice";
@@ -37,31 +37,17 @@ export const uKandidata = (ticket, display, { lokalna, server_allowed = true, re
     reason,
     sales_route_uuid: ticket?.sales_route_uuid || ticket?.route_uuid || null,
     departure_planed: ticket?.departure_planed || ticket?.ticket_departure || null,
+    raw: ticket,
 });
 
-const modalStyle = {
-    position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)",
-    width: "55%", maxHeight: "90vh", overflowY: "auto", bgcolor: "background.paper",
-    border: "2px solid #000", boxShadow: 24, p: 3,
-};
 
 export function useZamjenaKarte() {
     const dispatch = useDispatch();
     const appData = useSelector(allAppData);
     const stornoPicker = useStornoPercentagePicker();
 
-    // Odabir karata iz iste kupnje (prozor s kvačicama).
-    const [odabir, setOdabir] = useState(null); // { kandidati, oznacene:Set, greske:{} }
-    const resolverRef = useRef(null);
-    const pitajOdabir = useCallback((kandidati, polaznaUuid) => {
-        setOdabir({ kandidati, oznacene: new Set([polaznaUuid]), greske: {} });
-        return new Promise((resolve) => { resolverRef.current = resolve; });
-    }, []);
-    const zatvoriOdabir = (rez) => {
-        setOdabir(null);
-        resolverRef.current?.(rez);
-        resolverRef.current = null;
-    };
+    // Odabir karata iz iste kupnje (zajednički prozor, i za storno).
+    const odabirKupnje = useOdabirKupnje();
 
     /**
      * @param {object} k
@@ -80,7 +66,10 @@ export function useZamjenaKarte() {
         // 1) Koje karte iz kupnje — prozor samo kad ih ima više.
         let odabrane = svi.filter((k) => k.ticket_uuid === polaznaUuid);
         if (svi.length > 1) {
-            const rez = await pitajOdabir(svi, polaznaUuid);
+            const rez = await odabirKupnje.pitaj(svi, polaznaUuid, {
+                naslov: "Zamjena — karte iz iste kupnje",
+                napomena: "Označite karte koje putnik mijenja. Dodatne karte (dojenče) se ne mijenjaju.",
+            });
             if (!rez) return false;
             odabrane = rez;
         }
@@ -134,59 +123,7 @@ export function useZamjenaKarte() {
         return true;
     };
 
-    const prozorOdabira = (
-        <Modal open={!!odabir} onClose={() => zatvoriOdabir(null)} sx={{ zIndex: (theme) => theme.zIndex.modal + 10 }}>
-            <Box sx={modalStyle}>
-                <Typography variant="h6" align="center" sx={{ mb: 0.5 }}>Zamjena — karte iz iste kupnje</Typography>
-                <Typography variant="body2" align="center" color="text.secondary" sx={{ mb: 2 }}>
-                    Označite karte koje putnik mijenja. Dodatne karte (dojenče) se ne mijenjaju.
-                </Typography>
-                {(odabir?.kandidati || []).map((k) => {
-                    const onemogucena = !k.server_allowed;
-                    const oznacena = odabir.oznacene.has(k.ticket_uuid);
-                    return (
-                        <Paper
-                            key={k.ticket_uuid}
-                            variant="outlined"
-                            onClick={() => {
-                                if (onemogucena) return;
-                                setOdabir((o) => {
-                                    const n = new Set(o.oznacene);
-                                    if (n.has(k.ticket_uuid)) n.delete(k.ticket_uuid); else n.add(k.ticket_uuid);
-                                    return { ...o, oznacene: n };
-                                });
-                            }}
-                            sx={{ p: 1, mb: 1, display: "flex", alignItems: "center", gap: 1, cursor: onemogucena ? "default" : "pointer", opacity: onemogucena ? 0.5 : 1 }}
-                        >
-                            <Checkbox checked={oznacena} disabled={onemogucena} />
-                            <Box sx={{ flex: 1 }}>
-                                <Typography fontWeight={700}>{k.ticket_code} · {k.tip}</Typography>
-                                <Typography fontSize={12} color="text.secondary">
-                                    {[k.relacija, k.polazak].filter(Boolean).join(" · ")}
-                                    {onemogucena && k.reason ? ` — ${k.reason}` : ""}
-                                </Typography>
-                            </Box>
-                            <Typography fontWeight={700}>{fmt(k.cijena)}</Typography>
-                        </Paper>
-                    );
-                })}
-                <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
-                    <Button fullWidth variant="outlined" sx={{ height: 52 }} onClick={() => zatvoriOdabir(null)}>Odustani</Button>
-                    <Button
-                        fullWidth
-                        variant="contained"
-                        sx={{ height: 52 }}
-                        disabled={!odabir?.oznacene?.size}
-                        onClick={() => zatvoriOdabir(odabir.kandidati.filter((k) => odabir.oznacene.has(k.ticket_uuid)))}
-                    >
-                        Dalje ({odabir?.oznacene?.size || 0})
-                    </Button>
-                </Box>
-            </Box>
-        </Modal>
-    );
-
-    return { pokreni, dialog: (<>{prozorOdabira}{stornoPicker.dialog}</>) };
+    return { pokreni, dialog: (<>{odabirKupnje.dialog}{stornoPicker.dialog}</>) };
 }
 
 // Traka na prodajnom ekranu dok zamjena traje — na vrhu košarice, zajedno s

@@ -8,6 +8,7 @@ import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { useRefundMethodPicker, jeKartica, otvorenaSmjena, PORUKA_BEZ_SMJENE } from "./RefundMethodPicker";
 import { useZamjenaKarte, uKandidata } from "./ZamjenaKarte";
+import { useOdabirKupnje } from "./KupnjaOdabir";
 
 export default function TicketsActions ({ params, rowId}) {
     const dispatch = useDispatch()
@@ -17,6 +18,7 @@ export default function TicketsActions ({ params, rowId}) {
     const stornoPicker = useStornoPercentagePicker()
     const refundPicker = useRefundMethodPicker()
     const zamjena = useZamjenaKarte()
+    const odabirKupnje = useOdabirKupnje()
 
     // Zamjena (promjena polaska) — karta s ove blagajne. Povrat razlike na
     // karticu moguć je samo ako je stari račun plaćen karticom i još nije
@@ -60,54 +62,69 @@ export default function TicketsActions ({ params, rowId}) {
     }
 
     const handleCancelTicket = async()=>{
-        if (!otvorenaSmjena(appData)) {
-            await dispatch(setStateData({path:'alertData', value:{ message: PORUKA_BEZ_SMJENE, severity:'error' }}))
+        const poruka = (message) => dispatch(setStateData({path:'alertData', value:{ message, severity:'error' }}))
+        if (!otvorenaSmjena(appData)) { await poruka(PORUKA_BEZ_SMJENE); return }
+        if (params.row.ticket_status === 'CANCELED') { await poruka('Karta je već stornirana'); return }
+        const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
+        const racun = invoiceData?.data?.invoice || {}
+        if (racun.invoice_status === 'canceled-orginal' || racun.invoice_status === 'canceled') {
+            await poruka('Kartu nije moguće stornirati')
             return
         }
-        // Rok s obzirom na polazak provjerava se prije svega — prije odabira
-        // postotka i prije kartičnog povrata, koji se ne da poništiti.
-        const rok = (await window.api.app.checkStornoRokIPC({ ticket_uuid: params.row.ticket_uuid, user: appData.logedUser }))?.data
-        if (rok && rok.allowed === false) {
-            await dispatch(setStateData({path:'alertData', value:{ message: rok.reason, severity:'error' }}))
+
+        // Karte iz iste kupnje — djelatnik bira koje stornira; jedan storno
+        // račun za sve odabrane. Kupnja s jednom kartom preskače prozor.
+        const kupnja = (await window.api.app.kupnjaZaZamjenuIPC({ ticket_uuid: params.row.ticket_uuid }))?.data
+        const kandidati = kupnja?.ok
+            ? kupnja.karte.map((k) => uKandidata(k.ticket, k.display, { lokalna: true }))
+            : [uKandidata(params.row, null, { lokalna: true })]
+        let odabrane = kandidati.filter((k) => k.ticket_uuid === params.row.ticket_uuid)
+        if (kandidati.length > 1) {
+            const rez = await odabirKupnje.pitaj(kandidati, params.row.ticket_uuid, {
+                naslov: 'Storno — karte iz iste kupnje',
+                napomena: 'Označite karte koje se storniraju. Izdaje se jedan storno račun za sve.',
+            })
+            if (!rez) return
+            odabrane = rez
+        }
+        if (!odabrane.length) return
+
+        // Rok i ukrcaj za svaku odabranu kartu — prije postotka i prije
+        // kartičnog povrata, koji se ne da poništiti.
+        const provjera = (await window.api.app.provjeriZamjenuIPC({ karte: odabrane, user: appData.logedUser }))?.data
+        const odbijene = (provjera?.ishodi || []).filter((i) => !i.allowed)
+        if (odbijene.length) {
+            await poruka('Storno nije moguć — ' + odbijene.map((i) => {
+                const k = odabrane.find((x) => x.ticket_uuid === i.ticket_uuid)
+                return `${k?.ticket_code || ''}: ${i.reason || 'nije dopušteno'}`
+            }).join(' · '))
             return
         }
+
         // Postotak se bira prije svega ostalog — ako blagajnik odustane, ništa se
-        // ne dira. Bez definiranog šifarnika storno nije moguć, jednako kao na
-        // mobilnoj: slobodan upis postotka više ne postoji.
+        // ne dira. Bez definiranog šifarnika storno nije moguć.
         if (!stornoPicker.percentages.length) {
-            await dispatch(setStateData({path:'alertData', value:{
-                message:'Nema definiranih postotaka storniranja. Dodajte ih u portalu (Administracija → Postotci storniranja) i pokrenite sinkronizaciju.',
-                severity:'error'
-            }}))
+            await poruka('Nema definiranih postotaka storniranja. Dodajte ih u portalu (Administracija → Postotci storniranja) i pokrenite sinkronizaciju.')
             return
         }
+        const ukupno = odabrane.reduce((z, k) => z + (Number(k.cijena) || 0), 0)
+        const oznake = odabrane.map((k) => k.ticket_code).filter(Boolean).join(', ')
         const pctAnswer = await stornoPicker.ask({
-            label: `Karta ${params.row?.ticket_code || ''}`,
-            amount: Number(params.row?.ticket_single_price || 0),
+            label: `${odabrane.length === 1 ? 'Karta' : 'Karte'} ${oznake}`,
+            amount: ukupno,
         })
         if (!pctAnswer?.status) return
         const stornoPct = pctAnswer.value
 
-        const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
-        const racun = invoiceData?.data?.invoice || {}
-        if (racun.invoice_status === 'canceled-orginal' || racun.invoice_status === 'canceled') {
-            await dispatch(setStateData({path:'alertData', value:{message:'Kartu nije moguće stornirati',severity:'error'}}))
-            return
-        }
-        if (params.row.ticket_status === 'CANCELED') {
-            await dispatch(setStateData({path:'alertData', value:{message:'Karta je već stornirana',severity:'error'}}))
-            return
-        }
-
         // Sredstvo povrata. Na karticu samo ako je račun plaćen karticom — povrat
         // ide kroz POS na istu transakciju. Nakon djelomičnog storna kartični
         // povrat na tu transakciju više nije moguć, pa tada ostaju nekartična.
-        const iznosPovrata = +(Number(params.row?.ticket_single_price || 0) * stornoPct / 100).toFixed(2)
+        const iznosPovrata = +(ukupno * stornoPct / 100).toFixed(2)
         const karticniRacun = racun.invoice_payment_method_fiscal_mark === 'K' && !!racun.payment_data
         const djelomicnoStorniran = racun.invoice_status === 'canceled-partial'
         const placenoKarticom = karticniRacun && !djelomicnoStorniran
         const methodAnswer = await refundPicker.ask({
-            label: `Karta ${params.row?.ticket_code || ''}`,
+            label: `${odabrane.length === 1 ? 'Karta' : 'Karte'} ${oznake}`,
             amount: iznosPovrata,
             karticaDopustena: placenoKarticom,
             razlogBezKartice: karticniRacun
@@ -172,6 +189,7 @@ export default function TicketsActions ({ params, rowId}) {
         if(isOk){
             const dataToSend = {
                 ticket: params.row,
+                tickets: odabrane.map((k) => k.raw || params.row),
                 user: appData.logedUser,
                 payment: paymentMethod,
                 paymentData: paymentResponse,
@@ -203,6 +221,7 @@ export default function TicketsActions ({ params, rowId}) {
         <>
         {stornoPicker.dialog}
         {zamjena.dialog}
+        {odabirKupnje.dialog}
 
         {refundPicker.dialog}
         <Box

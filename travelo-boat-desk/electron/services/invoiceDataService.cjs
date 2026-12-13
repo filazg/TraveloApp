@@ -1078,7 +1078,7 @@ const getTicketsDataService = async()=>{
   }
 }
 
-const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPct })=>{
+const cancelTicketService = async ({ticket, tickets, user, payment, paymentData, stornoPct })=>{
   try {
     let printed = false
     const basicData = await companyModel.findOne()
@@ -1087,36 +1087,39 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
     const token = pairingDAta.token;
     const backendUrl = settingsData?.backend_url;
     if (!backendUrl) console.log('cancelTicketService: backend_url nije postavljen u Settings.');
+    // Storno jedne ili više karata iste kupnje — jedan storno račun, stavka po
+    // karti. `tickets` (više karata) ima prednost; stariji poziv šalje `ticket`.
+    const ulaz = (Array.isArray(tickets) && tickets.length ? tickets : [ticket]).filter((t) => t?.ticket_uuid)
+    if (!ulaz.length) return { ok: false, error: { message: 'Karta nije pronađena.' } }
+    const narudzba = ulaz[0].order_number
+    if (ulaz.some((t) => t.order_number !== narudzba)) {
+      return { ok: false, error: { message: 'Odabrane karte nisu iz iste kupnje.' } }
+    }
     const invoiceData = await invoicesModel.findOne({
       where:{
-        order_number:ticket.order_number
+        order_number: narudzba
       }
     })
-    // Zadnja brana protiv dvostrukog storna karte — stanje se čita iz baze, ne
-    // iz onoga što je poslalo sučelje, jer se lista karata zna zadržati u
+    // Zadnja brana protiv dvostrukog storna — stanje se čita iz baze, ne iz
+    // onoga što je poslalo sučelje, jer se lista karata zna zadržati u
     // memoriji nakon što je karta već stornirana.
-    const ticketState = await ticketsModel.findOne({ where: { ticket_uuid: ticket.ticket_uuid } })
-    if (!ticketState) {
-      return { ok: false, error: { message: 'Karta nije pronađena.' } }
-    }
-    if (ticketState.ticket_status === 'CANCELED' || ticketState.ticket_is_canceled || ticketState.ticket_deactivate) {
-      console.log('cancelTicketService: karta je već stornirana —', ticketState.ticket_code)
-      return { ok: false, error: { message: 'Karta je već stornirana i ne može se stornirati ponovno.' } }
-    }
-    const rokKarte = await provjeriRokStornaService({ ticket_uuid: ticketState.ticket_uuid, user })
-    if (!rokKarte.allowed) {
-      return { ok: false, error: { message: rokKarte.reason } }
-    }
-
-    const ticketsGroup = await ticketsGroupsModel.findAll({
-      where:{
-        ticket_group_uuid:ticket.ticket_group_uuid
+    const stanja = []
+    for (const t of ulaz) {
+      const st = await ticketsModel.findOne({ where: { ticket_uuid: t.ticket_uuid } })
+      if (!st) return { ok: false, error: { message: `Karta ${t.ticket_code || ''} nije pronađena.` } }
+      if (st.ticket_status === 'CANCELED' || st.ticket_is_canceled || st.ticket_deactivate) {
+        console.log('cancelTicketService: karta je već stornirana —', st.ticket_code)
+        return { ok: false, error: { message: `Karta ${st.ticket_code} je već stornirana i ne može se stornirati ponovno.` } }
       }
-    })
+      const rok = await provjeriRokStornaService({ ticket_uuid: st.ticket_uuid, user })
+      if (!rok.allowed) {
+        return { ok: false, error: { message: ulaz.length > 1 ? `Karta ${st.ticket_code}: ${rok.reason}` : rok.reason } }
+      }
+      stanja.push(st)
+    }
 
     const invoiceUUID = crypto.randomBytes(16).toString("hex")
     const orderUUID = crypto.randomBytes(16).toString("hex")
-    const itemUUID = crypto.randomBytes(16).toString("hex")
     // Invoice MORA pripasti OTVORENOJ smjeni tog usera. Bez shift_open: true
     // bismo riskirali da račun završi u zatvorenoj prošloj smjeni (npr. ako user
     // nije otvorio novu) — to kvari obračun rada svakog operatera.
@@ -1149,47 +1152,56 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
     const stornoFactor = Number.isFinite(Number(stornoPct)) && Number(stornoPct) > 0
         ? Math.min(100, Number(stornoPct)) / 100
         : 1;
-    const refundPrice = +(Number(ticket.ticket_single_price) * stornoFactor).toFixed(2);
-
-    const newGroup = {
-        ticket_group_uuid: ticketsGroup.ticket_group_uuid,
-        ticket_type_name: ticket.ticket_type_name,
-        ticket_type_id: ticket.ticket_type_id,
-        ticket_type_uuid: ticket.ticket_type_uuid,
-        sales_route_uuid: ticket.sales_route_uuid,
+    const r2 = (x) => +Number(x).toFixed(2)
+    let ukupno = 0, ukupnoOsnovica = 0, ukupnoPdv = 0, ukupnoLucka = 0
+    for (const tState of stanja) {
+      const t = tState.toJSON()
+      const refundPrice = r2(Number(t.ticket_single_price) * stornoFactor)
+      // Ista razrada kao do sada: 6 % lučka pristojba, ostatak s 25 % PDV-a.
+      const bezLucke = r2(refundPrice * 0.94)
+      const osnovica = r2(bezLucke / 1.25)
+      const pdv = r2(bezLucke - osnovica)
+      const lucka = r2(refundPrice - bezLucke)
+      ukupno += refundPrice; ukupnoOsnovica += osnovica; ukupnoPdv += pdv; ukupnoLucka += lucka
+      const itemUUID = crypto.randomBytes(16).toString("hex")
+      const newGroup = {
+        ticket_group_uuid: crypto.randomBytes(16).toString("hex"),
+        ticket_type_name: t.ticket_type_name,
+        ticket_type_id: t.ticket_type_id,
+        ticket_type_uuid: t.ticket_type_uuid,
+        sales_route_uuid: t.sales_route_uuid,
         single_price: refundPrice,
         total_price: refundPrice,
-        total_vat_base: ((refundPrice * 0.94)/1.25).toFixed(2) ,
-        total_vat: (refundPrice*0.94).toFixed(2)- ((refundPrice * 0.94)/1.25).toFixed(2),
-        total_harbor_tax: (refundPrice).toFixed(2)- (refundPrice*0.94).toFixed(2),
+        total_vat_base: osnovica,
+        total_vat: pdv,
+        total_harbor_tax: lucka,
         shift_uuid: shiftData.shift_uuid,
         order_number: orderUUID,
         item_uuid: itemUUID,
         quantity: -1,
-    }
-    ticketsGroupToAdd = [...ticketsGroupToAdd, newGroup]
-
-    const newItem = {
+      }
+      ticketsGroupToAdd = [...ticketsGroupToAdd, newGroup]
+      itemsToAdd = [...itemsToAdd, {
         item_uuid: itemUUID,
         invoice_uuid: invoiceUUID,
-        sales_route_uuid: ticket.sales_route_uuid,
-        line_code: ticket.line_code,
-        line_name: ticket.line_name,
-        departure: ticket.ticket_departure,
-        departure_harbor_id: ticket.ticket_departure_harbor_id,
-        departure_harbor_name: ticket.ticket_departure_harbor_name,
-        arrival: ticket.ticket_arrival,
-        arrival_harbor_id: ticket.ticket_arrival_harbor_id,
-        arrival_harbor_name: ticket.ticket_arrival_harbor_name,
-        item_amount:refundPrice,
-        item_vat_base:((refundPrice * 0.94)/1.25).toFixed(2) ,
-        item_vat:(refundPrice*0.94).toFixed(2)- ((refundPrice * 0.94)/1.25).toFixed(2),
-        item_harbor_fee:(refundPrice).toFixed(2)- (refundPrice*0.94).toFixed(2),
+        sales_route_uuid: t.sales_route_uuid,
+        line_code: t.line_code,
+        line_name: t.line_name,
+        departure: t.ticket_departure,
+        departure_harbor_id: t.ticket_departure_harbor_id,
+        departure_harbor_name: t.ticket_departure_harbor_name,
+        arrival: t.ticket_arrival,
+        arrival_harbor_id: t.ticket_arrival_harbor_id,
+        arrival_harbor_name: t.ticket_arrival_harbor_name,
+        item_amount: refundPrice,
+        item_vat_base: osnovica,
+        item_vat: pdv,
+        item_harbor_fee: lucka,
         shift_uuid: shiftData.shift_uuid,
         order_number: orderUUID,
-        tickets_group: ticketsGroupToAdd,
-      }
-      itemsToAdd = [...itemsToAdd, newItem]
+        tickets_group: [newGroup],
+      }]
+    }
 
       // Storno karte nasljeđuje OIB iz originala — bez podataka o kupcu storno
       // ne bi bio uparen s računom koji ispravlja.
@@ -1220,7 +1232,6 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
         invoice_is_pay: true,
         invoice_payment_data_uuid: 'keš',
         invoice_ZKI: "",
-        //invoice_method_name: "terminal",
         invoice_operator_name: user.user_name + ' ' + user.user_surname,
         invoice_operator_id: user.id,
         invoice_operator_uuid: user.user_uuid,
@@ -1240,18 +1251,20 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
         buyer_town: invoiceData.buyer_town || '',
         buyer_country: invoiceData.buyer_country || '',
         shift_uuid: shiftData.shift_uuid,
-        //shift_closed: false,
         invoice_status: 'canceled',
         invoice_canceled: true,
-        invoice_amount: refundPrice * -1,
-        invoice_vat_base: ((refundPrice * 0.94)/1.25).toFixed(2) * -1,
-        invoice_vat: (refundPrice*0.94).toFixed(2)- ((refundPrice * 0.94)/1.25).toFixed(2) * -1,
-        invoice_harbor_tax: (refundPrice).toFixed(2)- (refundPrice*0.94).toFixed(2) * -1,
+        // Iznosi storno računa su negativni zbrojevi stavki. Prije je PDV i
+        // lučka pristojba zbog prednosti operatora ispadala s krivim
+        // predznakom (a - b * -1 = a + b).
+        invoice_amount: -r2(ukupno),
+        invoice_vat_base: -r2(ukupnoOsnovica),
+        invoice_vat: -r2(ukupnoPdv),
+        invoice_harbor_tax: -r2(ukupnoLucka),
         invoice_items: itemsToAdd,
         payment_data: paymentData || {},
         invoice_canceled_pair:invoiceData.invoice_uuid
       };
-      invoiceToAdd.storno_data = await stornoBlok([ticketState.toJSON()], stornoPct);
+      invoiceToAdd.storno_data = await stornoBlok(stanja.map((st) => st.toJSON()), stornoPct);
 
       // 1) Lokalna baza prvi.
       await invoicesModel.update({
@@ -1274,7 +1287,7 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
           ticket_status: 'CANCELED'
       },{
         where:{
-          ticket_uuid:ticket.ticket_uuid
+          ticket_uuid: stanja.map((st) => st.ticket_uuid)
         }
       });
 
