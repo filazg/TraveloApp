@@ -1,3 +1,6 @@
+const os = require('os');
+const { execFile } = require('child_process');
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Koliko čekamo jedan execute() prije nego ga proglasimo neuspjelim. Bez ovoga
@@ -13,6 +16,54 @@ const EXEC_TIMEOUT_MS = 5000;
 const NESPOJEN_TIMEOUT_MS = 3000;
 const NESPOJEN_VRIJEDI_MS = 60 * 1000;
 let nespojenDo = 0;
+
+// Brza provjera Windows dijeljenog pisača prije slanja. Desk ispisuje na
+// `//localhost/<ime dijeljenja>`; ako takvog dijeljenja nema ili je pisač
+// označen kao isključen, biblioteka bi tek nakon 5 s javila "Printer Error"
+// (i to po pokušaju). Popis pisača iz Windowsa (Win32_Printer) to kaže za
+// ~1 s, pa se odmah javlja "Pisač nije spojen". Svaki drugi oblik adrese,
+// ili kad provjera ne uspije, ide normalnim putem — provjera nikad ne blokira
+// ispis koji bi inače prošao.
+const POPIS_VRIJEDI_MS = 20 * 1000;
+let popisPisaca = null; // { kada, pisaci: [...] }
+
+const ucitajPisace = () => new Promise((resolve) => {
+    if (popisPisaca && Date.now() - popisPisaca.kada < POPIS_VRIJEDI_MS) return resolve(popisPisaca.pisaci);
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        'Get-CimInstance Win32_Printer | Select-Object Name,ShareName,WorkOffline,PrinterStatus,DetectedErrorState | ConvertTo-Json -Compress'],
+    { timeout: 6000, windowsHide: true }, (err, out) => {
+        if (err) return resolve(null);
+        try {
+            const j = JSON.parse(String(out || '').trim() || '[]');
+            const pisaci = Array.isArray(j) ? j : [j];
+            popisPisaca = { kada: Date.now(), pisaci };
+            resolve(pisaci);
+        } catch (_) { resolve(null); }
+    });
+});
+
+// Vraća razlog ako je pisač sigurno nedostupan, inače null.
+const provjeriPisac = async (putanja) => {
+    if (process.platform !== 'win32' || !putanja) return null;
+    // Windows dijeljenje: dvije kose crte, host, ime dijeljenja (obje vrste kosih crta).
+    // Kosa crta se gradi iz koda, da je escape u izvoru ne pokvari.
+    const BS = String.fromCharCode(92);
+    const m = new RegExp('^(?:' + BS + BS + BS + BS + '|//)([^' + BS + BS + '/]+)[' + BS + BS + '/](.+)$').exec(String(putanja).trim());
+    if (!m) return null;
+    const host = m[1].toLowerCase();
+    const lokalno = ['localhost', '127.0.0.1', '.', os.hostname().toLowerCase()].includes(host);
+    if (!lokalno) return null;
+    const dijeljenje = m[2].toLowerCase();
+    const pisaci = await ucitajPisace();
+    if (!pisaci) return null;
+    const pisac = pisaci.find((p) => String(p.ShareName || '').toLowerCase() === dijeljenje);
+    if (!pisac) return `nema dijeljenog pisača "${m[2]}"`;
+    // PrinterStatus 7 = Offline; DetectedErrorState 9 = Offline.
+    if (pisac.WorkOffline === true || pisac.PrinterStatus === 7 || pisac.DetectedErrorState === 9) {
+        return `pisač "${pisac.Name}" je isključen (offline)`;
+    }
+    return null;
+};
 
 // Poruka za blagajnika kad ispis ne uspije.
 const PORUKA_PISAC_NIJE_SPOJEN = 'Pisač nije spojen';
@@ -62,6 +113,12 @@ const runPrintJob = async (printer, label, attempts = 2) => {
     // sučelja (Windows share, mrežni) zna vratiti false i kad pisač radi, pa bi
     // ispis bio lažno preskočen ("pisač nije spojen"). Timeout na execute() dolje
     // sprječava vješanje na stvarno nespojenom pisaču.
+    const razlog = await provjeriPisac(printer?.Interface?.path).catch(() => null);
+    if (razlog) {
+        nespojenDo = Date.now() + NESPOJEN_VRIJEDI_MS;
+        console.log(`PRINT ${label} — ${razlog}, ispis preskočen.`);
+        return false;
+    }
     const vecNespojen = Date.now() < nespojenDo;
     const pokusaja = vecNespojen ? 1 : attempts;
     const rok = vecNespojen ? NESPOJEN_TIMEOUT_MS : EXEC_TIMEOUT_MS;
