@@ -219,7 +219,7 @@ export default function SaleScreen() {
         // vlastiti put za otočne iskaznice, ne kroz scan listener.
         if (islandModalOpen) return;
         // Cijela provjera na poslužitelju (dohvat karte + validacija) stane u
-        // 1,5 s — djelatnik na vratima ne čeka dulje.
+        // 0,8 s — djelatnik na vratima ne čeka dulje.
         const pocetak = Date.now();
         try {
             const ticketUuid = String(code || '').split(';')[0].trim();
@@ -319,7 +319,7 @@ export default function SaleScreen() {
                 // Obična valjana karta — validira se odmah, bez klika (uz
                 // poslužitelj kao suca, vidi doValidate).
                 // Ako je dohvat karte potrošio rok, odlučuje uređaj odmah (kao bez mreže).
-                const preostalo = Math.max(0, 1500 - (Date.now() - pocetak));
+                const preostalo = Math.max(0, 800 - (Date.now() - pocetak));
                 const rez = await doValidate([local], code, null, preostalo);
                 result = rezultatValidacije(rez, local);
             } else {
@@ -339,7 +339,7 @@ export default function SaleScreen() {
 
     // Validira jednu ili više karata — lokalni cache + prijava poslužitelju.
     // Validira jednu ili više karata. Poslužitelj je sudac kad je mreža tu
-    // (validirajOdmah, rok 1,5 s): karta koju je drugi skener već pustio
+    // (validirajOdmah, rok 0,8 s): karta koju je drugi skener već pustio
     // vraća se kao "već validirano". Bez mreže odlučuje uređaj, kao i dosad.
     const doValidate = async (tickets, scanned, napomena, rokMs) => {
         const nowIso = new Date().toISOString();

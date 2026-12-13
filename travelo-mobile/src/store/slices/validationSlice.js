@@ -277,8 +277,8 @@ export const syncPendingValidationsThunk = createAsyncThunk(
 const jeUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 // Rok za cijelu provjeru na poslužitelju — djelatnik na vratima ne čeka dulje
-// od 1,5 s; bez odgovora u roku karta ostaje "nije pronađena", kao bez mreže.
-const ROK_DOHVATA_MS = 1500;
+// od 0,8 s; bez odgovora u roku karta ostaje "nije pronađena", kao bez mreže.
+const ROK_DOHVATA_MS = 800;
 
 export const lookupTicketRemote = async (kljuc) => {
     const kod = String(kljuc || '').trim();

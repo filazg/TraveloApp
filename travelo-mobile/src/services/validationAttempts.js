@@ -86,7 +86,9 @@ export async function prijaviPokusaj({ ticketUuid, ticketCode, ticketType, scann
 // na vratima ne smije stajati.
 //
 // Vraća { status: 'validated' | 'already' | 'rejected' | 'offline', ... }.
-const ROK_POSLUZITELJA_MS = 1500;
+// 0,8 s: dobra veza odgovara za 0,1–0,3 s, pa se provjera radi online, a
+// loša veza brzo prepušta odluku uređaju.
+const ROK_POSLUZITELJA_MS = 800;
 
 // Gateway zna odmotati jedan sloj odgovora, pa podaci dolaze i top-level i pod .data.
 const podaciOdgovora = (body) => {
