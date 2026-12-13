@@ -25,7 +25,7 @@ import {
 } from '../store/slices/validationSlice';
 import api from '../api/client';
 import { payByCard, TX_SALE } from '../services/cardPayment';
-import { prijaviPokusaj, zabiljeziOcitanje } from '../services/validationAttempts';
+import { prijaviPokusaj, zabiljeziOcitanje, validirajOdmah } from '../services/validationAttempts';
 import { popustBezMreze, cijenaPovlastene, primijeniStupanj, POPUSTI_POVJERENJE, otocnaCijenaZaPravo, nemaCijeneZaPravo } from '../services/seopOffline';
 import { ENDPOINTS } from '../api/config';
 import { loadAllBuyers, saveBuyer, syncAddressbook, findTicketByUuidOrCode, loadValidationLogForRoutes } from '../db/repo';
@@ -130,7 +130,8 @@ export default function SaleScreen() {
     // s gumbima ostaju dok ih djelatnik ne zatvori, da odbijena karta ne promakne.
     // Zatvara se samo isto očitanje (`at`); novo očitanje u međuvremenu ostaje.
     useEffect(() => {
-        if (scanResult?.result?.kind !== 'validated') return undefined;
+        // S upozorenjem (dio karata nije prošao) ostaje dok ga djelatnik ne zatvori.
+        if (scanResult?.result?.kind !== 'validated' || scanResult?.result?.upozorenje) return undefined;
         const ovo = scanResult.at;
         const t = setTimeout(() => {
             setScanResult((trenutno) => (trenutno?.at === ovo ? null : trenutno));
@@ -291,7 +292,13 @@ export default function SaleScreen() {
                 });
                 soundError();
             } else if (odluka.kind === 'already') {
-                result = { kind: 'already', ticket: local };
+                // Ako je kartu validirao drugi uređaj (stiglo otvorenom vezom),
+                // djelatnik vidi gdje i kada.
+                result = {
+                    kind: 'already',
+                    ticket: local,
+                    prva: local.validirao ? { terminal_name: local.validirao, validated_at: local.validate_data } : null,
+                };
                 // Ponovno očitanje validirane karte je sukob koji kontrola traži.
                 prijaviPokusaj({
                     ticketUuid: local.ticket_uuid,
@@ -305,12 +312,10 @@ export default function SaleScreen() {
                 });
                 soundError();
             } else if (odluka.kind === 'auto') {
-                // Obična valjana karta — validira se odmah, bez klika.
-                doValidate([local], code, null);
-                result = {
-                    kind: 'validated',
-                    ticket: { ...local, status: 'validated', validate_data: new Date().toISOString() },
-                };
+                // Obična valjana karta — validira se odmah, bez klika (uz
+                // poslužitelj kao suca, vidi doValidate).
+                const rez = await doValidate([local], code, null);
+                result = rezultatValidacije(rez, local);
             } else {
                 result = { kind: 'confirm', ticket: local, ...odluka.confirm };
                 soundPrompt();
@@ -327,29 +332,65 @@ export default function SaleScreen() {
         : null);
 
     // Validira jednu ili više karata — lokalni cache + prijava poslužitelju.
-    const doValidate = (tickets, scanned, napomena) => {
-        soundSuccess();
+    // Validira jednu ili više karata. Poslužitelj je sudac kad je mreža tu
+    // (validirajOdmah, rok 1,5 s): karta koju je drugi skener već pustio
+    // vraća se kao "već validirano". Bez mreže odlučuje uređaj, kao i dosad.
+    const doValidate = async (tickets, scanned, napomena) => {
         const nowIso = new Date().toISOString();
         const terminalUuid = sync.basicData?.billing_device_uuid;
-        for (const t of tickets) {
-            updateCachedTicket(t.ticket_uuid, { status: 'validated', validate_data: nowIso });
+        const ishodi = await Promise.all(tickets.map((t) => validirajOdmah({
+            ticketUuid: t.ticket_uuid,
+            ticketCode: t.ticket_code,
+            ticketType: t.ticket_type_name,
             // Otisak vrijedi samo za očitanu kartu; ostale iz iste narudžbe
             // djelatnik pušta zajedno s njom, a njihov papir nitko nije čitao.
-            prijaviPokusaj({
-                ticketUuid: t.ticket_uuid,
-                ticketCode: t.ticket_code,
-                ticketType: t.ticket_type_name,
-                scanned: scanned && t.ticket_uuid === tickets[0]?.ticket_uuid ? scanned : null,
-                kada: nowIso,
-                terminalUuid,
-                operator: imeOperatera(),
-                outcome: 'validated',
-                // Karta propustena iako je za drugi polazak — djelatnik je tako
-                // odlucio, ali u povijesti to mora ostati vidljivo.
-                note: napomena || null,
-                routeUuid: rutaOcitanja(),
-            });
+            scanned: scanned && t.ticket_uuid === tickets[0]?.ticket_uuid ? scanned : null,
+            kada: nowIso,
+            terminalUuid,
+            operator: imeOperatera(),
+            // Karta propustena iako je za drugi polazak — djelatnik je tako
+            // odlucio, ali u povijesti to mora ostati vidljivo.
+            note: napomena || null,
+            routeUuid: rutaOcitanja(),
+        }).catch(() => ({ status: 'offline', validateData: nowIso }))));
+        const rez = { ok: [], already: [], rejected: [] };
+        tickets.forEach((t, i) => {
+            const o = ishodi[i] || {};
+            if (o.status === 'already') {
+                updateCachedTicket(t.ticket_uuid, { status: 'validated', validate_data: o.validateData || nowIso });
+                rez.already.push({ t, prva: o.prva });
+            } else if (o.status === 'rejected') {
+                updateCachedTicket(t.ticket_uuid, { is_canceled: true });
+                rez.rejected.push({ t, message: o.message });
+            } else {
+                updateCachedTicket(t.ticket_uuid, { status: 'validated', validate_data: o.validateData || nowIso });
+                rez.ok.push(t);
+            }
+        });
+        if (rez.ok.length && !rez.already.length && !rez.rejected.length) soundSuccess();
+        else soundError();
+        return rez;
+    };
+
+    // Što prikazati nakon validacije: zeleno ako je ijedna karta prošla (uz
+    // upozorenje ako neke nisu), žuto "već validirano" ili crveno "odbijeno".
+    const rezultatValidacije = (rez, glavna) => {
+        if (!rez.ok.length) {
+            if (rez.already.length) {
+                return { kind: 'already', ticket: { ...glavna, status: 'validated' }, prva: rez.already[0].prva || null };
+            }
+            return { kind: 'reject', message: rez.rejected[0]?.message || 'Karta je odbijena.', ticket: glavna };
         }
+        const upozorenje = [
+            rez.already.length ? `${rez.already.length} već validirano na drugom uređaju` : null,
+            rez.rejected.length ? `${rez.rejected.length} odbijeno` : null,
+        ].filter(Boolean).join(' · ');
+        return {
+            kind: 'validated',
+            ticket: { ...glavna, status: 'validated', validate_data: new Date().toISOString() },
+            validatedCount: rez.ok.length,
+            upozorenje: upozorenje || null,
+        };
     };
 
     // Handler za gumbe u Choice overlay-u.
@@ -361,25 +402,21 @@ export default function SaleScreen() {
             : (r.otherLine ? 'druga linija' : 'drugi polazak'))
         : null);
 
-    const onValidateOnlyOne = () => {
-        const t = scanResult?.result?.ticket;
+    const onValidateOnlyOne = async () => {
+        const trenutni = scanResult;
+        const t = trenutni?.result?.ticket;
         if (!t) { setScanResult(null); return; }
-        doValidate([t], scanResult?.code, napomenaPolaska(scanResult?.result));
-        setScanResult({
-            ...scanResult,
-            result: { kind: 'validated', ticket: { ...t, status: 'validated', validate_data: new Date().toISOString() } },
-        });
+        const rez = await doValidate([t], trenutni?.code, napomenaPolaska(trenutni?.result));
+        setScanResult({ ...trenutni, result: rezultatValidacije(rez, t) });
     };
 
-    const onValidateAll = () => {
-        const r = scanResult?.result;
+    const onValidateAll = async () => {
+        const trenutni = scanResult;
+        const r = trenutni?.result;
         if (!r?.ticket) { setScanResult(null); return; }
         const all = [r.ticket, ...(r.related || [])];
-        doValidate(all, scanResult?.code, napomenaPolaska(r));
-        setScanResult({
-            ...scanResult,
-            result: { kind: 'validated', ticket: r.ticket, validatedCount: all.length },
-        });
+        const rez = await doValidate(all, trenutni?.code, napomenaPolaska(r));
+        setScanResult({ ...trenutni, result: rezultatValidacije(rez, r.ticket) });
     };
 
 
@@ -2617,6 +2654,20 @@ function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll
                 ) : null}
                 {result.kind === 'reject' && result.message ? (
                     <Text style={overlayStyles.line}>{String(result.message)}</Text>
+                ) : null}
+                {/* Gdje i kada je karta validirana — kad ju je pustio drugi
+                    skener, djelatnik to mora vidjeti odmah. */}
+                {result.kind === 'already' && result.prva ? (
+                    <Text style={overlayStyles.line}>
+                        {[
+                            result.prva.terminal_name ? `Uređaj: ${result.prva.terminal_name}` : 'Drugi uređaj',
+                            result.prva.operator || null,
+                            timeOnly(result.prva.validated_at ? new Date(result.prva.validated_at).toTimeString() : '') || null,
+                        ].filter(Boolean).join(' · ')}
+                    </Text>
+                ) : null}
+                {result.kind === 'validated' && result.upozorenje ? (
+                    <Text style={overlayStyles.line}>⚠ {String(result.upozorenje)}</Text>
                 ) : null}
                 {jeStaraKarta(t) ? (
                     <Text style={overlayStyles.oldBadge}>STARA KARTA · {String(t.passanger_name || 'Activa')}</Text>

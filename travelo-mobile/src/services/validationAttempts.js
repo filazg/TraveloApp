@@ -77,6 +77,92 @@ export async function prijaviPokusaj({ ticketUuid, ticketCode, ticketType, scann
     return true;
 }
 
+// Validacija s poslužiteljem kao sucem.
+//
+// Na istom polasku radi više skenera. Kad je mreža tu, poslužitelj presuđuje:
+// kartu validira atomski i drugom uređaju koji je očita vrati "već validirano"
+// s podacima prve validacije. Bez mreže, ili kad poslužitelj ne odgovori u
+// roku, uređaj odlučuje sam kao i dosad (lokalno + red za slanje) — djelatnik
+// na vratima ne smije stajati.
+//
+// Vraća { status: 'validated' | 'already' | 'rejected' | 'offline', ... }.
+const ROK_POSLUZITELJA_MS = 1500;
+
+// Gateway zna odmotati jedan sloj odgovora, pa podaci dolaze i top-level i pod .data.
+const podaciOdgovora = (body) => {
+    if (!body || typeof body !== 'object') return {};
+    const unutra = body.data;
+    if (unutra && typeof unutra === 'object' && ('validated' in unutra || 'already_validated' in unutra)) return unutra;
+    return body;
+};
+
+export async function validirajOdmah({ ticketUuid, ticketCode, ticketType, scanned, kada, terminalUuid, operator, note, routeUuid }, rokMs = ROK_POSLUZITELJA_MS) {
+    const vrijeme = kada || new Date().toISOString();
+    const imeOperatera = typeof operator === 'object' && operator !== null
+        ? (operator.name || operator.uuid || '')
+        : (operator || '');
+    const povijest = (outcome) => saveValidationLog({
+        ticketUuid, ticketCode, ticketType, outcome, note,
+        operator: imeOperatera, validatedAt: vrijeme, routeUuid,
+    }).catch((e) => console.log('[validirajOdmah] povijest nije zapisana:', e?.message || e));
+
+    const zahtjev = api.post(
+        ENDPOINTS.validateTicket,
+        {
+            ticket_uuid: ticketUuid,
+            scanned: scanned || undefined,
+            terminal_uuid: terminalUuid,
+            operator: imeOperatera,
+            validated_at: vrijeme,
+            route_uuid: routeUuid || undefined,
+            other_voyage: !!note,
+        },
+        { timeout: 8000 },
+    );
+    const ishod = await Promise.race([
+        zahtjev.then((r) => ({ r }), (e) => ({ e })),
+        new Promise((res) => setTimeout(() => res({ istekao: true }), rokMs)),
+    ]);
+
+    if (ishod.r) {
+        const d = podaciOdgovora(ishod.r.data);
+        if (d.already_validated) {
+            await povijest('already_validated');
+            return { status: 'already', prva: d.prva_validacija || null, validateData: d.validate_data || null };
+        }
+        if (d.validated) {
+            await povijest('validated');
+            return { status: 'validated', validateData: d.validate_data || vrijeme };
+        }
+    }
+    // Poslužitelj je kartu odbio (stornirana, neaktivna). 404 se NE smatra
+    // odbijanjem: karta prodana na ovom uređaju bez mreže još nije stigla na
+    // poslužitelj, a putnik je stvaran.
+    const kod = ishod.e?.response?.status;
+    if (kod === 409) {
+        await povijest('canceled');
+        const poruka = podaciOdgovora(ishod.e.response.data)?.message || ishod.e.response.data?.data?.message;
+        return { status: 'rejected', message: poruka || 'Karta je odbijena na poslužitelju.' };
+    }
+
+    // Bez odgovora u roku: odluka uređaja, kao dosad. Zapis ide u red; ako
+    // zahtjev koji je još u tijeku ipak prođe, sam se makne iz reda — inače bi
+    // se poslao dvaput i u Kontroli ispao kao lažni sukob.
+    await povijest('validated');
+    try {
+        await savePendingAttempt({
+            ticketUuid, scanned, validatedAt: vrijeme, terminalUuid,
+            operator: imeOperatera, outcome: 'validated', routeUuid, note,
+        });
+    } catch (e) {
+        console.log('[validirajOdmah] red neposlanih nije zapisan:', e?.message || e);
+    }
+    if (ishod.istekao) {
+        zahtjev.then(() => makniIzReda(ticketUuid, vrijeme)).catch(() => {});
+    }
+    return { status: 'offline', validateData: vrijeme };
+}
+
 // Očitanje koje uređaj odbije sam, bez pitanja poslužitelja: karta koju uopće
 // ne poznaje i karta koja nije za ovaj polazak. Zapisuje se samo na uređaj —
 // poslužitelju se ne javlja jer bi ga poziv na /validate_ticket odveo u

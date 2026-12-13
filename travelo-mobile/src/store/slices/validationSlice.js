@@ -36,6 +36,23 @@ export const cachedTicketCount = () => {
     return Math.ceil(_voyageTicketsByUuid.size / 2);
 };
 
+// Validacija s drugog uređaja (stiže otvorenom vezom, odmah). Karta se u
+// memoriji označi validiranom, pa sljedeće očitanje iste karte na ovom
+// uređaju daje "već validirano". Vraća true ako se nešto promijenilo — tada
+// treba osvježiti prikaz (cacheOsvjezen).
+export const primijeniTuduValidaciju = (v) => {
+    const uuid = v?.ticket_uuid;
+    if (!uuid) return false;
+    const t = getCachedTicket(uuid);
+    if (!t || t.status === 'validated' || t.validate_data) return false;
+    updateCachedTicket(t.ticket_uuid || uuid, {
+        status: 'validated',
+        validate_data: v.validate_data || new Date().toISOString(),
+        validirao: v.terminal_name || v.operator || null,
+    });
+    return true;
+};
+
 // Dodaj karte u postojeći cache bez brisanja (npr. nakon lokalne prodaje).
 // Prolaze kroz sanitizeTicket da sve relevantna polja budu prisutna (order_uuid,
 // departure_harbor_id itd.) — bez toga findRelatedTickets i harbor check ne rade.
@@ -396,6 +413,9 @@ const slice = createSlice({
     },
     reducers: {
         clearScanResult(state) { state.scanResult = null; state.scanError = null; },
+        // Memorija karata se promijenila izvana (validacija s drugog uređaja) —
+        // samo pomakne brojač, da se ekran validacije ponovno iscrta.
+        cacheOsvjezen(state) { state.cacheVersion = (state.cacheVersion || 0) + 1; },
     },
     extraReducers: (b) => {
         b.addCase(syncPendingValidationsThunk.fulfilled, (s, a) => { s.pendingValidations = a.payload?.ostalo ?? s.pendingValidations; });
@@ -428,6 +448,6 @@ const slice = createSlice({
     },
 });
 
-export const { clearScanResult } = slice.actions;
+export const { clearScanResult, cacheOsvjezen } = slice.actions;
 export const validationData = (state) => state.validation;
 export default slice.reducer;

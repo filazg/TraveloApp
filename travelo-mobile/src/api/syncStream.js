@@ -26,6 +26,7 @@ let strazar = null;
 let zaustavljen = true;
 let zadnjeStanje = null;
 let naPromjenu = null;
+let naValidaciju = null;
 let pretplataNaStanje = null;
 
 const zapisi = (...dijelovi) => console.log('[sync-stream]', ...dijelovi);
@@ -65,6 +66,11 @@ const napraviCitac = () => {
             const podaci = redci.find((r) => r.startsWith('data:'))?.slice(5).trim();
             if (dogadaj === 'signals' && podaci) {
                 try { obradi(JSON.parse(podaci)); } catch (e) { /* nepotpuna poruka */ }
+            }
+            // Validacija s drugog uređaja na istom polasku — odmah, bez čekanja
+            // signala i povlačenja cijelog polaska.
+            if (dogadaj === 'validacija' && podaci) {
+                try { naValidaciju?.(JSON.parse(podaci)); } catch (e) { /* nepotpuna poruka */ }
             }
         }
     };
@@ -146,8 +152,9 @@ const naStanjeAplikacije = (stanje) => {
     }
 };
 
-export const startSyncStream = (rukovatelj) => {
+export const startSyncStream = (rukovatelj, rukovateljValidacije = null) => {
     naPromjenu = rukovatelj;
+    naValidaciju = rukovateljValidacije;
     zaustavljen = false;
     if (!pretplataNaStanje) pretplataNaStanje = AppState.addEventListener('change', naStanjeAplikacije);
     spoji();
@@ -159,5 +166,6 @@ export const stopSyncStream = () => {
     pretplataNaStanje?.remove?.();
     pretplataNaStanje = null;
     naPromjenu = null;
+    naValidaciju = null;
     zadnjeStanje = null;
 };

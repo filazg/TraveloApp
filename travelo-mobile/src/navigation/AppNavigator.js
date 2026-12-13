@@ -13,7 +13,7 @@ import { posaljiKopije } from '../services/ticketCopies';
 import { printShiftReport } from '../device/printSale';
 import { posaljiPokusajeStorna } from '../services/stornoRok';
 import { pruneValidationLog } from '../db/repo';
-import { refreshOpenVoyageTicketsThunk, syncPendingValidationsThunk } from '../store/slices/validationSlice';
+import { refreshOpenVoyageTicketsThunk, syncPendingValidationsThunk, primijeniTuduValidaciju, cacheOsvjezen } from '../store/slices/validationSlice';
 import { openDb } from '../db/db';
 import { voyageData, clearVoyage, clearLine } from '../store/slices/voyageSlice';
 import { navData, resetSection } from '../store/slices/navSlice';
@@ -144,6 +144,10 @@ export default function AppNavigator() {
                     dispatch(refreshOpenVoyageTicketsThunk());
                 }, 5000);
             }
+        }, (validacija) => {
+            // Druga karta istog polaska validirana na drugom skeneru — odmah u
+            // memoriju, da je ovaj uređaj ne pusti drugi put.
+            if (primijeniTuduValidaciju(validacija)) dispatch(cacheOsvjezen());
         });
         return () => {
             if (kartePovlacenje.current) clearTimeout(kartePovlacenje.current);
