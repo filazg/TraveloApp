@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { podigniSignal } = require("./syncSignalsController");
 const { poljaUredaja } = require("../../helpers/naplatniUredaj");
 const { procitajSuffix, suffixIzQr } = require("../../helpers/ticketCopyMark");
@@ -71,34 +72,10 @@ const validateTicketController = async (req, res) => {
         }
     };
 
-    try {
-        if (!ticket_uuid && !ticket_code) {
-            return res.status(400).json({ status: 400, data: { message: "ticket_uuid or ticket_code required" } });
-        }
-
-        const where = ticket_uuid ? { ticket_uuid } : { ticket_code };
-        const ticket = await TicketsModel.findOne({ where });
-        if (!ticket) {
-            await zabiljezi({ ticket: null, outcome: "not_found" });
-            return res.status(404).json({ status: 404, data: { message: "Karta nije pronađena." } });
-        }
-        if (ticket.is_canceled) {
-            // Stornirana karta na ukrcaju nije samo neuspjeh nego pokusaj — netko
-            // se ukrcava kartom koja je ponistena, cesto uz vec vracen novac.
-            await zabiljezi({
-                ticket,
-                outcome: "canceled",
-                is_conflict: true,
-                conflict_type: VRSTE.CANCELED_TICKET,
-                conflict_reason: "pokušaj ukrcaja storniranom kartom",
-            });
-            return res.status(409).json({ status: 409, data: { message: "Karta je stornirana.", ticket } });
-        }
-        if (ticket.is_active === false) {
-            await zabiljezi({ ticket, outcome: "inactive" });
-            return res.status(409).json({ status: 409, data: { message: "Karta nije aktivna.", ticket } });
-        }
-        if (ticket.status === "validated") {
+    // Karta je vec prosla, pa je svako sljedece ocitanje sukob. Odgovor nosi i
+    // tko ju je validirao prvi (uredaj, operater, vrijeme) — drugi skener na
+    // istom polasku tako djelatniku pokaze "validirano na uredaju X u 15:02".
+    const odgovoriVecValidirana = async (ticket) => {
             // Karta je vec prosla, pa je svako sljedece ocitanje sukob. Vrsta se
             // odreduje usporedbom s otiskom koji je prosao prvi put.
             //
@@ -148,8 +125,47 @@ const validateTicketController = async (req, res) => {
                     conflict_type: vrsta,
                     conflict_reason: razlog,
                     message: `Karta je već validirana — ${razlog}.`,
+                    // Zapis prve validacije zna kasniti djelic sekunde (pise se
+                    // nakon validacije), pa vrijeme uvijek dolazi i s karte.
+                    prva_validacija: {
+                        terminal_uuid: prva?.terminal_uuid || null,
+                        terminal_name: prva?.terminal_name || prva?.terminal_tid || null,
+                        operator: prva?.operator || null,
+                        validated_at: prva?.validated_at || ticket.validate_data || null,
+                    },
                 },
             });
+            };
+
+    try {
+        if (!ticket_uuid && !ticket_code) {
+            return res.status(400).json({ status: 400, data: { message: "ticket_uuid or ticket_code required" } });
+        }
+
+        const where = ticket_uuid ? { ticket_uuid } : { ticket_code };
+        const ticket = await TicketsModel.findOne({ where });
+        if (!ticket) {
+            await zabiljezi({ ticket: null, outcome: "not_found" });
+            return res.status(404).json({ status: 404, data: { message: "Karta nije pronađena." } });
+        }
+        if (ticket.is_canceled) {
+            // Stornirana karta na ukrcaju nije samo neuspjeh nego pokusaj — netko
+            // se ukrcava kartom koja je ponistena, cesto uz vec vracen novac.
+            await zabiljezi({
+                ticket,
+                outcome: "canceled",
+                is_conflict: true,
+                conflict_type: VRSTE.CANCELED_TICKET,
+                conflict_reason: "pokušaj ukrcaja storniranom kartom",
+            });
+            return res.status(409).json({ status: 409, data: { message: "Karta je stornirana.", ticket } });
+        }
+        if (ticket.is_active === false) {
+            await zabiljezi({ ticket, outcome: "inactive" });
+            return res.status(409).json({ status: 409, data: { message: "Karta nije aktivna.", ticket } });
+        }
+        if (ticket.status === "validated") {
+            return odgovoriVecValidirana(ticket);
         }
 
         // Uredaj validira i bez mreze, pa javljanje zna stici satima kasnije. Tada
@@ -172,7 +188,10 @@ const validateTicketController = async (req, res) => {
             && ticket.route_uuid !== route_uuid;
         const oslobodi = drugiPolazak && ticket.seat_released !== true && !!ticket.ticket_type_uuid;
 
-        await ticket.update({
+        // Atomski: karta se validira samo ako jos nije validirana. Dva skenera
+        // koja istu kartu ocitaju u istoj sekundi oba prodju provjeru gore, ali
+        // samo jedan ovdje stvarno zapise — drugi dobiva "vec validirano".
+        const [promijenjeno] = await TicketsModel.update({
             status: "validated",
             validate_data: now,
             // Gdje je covjek stvarno usao. Kad se ne poklapa s rutom karte,
@@ -180,7 +199,14 @@ const validateTicketController = async (req, res) => {
             // prikazuje zasebno i ne broji se u ukrcane.
             validated_route_uuid: route_uuid || ticket.route_uuid || null,
             ...(oslobodi ? { seat_released: true } : {}),
+        }, {
+            where: { ticket_uuid: ticket.ticket_uuid, status: { [Op.ne]: "validated" } },
         });
+        if (!promijenjeno) {
+            await ticket.reload();
+            return odgovoriVecValidirana(ticket);
+        }
+        await ticket.reload();
 
         if (oslobodi) {
             // Best-effort, kao i drugdje: putnik stoji na ukrcaju i validacija

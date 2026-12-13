@@ -78,4 +78,24 @@ const zadnjeStanje = async () => {
     return zadnjiSignali;
 };
 
-module.exports = { pretplati, zadnjeStanje, pokreni };
+// Validacija karte ide uredajima ODMAH, mimo provjere signala svakih 5 s i
+// bez ponovnog povlacenja cijelog polaska: na istom polasku radi vise skenera,
+// a razmak od ~10 s bio je dovoljan da ista karta prode na dva ulaza. Uredaj
+// iz poruke samo oznaci kartu validiranom u svojoj memoriji.
+//
+// Pamti se u memoriji procesa — servis radi kao jedna instanca. Kad bi ih bilo
+// vise, poruka bi isla preko zajednickog posrednika (npr. RabbitMQ fanout).
+const pretplatniciValidacija = new Set();
+
+const pretplatiValidacije = (javi) => {
+    pretplatniciValidacija.add(javi);
+    return () => pretplatniciValidacija.delete(javi);
+};
+
+const objaviValidaciju = (podaci) => {
+    for (const javi of pretplatniciValidacija) {
+        try { javi(podaci); } catch (e) { console.log("obavijest o validaciji nije poslana:", e?.message || e); }
+    }
+};
+
+module.exports = { pretplati, zadnjeStanje, pokreni, pretplatiValidacije, objaviValidaciju };

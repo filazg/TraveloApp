@@ -1,4 +1,4 @@
-const { pretplati, zadnjeStanje } = require("../../handlers/syncSignalWatcher");
+const { pretplati, zadnjeStanje, pretplatiValidacije } = require("../../handlers/syncSignalWatcher");
 
 // Poslužitelj javlja uređaju, uređaj ne pita.
 //
@@ -32,6 +32,8 @@ const handleSyncStreamFeature = async (req, res) => {
     res.flushHeaders?.();
 
     const odjava = pretplati((signali) => posalji(res, "signals", signali));
+    // Validacija s drugog uredaja — odmah, da isti putnik ne prode dva ulaza.
+    const odjavaValidacija = pretplatiValidacije((v) => posalji(res, "validacija", v));
 
     // Prvo stanje odmah, da uređaj zna od čega kreće i ne mora posebno pitati.
     try {
@@ -49,6 +51,7 @@ const handleSyncStreamFeature = async (req, res) => {
     const zatvori = () => {
         clearInterval(otkucaj);
         odjava();
+        odjavaValidacija();
         try { res.end(); } catch (e) { /* vec zatvoreno */ }
     };
     req.on("close", zatvori);
