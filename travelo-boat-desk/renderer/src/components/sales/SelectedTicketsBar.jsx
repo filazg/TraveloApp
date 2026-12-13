@@ -496,8 +496,26 @@ export default function SelectedTicketsBar() {
                             const zbroj = zbrojPovlastenih(row);
                             return (
                               <TableRow>
+                                {/* Ikona dodatnih karata stoji uz naziv, kao kod obicnih
+                                    karata. U zadnjem stupcu (34 px) uz olovku nije
+                                    stala, pa je olovka ispadala iz kartice i trebalo
+                                    je horizontalno skrolati. */}
                                 <TableCell component="th" scope="row" sx={{ wordBreak: 'break-word', textAlign: 'left' }}>
-                                  Povlaštene
+                                  {(() => {
+                                    // Povlaštene vrste uz koje idu dodatne karte.
+                                    // MOSI karte nisu roditelji dodatnih karata.
+                                    const tipovi = [...new Set(povlasteneKarte(row).filter((t) => !jeMosi(t)).map((t) => t.ticket_type_uuid))].filter(imaDodatne);
+                                    return tipovi.length ? (
+                                      <Box
+                                        onClick={() => setDodatneZa({ row, tipovi })}
+                                        title="Klik za dodatne karte (npr. dojenče)"
+                                        sx={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 0.5, textDecoration: "underline dotted" }}
+                                      >
+                                        Povlaštene
+                                        <ChildCareIcon fontSize="inherit" color="primary" />
+                                      </Box>
+                                    ) : 'Povlaštene';
+                                  })()}
                                 </TableCell>
                                 <TableCell align="right" sx={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                                   <Box sx={{ width: '100%', textAlign: 'right' }}>{zbroj.kolicina}</Box>
@@ -515,16 +533,6 @@ export default function SelectedTicketsBar() {
                                   <Box sx={{ width: '100%', textAlign: 'right' }}>{zbroj.iznos.toFixed(2)} EUR</Box>
                                 </TableCell>
                                 <TableCell align="right" sx={{ p: 0, whiteSpace: 'nowrap' }}>
-                                  {(() => {
-                                    // Povlaštene vrste uz koje idu dodatne karte.
-                                    // MOSI karte nisu roditelji dodatnih karata.
-                                    const tipovi = [...new Set(povlasteneKarte(row).filter((t) => !jeMosi(t)).map((t) => t.ticket_type_uuid))].filter(imaDodatne);
-                                    return tipovi.length ? (
-                                      <IconButton size="small" color="primary" onClick={() => setDodatneZa({ row, tipovi })} title="Dodatne karte (npr. dojenče)">
-                                        <ChildCareIcon fontSize="small" />
-                                      </IconButton>
-                                    ) : null;
-                                  })()}
                                   <IconButton
                                     size="small"
                                     color="primary"
