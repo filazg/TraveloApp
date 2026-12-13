@@ -110,8 +110,8 @@ export default function ExternalTicketStorno() {
                     stornoPct: odgovor.value,
                 });
             const podaci = res?.data || {};
-            if (podaci.ok === false) {
-                const poruka = podaci.error?.message || "Storno nije izvršen.";
+            if (res?.ok === false || podaci.ok === false) {
+                const poruka = res?.error?.message || podaci.error?.message || "Storno nije izvršen.";
                 setGreska(poruka);
                 await dispatch(setStateData({ path: "alertData", value: { message: poruka, severity: "error" } }));
                 return;

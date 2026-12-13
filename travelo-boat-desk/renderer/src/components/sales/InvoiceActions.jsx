@@ -8,7 +8,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useEffect } from "react";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
-import { useRefundMethodPicker, jeKartica } from "./RefundMethodPicker";
+import { useRefundMethodPicker, jeKartica, otvorenaSmjena, PORUKA_BEZ_SMJENE } from "./RefundMethodPicker";
 
 export default function InvoicesActions ({ params, rowId}) {
     const dispatch = useDispatch()
@@ -65,6 +65,10 @@ export default function InvoicesActions ({ params, rowId}) {
     },[appData])
 
     const handleCancelInvoice = async () => {
+        if (!otvorenaSmjena(appData)) {
+            await dispatch(setStateData({path:'alertData', value:{ message: PORUKA_BEZ_SMJENE, severity:'error' }}))
+            return
+        }
         console.log('InVOICE DATA',params.row)
         // Rok s obzirom na polazak provjerava se prije svega — prije odabira
         // postotka i prije kartičnog povrata, koji se ne da poništiti.

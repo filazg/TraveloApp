@@ -259,6 +259,9 @@ function registerAppIpc() {
   ipcMain.handle("app:cancelInvoiceIPC", async (_event, in_data) => {
     try {
       const data = await cancelInvoiceService(in_data);
+      // Servis odbijanje vraća kao { ok:false, error } — prosljeđuje se kakvo
+      // jest, da ga sučelje prepozna (inače bi bilo zamotano u ok()).
+      if (data && data.ok === false) return data;
       return ok(data);
     } catch (e) {
       return fail("Failed to load initial data", e?.stack || String(e));
@@ -267,6 +270,9 @@ function registerAppIpc() {
   ipcMain.handle("app:cancelTicketIPC", async (_event, in_data) => {
     try {
       const data = await cancelTicketService(in_data);
+      // Servis odbijanje vraća kao { ok:false, error } — prosljeđuje se kakvo
+      // jest, da ga sučelje prepozna (inače bi bilo zamotano u ok()).
+      if (data && data.ok === false) return data;
       return ok(data);
     } catch (e) {
       return fail("Failed to load initial data", e?.stack || String(e));

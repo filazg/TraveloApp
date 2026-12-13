@@ -726,6 +726,9 @@ const cancelInvoiceService = async ({invoice, user, payment, paymentData, storno
     }
   } catch (error) {
     console.log(error)
+    // Greška se vraća sučelju — prije se samo zapisala, pa je blagajnik
+    // dobio poruku o uspješnom stornu, a storna nije bilo (npr. bez otvorene smjene).
+    return { ok: false, error: { message: error?.message || 'Storno nije uspio.' } }
   }
 }
 
@@ -1203,6 +1206,9 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
 
   } catch (error) {
     console.log(error)
+    // Greška se vraća sučelju — prije se samo zapisala, pa je blagajnik
+    // dobio poruku o uspješnom stornu, a storna nije bilo (npr. bez otvorene smjene).
+    return { ok: false, error: { message: error?.message || 'Storno nije uspio.' } }
   }
 }
 

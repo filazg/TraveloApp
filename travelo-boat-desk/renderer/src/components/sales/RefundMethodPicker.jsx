@@ -19,6 +19,14 @@ const modalStyle = {
 
 const uuidOf = (p) => p?.uuid || p?.payment_method_uuid;
 const nameOf = (p) => p?.payment_method_name || p?.name || "";
+// Storno je novi račun i mora pripasti otvorenoj smjeni operatera. Provjerava se
+// prije svega ostalog — inače bi kartični povrat na terminalu prošao, a storno
+// račun bi se tek onda odbio (novac vraćen, storna nema).
+export const otvorenaSmjena = (appData) => (appData?.shiftsData?.shifts || []).find(
+    (s) => s.operater_username === appData?.logedUser?.user_username && s.shift_open === true
+);
+export const PORUKA_BEZ_SMJENE = 'Nemate otvorenu smjenu — otvorite smjenu pa ponovite storno.';
+
 export const jeKartica = (p) => (p?.payment_type_acr || p?.acr) === "K" || p?.is_card_payment === true;
 
 // Odabir sredstva povrata pri storniranju (račun i pojedina karta).
