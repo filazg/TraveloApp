@@ -287,10 +287,27 @@ export default function SaleScreen() {
                     && String(r.departure_harbor_id) === String(ticketDepId)
                     && String(r.arrival_harbor_id) === String(ticketArrId))
             );
+            // Karta za kasniji datum, ista relacija (polazna i dolazna luka) —
+            // putnik putuje ranije nego što je kupio. Ne odbija se, ali ni ne
+            // validira sama: djelatnik mora potvrditi. Na poslužitelju ide kao
+            // karta s drugog polaska (broji se ovdje, mjesto na njenom polasku
+            // se oslobađa). Karte za prošle datume i dalje se odbijaju.
+            const datumKljuc = (d) => (d ? d.split('/').reverse().join('') : '');
+            const datumOvogPolaska = datumSamo(voyageRoutes[0]?.departure_date || v?.departure_date);
+            const futureSameRelation = Boolean(
+                local
+                && (voyageMismatch || dateMismatch)
+                && !otherVoyageSameRelation
+                && ticketDate
+                && datumOvogPolaska
+                && datumKljuc(ticketDate) > datumKljuc(datumOvogPolaska)
+                && voyageRoutes.some((r) => String(r.departure_harbor_id) === String(ticketDepId)
+                    && String(r.arrival_harbor_id) === String(ticketArrId))
+            );
             // Druga linija se posebno označava: to je krupnija odluka od
             // propuštenog polaska iste linije, pa djelatnik mora vidjeti obje.
             const otherLine = Boolean(
-                otherVoyageSameRelation
+                (otherVoyageSameRelation || futureSameRelation)
                 && ticketLineCode
                 && voyageRoutes.length
                 && String(voyageRoutes[0].line_code) !== ticketLineCode
@@ -328,7 +345,7 @@ export default function SaleScreen() {
                     routeUuid: rutaOcitanja(),
                 });
                 soundError();
-            } else if ((voyageMismatch || dateMismatch) && !otherVoyageSameRelation) {
+            } else if ((voyageMismatch || dateMismatch) && !otherVoyageSameRelation && !futureSameRelation) {
                 result = { kind: 'reject', message: 'Karta nije za ovaj polazak.', ticket: local };
                 // Karta tudjeg polaska koju uredaj odbija sam. Posluzitelju se ne
                 // javlja — poziv za validaciju bi je upravo validirao — ali u
@@ -379,7 +396,10 @@ export default function SaleScreen() {
                     // Karta s drugog polaska iste relacije i datuma — djelatnik
                     // odlučuje pušta li putnika. `otherLine` znači da je i
                     // linija druga.
-                    otherVoyage: otherVoyageSameRelation,
+                    otherVoyage: otherVoyageSameRelation || futureSameRelation,
+                    futureDate: futureSameRelation,
+                    ticketDateText: futureSameRelation ? ticketDate.replace(/\//g, '.') + '.' : '',
+                    currentDateText: futureSameRelation ? datumOvogPolaska.replace(/\//g, '.') + '.' : '',
                     otherLine,
                     ticketLineName: String(ticketRoute?.line_name || local.line_name || local.line_code || ''),
                     currentLineName: String(voyageRoutes[0]?.line_name || v?.line_name || ''),
@@ -388,7 +408,7 @@ export default function SaleScreen() {
                     currentVoyageTime: fromTime || '',
                     related,
                 };
-                if (!harborMismatch && !otherVoyageSameRelation && related.length === 0) {
+                if (!harborMismatch && !otherVoyageSameRelation && !futureSameRelation && related.length === 0) {
                     doValidate([local], code, null);
                     result = {
                         kind: 'validated',
@@ -439,7 +459,9 @@ export default function SaleScreen() {
     // Karta s drugog polaska (ili druge linije) prolazi samo ako djelatnik tako
     // odluci; napomena putuje u povijest da se poslije zna sto je propusteno.
     const napomenaPolaska = (r) => (r?.otherVoyage
-        ? (r.otherLine ? 'druga linija' : 'drugi polazak')
+        ? (r.futureDate
+            ? `budući datum ${r.ticketDateText || ''}`.trim()
+            : (r.otherLine ? 'druga linija' : 'drugi polazak'))
         : null);
 
     const onValidateOnlyOne = () => {
@@ -2555,7 +2577,9 @@ function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll
         const bg = warn ? colors.warning : colors.primaryDark;
         const title = result.harborMismatch
             ? '⚠ KRIVA LUKA UKRCAJA'
-            : result.otherLine
+            : result.futureDate
+                ? '⚠ KARTA ZA DRUGI DATUM'
+                : result.otherLine
                 ? '⚠ KARTA S DRUGE LINIJE'
                 : result.otherVoyage
                     ? '⚠ KARTA ZA DRUGI POLAZAK'
@@ -2600,11 +2624,15 @@ function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll
                     <View style={overlayStyles.harborInfo}>
                         <View style={overlayStyles.harborRow}>
                             <Text style={overlayStyles.harborLabel}>Karta vrijedi za:</Text>
-                            <Text style={overlayStyles.harborValue}>{String(result.ticketVoyageTime || '—')}</Text>
+                            <Text style={overlayStyles.harborValue}>
+                                {result.futureDate ? `${result.ticketDateText} ` : ''}{String(result.ticketVoyageTime || '—')}
+                            </Text>
                         </View>
                         <View style={overlayStyles.harborRow}>
                             <Text style={overlayStyles.harborLabel}>Ovaj polazak:</Text>
-                            <Text style={overlayStyles.harborValue}>{String(result.currentVoyageTime || '—')}</Text>
+                            <Text style={overlayStyles.harborValue}>
+                                {result.futureDate ? `${result.currentDateText} ` : ''}{String(result.currentVoyageTime || '—')}
+                            </Text>
                         </View>
                         {result.otherLine ? (
                             <>
@@ -2617,13 +2645,13 @@ function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll
                                     <Text style={overlayStyles.harborValue}>{String(result.currentLineName || '—')}</Text>
                                 </View>
                                 <View style={overlayStyles.harborRow}>
-                                    <Text style={overlayStyles.harborLabel}>Ista relacija i datum</Text>
+                                    <Text style={overlayStyles.harborLabel}>{result.futureDate ? 'Ista relacija' : 'Ista relacija i datum'}</Text>
                                     <Text style={overlayStyles.harborValue}>DA</Text>
                                 </View>
                             </>
                         ) : (
                             <View style={overlayStyles.harborRow}>
-                                <Text style={overlayStyles.harborLabel}>Ista linija i relacija</Text>
+                                <Text style={overlayStyles.harborLabel}>{result.futureDate ? 'Ista linija i relacija, drugi datum' : 'Ista linija i relacija'}</Text>
                                 <Text style={overlayStyles.harborValue}>DA</Text>
                             </View>
                         )}
