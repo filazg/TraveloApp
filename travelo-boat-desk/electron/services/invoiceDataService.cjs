@@ -1858,7 +1858,9 @@ const lookupExternalTicketService = async (ticketCode) => {
 // provjeriti je li već vraćena ni označiti storniranom. Zato prvo ide
 // poslužitelj, pa tek onda lokalni račun i ispis — ako poslužitelj padne,
 // blagajna nije potrošila broj računa niti isplatila novac.
-const cancelExternalTicketService = async ({ ticket_code, user, payment, paymentData, stornoPct }) => {
+// `dodatne`: ticket_uuid ostalih karata iste kupnje koje se storniraju zajedno
+// s pronađenom (jedan storno račun, stavka po karti).
+const cancelExternalTicketService = async ({ ticket_code, dodatne = [], user, payment, paymentData, stornoPct }) => {
   try {
     const nalaz = await lookupExternalTicketService(ticket_code);
     if (!nalaz.ok) return { ok: false, error: { message: nalaz.reason } };
@@ -1873,6 +1875,20 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
     if (!payment?.uuid) return { ok: false, error: { message: 'Odaberi sredstvo povrata.' } };
 
     const karta = nalaz.ticket;
+    // Ostale odabrane karte iste kupnje — samo one koje je poslužitelj pri
+    // traženju ocijenio dopuštenima, i u roku prema satu blagajne.
+    const karte = [karta];
+    if (Array.isArray(dodatne) && dodatne.length) {
+      const slobodnoSt = await slobodnoStorniranje();
+      for (const uuid of dodatne) {
+        const k = (nalaz.kupnja || []).find((x) => x.ticket?.ticket_uuid === uuid);
+        if (!k) return { ok: false, error: { message: 'Odabrana karta nije iz iste kupnje.' } };
+        if (!k.server_allowed) return { ok: false, error: { message: `Karta ${k.ticket.ticket_code}: ${k.reason || 'ne može se stornirati'}` } };
+        const rokK = ocijeniRok(await polazakZaRok(k.ticket.sales_route_uuid || k.ticket.route_uuid, k.ticket.departure_planed), slobodnoSt);
+        if (!rokK.allowed) return { ok: false, error: { message: `Karta ${k.ticket.ticket_code}: ${rokK.reason}` } };
+        karte.push(k.ticket);
+      }
+    }
     const basicData = await companyModel.findOne();
     const settingsData = await systemSettingsDataModel.findOne();
     const pairingData = await pairingDataModel.findOne();
@@ -1889,7 +1905,8 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
     const postotak = Number.isFinite(Number(stornoPct)) && Number(stornoPct) > 0
       ? Math.min(100, Number(stornoPct))
       : 100;
-    const refundPrice = +(Number(karta.single_price) * (postotak / 100)).toFixed(2);
+    const iznosKarte = (k) => +(Number(k.single_price) * (postotak / 100)).toFixed(2);
+    const refundPrice = +karte.reduce((z, k) => z + iznosKarte(k), 0).toFixed(2);
     if (!(refundPrice > 0)) {
       return { ok: false, error: { message: 'Iznos povrata je 0 — provjeri postotak i cijenu karte.' } };
     }
@@ -1901,7 +1918,6 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
     const billingDeviceUuid = basicData.billing_device_uuid;
     const invoiceUUID = crypto.randomBytes(16).toString('hex');
     const orderUUID = crypto.randomBytes(16).toString('hex');
-    const itemUUID = crypto.randomBytes(16).toString('hex');
     const invoiceNo = await nextInvoiceNoLocal(invoiceYear, billingDeviceUuid, settingsData);
     const invoiceFiskalNo = await nextInvoiceFiskalNoLocal(invoiceYear, billingDeviceUuid, settingsData);
     const invoiceCode = buildInvoiceCode(false, invoiceFiskalNo, basicData.business_premise_fiscal_mark, basicData.billing_device_fiscal_mark);
@@ -1912,7 +1928,7 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
     let odgovor;
     try {
       odgovor = await axios.post(backendUrl + '/terminals/terminal/cancel_tickets', {
-        ticket_uuids: [karta.ticket_uuid],
+        ticket_uuids: karte.map((k) => k.ticket_uuid),
         terminal_uuid: billingDeviceUuid,
         payment_method_uuid: payment.uuid,
         percentage: postotak,
@@ -1925,7 +1941,8 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
         source: 'druga_blagajna',
         operator: imeOperatera(user),
         storno_at: new Date().toISOString(),
-        polasci: { [karta.ticket_uuid]: await polazakZaRok(karta.sales_route_uuid || karta.route_uuid, karta.departure_planed) },
+        polasci: Object.fromEntries(await Promise.all(karte.map(async (k) =>
+          [k.ticket_uuid, await polazakZaRok(k.sales_route_uuid || k.route_uuid, k.departure_planed)]))),
         slobodno_storniranje: await slobodnoStorniranje(),
       }, {
         headers: { authorization: 'Bearer ' + pairingData?.token },
@@ -1943,45 +1960,57 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
 
     // 2) Lokalni storno račun — od ovog trenutka je novac izašao iz blagajne i
     //    mora se vidjeti u smjeni.
-    const vatBase = +((refundPrice * 0.94) / 1.25).toFixed(2);
-    const vat = +((refundPrice * 0.94) - vatBase).toFixed(2);
-    const harborTax = +(refundPrice - (refundPrice * 0.94)).toFixed(2);
-
-    const newGroup = {
-      ticket_group_uuid: karta.ticket_group_uuid || null,
-      ticket_type_name: karta.ticket_type_name,
-      ticket_type_uuid: karta.ticket_type_uuid,
-      sales_route_uuid: karta.route_uuid,
-      single_price: refundPrice,
-      total_price: refundPrice,
-      total_vat_base: vatBase,
-      total_vat: vat,
-      total_harbor_tax: harborTax,
-      shift_uuid: shiftData.shift_uuid,
-      order_number: orderUUID,
-      item_uuid: itemUUID,
-      quantity: -1,
-    };
-    const newItem = {
-      item_uuid: itemUUID,
-      invoice_uuid: invoiceUUID,
-      sales_route_uuid: karta.route_uuid,
-      line_code: karta.line_code,
-      line_name: karta.line_name,
-      departure: karta.departure_planed,
-      departure_harbor_id: karta.departure_harbor_id,
-      departure_harbor_name: karta.departure_harbor_name,
-      arrival: karta.arrival_planed,
-      arrival_harbor_id: karta.arrival_harbor_id,
-      arrival_harbor_name: karta.arrival_harbor_name,
-      item_amount: refundPrice,
-      item_vat_base: vatBase,
-      item_vat: vat,
-      item_harbor_fee: harborTax,
-      shift_uuid: shiftData.shift_uuid,
-      order_number: orderUUID,
-      tickets_group: [newGroup],
-    };
+    // Stavka po karti; iznosi računa su zbrojevi stavki.
+    const r2 = (x) => +Number(x).toFixed(2);
+    const groups = [];
+    const items = [];
+    let vatBase = 0, vat = 0, harborTax = 0;
+    for (const k of karte) {
+      const iznos = iznosKarte(k);
+      const bezLucke = r2(iznos * 0.94);
+      const osnovica = r2(bezLucke / 1.25);
+      const pdv = r2(bezLucke - osnovica);
+      const lucka = r2(iznos - bezLucke);
+      vatBase += osnovica; vat += pdv; harborTax += lucka;
+      const itemUUID = crypto.randomBytes(16).toString('hex');
+      const newGroup = {
+        ticket_group_uuid: k.ticket_group_uuid || null,
+        ticket_type_name: k.ticket_type_name,
+        ticket_type_uuid: k.ticket_type_uuid,
+        sales_route_uuid: k.route_uuid,
+        single_price: iznos,
+        total_price: iznos,
+        total_vat_base: osnovica,
+        total_vat: pdv,
+        total_harbor_tax: lucka,
+        shift_uuid: shiftData.shift_uuid,
+        order_number: orderUUID,
+        item_uuid: itemUUID,
+        quantity: -1,
+      };
+      groups.push(newGroup);
+      items.push({
+        item_uuid: itemUUID,
+        invoice_uuid: invoiceUUID,
+        sales_route_uuid: k.route_uuid,
+        line_code: k.line_code,
+        line_name: k.line_name,
+        departure: k.departure_planed,
+        departure_harbor_id: k.departure_harbor_id,
+        departure_harbor_name: k.departure_harbor_name,
+        arrival: k.arrival_planed,
+        arrival_harbor_id: k.arrival_harbor_id,
+        arrival_harbor_name: k.arrival_harbor_name,
+        item_amount: iznos,
+        item_vat_base: osnovica,
+        item_vat: pdv,
+        item_harbor_fee: lucka,
+        shift_uuid: shiftData.shift_uuid,
+        order_number: orderUUID,
+        tickets_group: [newGroup],
+      });
+    }
+    vatBase = r2(vatBase); vat = r2(vat); harborTax = r2(harborTax);
     const invoiceToAdd = {
       invoice_uuid: invoiceUUID,
       invoice_no: invoiceNo,
@@ -2024,21 +2053,21 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
       invoice_vat_base: vatBase * -1,
       invoice_vat: vat * -1,
       invoice_harbor_tax: harborTax * -1,
-      invoice_items: [newItem],
+      invoice_items: items,
       payment_data: paymentData || {},
       // Trag odakle je karta došla — po ovome se na zaključku odvaja od storna
       // vlastite prodaje.
       storno_source_channel: nalaz.business_premise?.name || '',
       storno_source_type: nalaz.business_premise?.type || '',
-      storno_source_ticket_code: karta.ticket_code,
+      storno_source_ticket_code: karte.map((k) => k.ticket_code).filter(Boolean).join(', '),
       // Račun je već zapisan na poslužitelju kroz cancel_tickets, pa ga sync
       // ne smije gurati ponovno kroz add_invoices.
       invoice_send: 'SEND',
     };
 
     await invoicesModel.create(invoiceToAdd);
-    await invoiceTransportItemsModel.bulkCreate([newItem]);
-    await ticketsGroupsModel.bulkCreate([newGroup]);
+    await invoiceTransportItemsModel.bulkCreate(items);
+    await ticketsGroupsModel.bulkCreate(groups);
 
     // 3) Ispis storno računa. Neuspjeh printera ne poništava storno — novac je
     //    vraćen, a račun se uvijek može ponovno ispisati iz popisa.
@@ -2047,8 +2076,8 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
       printed = await cancelInvoicePrint({
         basic_data: basicData,
         invoice: invoiceToAdd,
-        tickets_groups: [newGroup],
-        items: [newItem],
+        tickets_groups: groups,
+        items,
       });
     } catch (printErr) {
       console.log('cancelExternalTicketService ispis nije uspio:', printErr?.message || printErr);
@@ -2060,7 +2089,8 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
       invoice: invoiceToAdd,
       refund_amount: refundPrice,
       source: nalaz.business_premise,
-      ticket_code: karta.ticket_code,
+      ticket_code: karte.map((k) => k.ticket_code).filter(Boolean).join(', '),
+      count: karte.length,
     };
   } catch (error) {
     console.log('cancelExternalTicketService error:', error?.message || error);

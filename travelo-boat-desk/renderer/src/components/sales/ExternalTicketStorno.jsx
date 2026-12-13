@@ -8,6 +8,7 @@ import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { jeKartica } from "./RefundMethodPicker";
 import { useZamjenaKarte, uKandidata } from "./ZamjenaKarte";
+import { useOdabirKupnje } from "./KupnjaOdabir";
 
 // Storno karte prodane na drugom prodajnom mjestu. Putnik dolazi s kartom koju
 // ova blagajna nikad nije izdala, pa se karta traži na poslužitelju po oznaci.
@@ -64,6 +65,7 @@ export default function ExternalTicketStorno() {
     };
 
     const zamjena = useZamjenaKarte();
+    const odabirKupnje = useOdabirKupnje();
 
     const zamijeni = async () => {
         if (!nalaz?.allowed || zauzeto) return;
@@ -102,9 +104,48 @@ export default function ExternalTicketStorno() {
             return;
         }
         const prikaz = nalaz.display || {};
+
+        // Karte iz iste kupnje — djelatnik bira koje stornira, jedan storno
+        // račun za sve. Vlastite iz lokalne baze, tuđe iz odgovora poslužitelja.
+        let kandidati;
+        if (nalaz.local) {
+            const kupnja = (await window.api.app.kupnjaZaZamjenuIPC({ ticket_uuid: nalaz.ticket?.ticket_uuid }))?.data;
+            kandidati = kupnja?.ok
+                ? kupnja.karte.map((k) => uKandidata(k.ticket, k.display, { lokalna: true }))
+                : [uKandidata(nalaz.ticket, nalaz.display, { lokalna: true })];
+        } else {
+            kandidati = [
+                uKandidata(nalaz.ticket, nalaz.display, { lokalna: false, server_allowed: true }),
+                ...(nalaz.kupnja || []).map((k) => uKandidata(k.ticket, k.display, {
+                    lokalna: false, server_allowed: k.server_allowed, reason: k.reason,
+                })),
+            ];
+        }
+        let odabrane = kandidati.filter((k) => k.ticket_uuid === nalaz.ticket?.ticket_uuid);
+        if (kandidati.length > 1) {
+            const rez = await odabirKupnje.pitaj(kandidati, nalaz.ticket?.ticket_uuid, {
+                naslov: "Storno — karte iz iste kupnje",
+                napomena: "Označite karte koje se storniraju. Izdaje se jedan storno račun za sve.",
+            });
+            if (!rez) return;
+            odabrane = rez;
+        }
+        if (!odabrane.length) return;
+        const provjera = (await window.api.app.provjeriZamjenuIPC({ karte: odabrane, user: appData.logedUser }))?.data;
+        const odbijene = (provjera?.ishodi || []).filter((i) => !i.allowed);
+        if (odbijene.length) {
+            setGreska("Storno nije moguć — " + odbijene.map((i) => {
+                const k = odabrane.find((x) => x.ticket_uuid === i.ticket_uuid);
+                return `${k?.ticket_code || ""}: ${i.reason || "nije dopušteno"}`;
+            }).join(" · "));
+            return;
+        }
+
+        const ukupno = odabrane.reduce((z, k) => z + (Number(k.cijena) || 0), 0);
+        const oznake = odabrane.map((k) => k.ticket_code).filter(Boolean).join(", ");
         const odgovor = await stornoPicker.ask({
-            label: `Karta ${prikaz.code || ""} (${nalaz.business_premise?.name || ""})`,
-            amount: Number(prikaz.price || 0),
+            label: `${odabrane.length === 1 ? "Karta" : "Karte"} ${oznake} (${nalaz.business_premise?.name || ""})`,
+            amount: ukupno,
         });
         if (!odgovor?.status) return;
 
@@ -123,16 +164,21 @@ export default function ExternalTicketStorno() {
         try {
             // Vlastita karta ide istim putem kao storno iz popisa — ondje storno
             // ispravlja izvorni račun. Tuđa dobiva zaseban storno račun.
+            // Tuđa karta: storno ide preko pronađene (ili prve odabrane, ako je
+            // pronađena odznačena), ostale idu kao `dodatne` iste kupnje.
+            const glavna = odabrane.find((k) => k.ticket_uuid === nalaz.ticket?.ticket_uuid) || odabrane[0];
             const res = nalaz.local
                 ? await window.api.app.cancelTicketIPC({
                     ticket: nalaz.ticket,
+                    tickets: odabrane.map((k) => k.raw || nalaz.ticket),
                     user: appData.logedUser,
                     payment: placanje,
                     paymentData: {},
                     stornoPct: odgovor.value,
                 })
                 : await window.api.app.cancelExternalTicketIPC({
-                    ticket_code: prikaz.code,
+                    ticket_code: glavna.ticket_code,
+                    dodatne: odabrane.filter((k) => k.ticket_uuid !== glavna.ticket_uuid).map((k) => k.ticket_uuid),
                     user: appData.logedUser,
                     payment: placanje,
                     paymentData: {},
@@ -149,8 +195,8 @@ export default function ExternalTicketStorno() {
                 path: "alertData",
                 value: {
                     message: nalaz.local
-                        ? `Karta ${prikaz.code} je stornirana.`
-                        : `Storno izvršen — vraćeno ${Number(podaci.refund_amount || 0).toFixed(2)} EUR za kartu ${podaci.ticket_code} (${podaci.source?.name || ""}).`,
+                        ? `${odabrane.length === 1 ? "Karta" : "Karte"} ${oznake} ${odabrane.length === 1 ? "je stornirana" : "su stornirane"}.`
+                        : `Storno izvršen — vraćeno ${Number(podaci.refund_amount || 0).toFixed(2)} EUR za ${odabrane.length === 1 ? "kartu" : "karte"} ${podaci.ticket_code} (${podaci.source?.name || ""}).`,
                     severity: "success",
                 },
             }));
@@ -277,6 +323,7 @@ export default function ExternalTicketStorno() {
 
             {stornoPicker.dialog}
             {zamjena.dialog}
+            {odabirKupnje.dialog}
         </Paper>
     );
 }
