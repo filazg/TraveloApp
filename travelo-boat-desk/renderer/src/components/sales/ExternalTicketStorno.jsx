@@ -7,7 +7,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { jeKartica } from "./RefundMethodPicker";
-import { useZamjenaKarte } from "./ZamjenaKarte";
+import { useZamjenaKarte, uKandidata } from "./ZamjenaKarte";
 
 // Storno karte prodane na drugom prodajnom mjestu. Putnik dolazi s kartom koju
 // ova blagajna nikad nije izdala, pa se karta traži na poslužitelju po oznaci.
@@ -67,20 +67,23 @@ export default function ExternalTicketStorno() {
 
     const zamijeni = async () => {
         if (!nalaz?.allowed || zauzeto) return;
-        const t = nalaz.ticket || {};
-        const prikaz = nalaz.display || {};
-        const uspjelo = await zamjena.pokreni({
-            karta: {
-                ticket_uuid: t.ticket_uuid,
-                ticket_code: prikaz.code || t.ticket_code,
-                cijena: Number(prikaz.price || 0),
-                tip: prikaz.type || "",
-                relacija: [prikaz.from, prikaz.to].filter(Boolean).join(" → "),
-                polazak: prikaz.departure || "",
-            },
-            lokalna: !!nalaz.local,
-            provjereno: true,
-        });
+        let kandidati;
+        if (nalaz.local) {
+            // Karta ove blagajne — karte kupnje iz lokalne baze.
+            const kupnja = (await window.api.app.kupnjaZaZamjenuIPC({ ticket_uuid: nalaz.ticket?.ticket_uuid }))?.data;
+            if (!kupnja?.ok) { setGreska(kupnja?.reason || "Karte kupnje nisu dohvaćene."); return; }
+            kandidati = kupnja.karte.map((k) => uKandidata(k.ticket, k.display, { lokalna: true }));
+        } else {
+            // Karta s druge blagajne ili mobilne — ostale karte kupnje vratio je
+            // poslužitelj uz traženje, svaka sa svojom ocjenom.
+            kandidati = [
+                uKandidata(nalaz.ticket, nalaz.display, { lokalna: false, server_allowed: true }),
+                ...(nalaz.kupnja || []).map((k) => uKandidata(k.ticket, k.display, {
+                    lokalna: false, server_allowed: k.server_allowed, reason: k.reason,
+                })),
+            ];
+        }
+        const uspjelo = await zamjena.pokreni({ kandidati, polaznaUuid: nalaz.ticket?.ticket_uuid });
         if (uspjelo) {
             setKod("");
             ocisti();

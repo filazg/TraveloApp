@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld("api", {
     lookupExternalTicketIPC: (ticketCode) => ipcRenderer.invoke("app:lookupExternalTicketIPC", ticketCode),
     cancelExternalTicketIPC: (data) => ipcRenderer.invoke("app:cancelExternalTicketIPC", data),
     checkStornoRokIPC: (data) => ipcRenderer.invoke("app:checkStornoRokIPC", data),
+    kupnjaZaZamjenuIPC: (data) => ipcRenderer.invoke("app:kupnjaZaZamjenuIPC", data),
+    provjeriZamjenuIPC: (data) => ipcRenderer.invoke("app:provjeriZamjenuIPC", data),
     printInvoiceCopyIPC: (data) => ipcRenderer.invoke("app:printInvoiceCopyIPC",data),
     printAllTicketsCopyIPC: (data) => ipcRenderer.invoke("app:printAllTicketsCopyIPC",data),
     printTicketCopyIPC: (data) => ipcRenderer.invoke("app:printTicketCopyIPC",data),

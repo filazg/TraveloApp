@@ -417,8 +417,17 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData, 
           tickets_group: [creditGroup],
         }]
       }
+      // Uparivanje stara -> nova: najprije karta iste vrste (odrasli s
+      // odraslim, dijete s djetetom), tek onda bilo koja preostala.
+      const slobodne = [...noveKarte]
+      const pairs = stareKarte.map((k) => {
+        let i = slobodne.findIndex((n) => k.ticket_type_uuid && n.ticket_type_uuid === k.ticket_type_uuid)
+        if (i < 0) i = 0
+        const nova = slobodne.splice(i, 1)[0]
+        return { from_ticket_uuid: k.ticket_uuid, to_ticket_uuid: nova.ticket_uuid }
+      })
       transferData = {
-        pairs: stareKarte.map((k, i) => ({ from_ticket_uuid: k.ticket_uuid, to_ticket_uuid: noveKarte[i].ticket_uuid })),
+        pairs,
         percentage: Number(zamjena.postotak) || 0,
       }
     }
@@ -1793,6 +1802,13 @@ const lookupExternalTicketService = async (ticketCode) => {
       ticket: podaci.ticket,
       display: prikazKarte(podaci.ticket, false),
       business_premise: podaci.business_premise,
+      // Ostale karte iste kupnje (za zamjenu više karata odjednom).
+      kupnja: (podaci.kupnja || []).map((k) => ({
+        ticket: k.ticket,
+        display: prikazKarte(k.ticket, false),
+        server_allowed: !!k.allowed,
+        reason: k.reason || '',
+      })),
       allowed: !!podaci.allowed && rok.allowed,
       reason: podaci.reason || rok.reason || '',
       warning: rok.warning || '',
@@ -2019,12 +2035,58 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
   }
 };
 
+// Zamjena karte — karte iste kupnje s ove blagajne (aktivne, bez dodatnih
+// karata). Bez provjera: provjeravaju se tek odabrane (provjeriZamjenuService),
+// da se u Kontrolu ne upisuju "pokušaji" za karte koje nitko nije birao.
+const kupnjaZaZamjenuService = async ({ ticket_uuid }) => {
+  try {
+    const karta = await ticketsModel.findOne({ where: { ticket_uuid } });
+    if (!karta) return { ok: false, reason: 'Karta nije pronađena.' };
+    const sve = await ticketsModel.findAll({ where: { order_number: karta.order_number } });
+    const karte = sve
+      .map((t) => t.toJSON())
+      .filter((t) => !(t.ticket_status === 'CANCELED' || t.ticket_is_canceled || t.ticket_deactivate) && !t.is_extra)
+      .map((t) => ({ ticket: t, display: prikazKarte(t, true) }));
+    return { ok: true, karte };
+  } catch (error) {
+    console.log('kupnjaZaZamjenuService error:', error?.message || error);
+    return { ok: false, reason: error?.message || 'Greška' };
+  }
+};
+
+// Provjera odabranih karata za zamjenu: rok i ukrcaj, kao za storno. Karta s
+// ove blagajne ide kroz provjeriRokStornaService (rok + ukrcaj na poslužitelju);
+// karta s druge blagajne je ukrcaj/storno već dobila od poslužitelja
+// (server_allowed), ovdje se mjeri samo rok prema satu blagajne.
+const provjeriZamjenuService = async ({ karte = [], user = null } = {}) => {
+  const slobodno = await slobodnoStorniranje();
+  const ishodi = [];
+  for (const k of karte) {
+    try {
+      if (k.lokalna) {
+        const r = await provjeriRokStornaService({ ticket_uuid: k.ticket_uuid, user });
+        ishodi.push({ ticket_uuid: k.ticket_uuid, allowed: !!r.allowed, reason: r.reason || '' });
+      } else if (!k.server_allowed) {
+        ishodi.push({ ticket_uuid: k.ticket_uuid, allowed: false, reason: k.reason || 'Karta se ne može mijenjati.' });
+      } else {
+        const rok = ocijeniRok(await polazakZaRok(k.sales_route_uuid, k.departure_planed), slobodno);
+        ishodi.push({ ticket_uuid: k.ticket_uuid, allowed: !!rok.allowed, reason: rok.reason || '' });
+      }
+    } catch (e) {
+      ishodi.push({ ticket_uuid: k.ticket_uuid, allowed: false, reason: e?.message || 'Provjera nije uspjela.' });
+    }
+  }
+  return { ok: true, ishodi };
+};
+
 module.exports = {
   syncPendingCopyPrintsService,
   getInvoicesDataService,
   getInvoiceDataService,
   lookupExternalTicketService,
   provjeriRokStornaService,
+  kupnjaZaZamjenuService,
+  provjeriZamjenuService,
   cancelExternalTicketService,
   getInvoicesDetailsDataService,
   createInvoiceService,

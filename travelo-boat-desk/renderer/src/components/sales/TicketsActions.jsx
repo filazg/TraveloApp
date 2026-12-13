@@ -7,7 +7,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { useRefundMethodPicker, jeKartica, otvorenaSmjena, PORUKA_BEZ_SMJENE } from "./RefundMethodPicker";
-import { useZamjenaKarte } from "./ZamjenaKarte";
+import { useZamjenaKarte, uKandidata } from "./ZamjenaKarte";
 
 export default function TicketsActions ({ params, rowId}) {
     const dispatch = useDispatch()
@@ -29,17 +29,15 @@ export default function TicketsActions ({ params, rowId}) {
             return
         }
         const karticno = racun.invoice_payment_method_fiscal_mark === 'K' && racun.payment_data && racun.invoice_status !== 'canceled-partial'
-        const r = params.row
+        // Sve aktivne karte iste kupnje — djelatnik bira koje se mijenjaju.
+        const kupnja = (await window.api.app.kupnjaZaZamjenuIPC({ ticket_uuid: params.row.ticket_uuid }))?.data
+        if (!kupnja?.ok) {
+            await dispatch(setStateData({path:'alertData', value:{message: kupnja?.reason || 'Karte kupnje nisu dohvaćene.', severity:'error'}}))
+            return
+        }
         await zamjena.pokreni({
-            karta: {
-                ticket_uuid: r.ticket_uuid,
-                ticket_code: r.ticket_code,
-                cijena: Number(r.ticket_single_price) || 0,
-                tip: r.ticket_type_name,
-                relacija: [r.ticket_departure_harbor_name, r.ticket_arrival_harbor_name].filter(Boolean).join(' → '),
-                polazak: r.ticket_departure,
-            },
-            lokalna: true,
+            kandidati: kupnja.karte.map((k) => uKandidata(k.ticket, k.display, { lokalna: true })),
+            polaznaUuid: params.row.ticket_uuid,
             karticnoPlacanje: karticno ? racun.payment_data : null,
         })
     }

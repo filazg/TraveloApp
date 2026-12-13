@@ -61,11 +61,36 @@ const handleExternalTicketFeature = async (req, res) => {
         const vecValidirana = Boolean(karta.validate_data)
             || String(karta.status || "").toUpperCase().startsWith("VALID");
 
+        // Ostale karte iste kupnje — za zamjenu više karata odjednom. Svaka nosi
+        // svoju ocjenu (stornirana, validirana); dodatne karte (dojenče) se ne
+        // nude jer ne zauzimaju mjesto i nemaju cijenu.
+        let kupnja = [];
+        if (karta.order_uuid) {
+            try {
+                const r = await listVoyageTicketsController({ order_uuid: karta.order_uuid, limit: 50 });
+                const sve = r.status === 200 ? (r.body?.data?.tickets || r.body?.tickets || []) : [];
+                kupnja = sve
+                    .filter((t) => t.ticket_uuid && t.ticket_uuid !== karta.ticket_uuid && !t.is_extra)
+                    .map((t) => {
+                        const stornirana = Boolean(t.is_canceled) || String(t.status || "").toUpperCase() === "CANCELED";
+                        const validirana = Boolean(t.validate_data) || String(t.status || "").toUpperCase().startsWith("VALID");
+                        return {
+                            ticket: t,
+                            allowed: dozvoljeno && !stornirana && !validirana,
+                            reason: stornirana ? "stornirana" : validirana ? "validirana" : (!dozvoljeno ? "prodajno mjesto" : ""),
+                        };
+                    });
+            } catch (e) {
+                console.log("[external_ticket] karte iste kupnje nisu dohvaćene:", e?.message || e);
+            }
+        }
+
         return res.send({
             status: 200,
             data: {
                 found: true,
                 ticket: karta,
+                kupnja,
                 business_premise: {
                     uuid: karta.business_premise_uuid || prostor?.uuid || "",
                     name: karta.business_premise_name || prostor?.name || "",
