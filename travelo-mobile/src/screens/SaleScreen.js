@@ -218,6 +218,9 @@ export default function SaleScreen() {
         // što bi pucalo u "Karta nije pronađena" reject. NFC modul (TapLinx) ima
         // vlastiti put za otočne iskaznice, ne kroz scan listener.
         if (islandModalOpen) return;
+        // Cijela provjera na poslužitelju (dohvat karte + validacija) stane u
+        // 1,5 s — djelatnik na vratima ne čeka dulje.
+        const pocetak = Date.now();
         try {
             const ticketUuid = String(code || '').split(';')[0].trim();
             let local = getCachedTicket(ticketUuid);
@@ -315,7 +318,9 @@ export default function SaleScreen() {
             } else if (odluka.kind === 'auto') {
                 // Obična valjana karta — validira se odmah, bez klika (uz
                 // poslužitelj kao suca, vidi doValidate).
-                const rez = await doValidate([local], code, null);
+                // Ako je dohvat karte potrošio rok, odlučuje uređaj odmah (kao bez mreže).
+                const preostalo = Math.max(0, 1500 - (Date.now() - pocetak));
+                const rez = await doValidate([local], code, null, preostalo);
                 result = rezultatValidacije(rez, local);
             } else {
                 result = { kind: 'confirm', ticket: local, ...odluka.confirm };
@@ -336,7 +341,7 @@ export default function SaleScreen() {
     // Validira jednu ili više karata. Poslužitelj je sudac kad je mreža tu
     // (validirajOdmah, rok 1,5 s): karta koju je drugi skener već pustio
     // vraća se kao "već validirano". Bez mreže odlučuje uređaj, kao i dosad.
-    const doValidate = async (tickets, scanned, napomena) => {
+    const doValidate = async (tickets, scanned, napomena, rokMs) => {
         const nowIso = new Date().toISOString();
         const terminalUuid = sync.basicData?.billing_device_uuid;
         const ishodi = await Promise.all(tickets.map((t) => validirajOdmah({
@@ -353,7 +358,7 @@ export default function SaleScreen() {
             // odlucio, ali u povijesti to mora ostati vidljivo.
             note: napomena || null,
             routeUuid: rutaOcitanja(),
-        }).catch(() => ({ status: 'offline', validateData: nowIso }))));
+        }, rokMs).catch(() => ({ status: 'offline', validateData: nowIso }))));
         const rez = { ok: [], already: [], rejected: [] };
         tickets.forEach((t, i) => {
             const o = ishodi[i] || {};

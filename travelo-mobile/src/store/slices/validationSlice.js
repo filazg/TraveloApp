@@ -276,25 +276,28 @@ export const syncPendingValidationsThunk = createAsyncThunk(
 // kod broja karte — pa se trazi po oba, jer se sa skenera ne vidi koje je koje.
 const jeUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+// Rok za cijelu provjeru na poslužitelju — djelatnik na vratima ne čeka dulje
+// od 1,5 s; bez odgovora u roku karta ostaje "nije pronađena", kao bez mreže.
+const ROK_DOHVATA_MS = 1500;
+
 export const lookupTicketRemote = async (kljuc) => {
     const kod = String(kljuc || '').trim();
     if (!kod) return null;
     const upiti = jeUuid(kod) ? [{ ticket_uuid: kod }] : [{ ticket_code: kod }, { ticket_uuid: kod }];
-    for (const upit of upiti) {
-        try {
-            const resp = await api.get(ENDPOINTS.voyageTickets, {
-                params: { ...upit, limit: 1 },
-                timeout: 8000,
-            });
+    // Upiti idu istodobno (ne jedan za drugim), pa zajedno stanu u isti rok.
+    const trazi = (upit) => api.get(ENDPOINTS.voyageTickets, { params: { ...upit, limit: 1 }, timeout: ROK_DOHVATA_MS })
+        .then((resp) => {
             const body = resp.data?.data ?? resp.data ?? {};
             const nadjena = Array.isArray(body.tickets) ? body.tickets[0] : null;
-            if (nadjena) return sanitizeTicket(nadjena);
-        } catch (err) {
+            return nadjena ? sanitizeTicket(nadjena) : null;
+        })
+        .catch((err) => {
             console.log('[lookupTicketRemote] nije uspio:', err?.message || err);
             return null;
-        }
-    }
-    return null;
+        });
+    const rok = new Promise((res) => setTimeout(() => res(null), ROK_DOHVATA_MS));
+    const svi = Promise.all(upiti.map(trazi)).then((r) => r.find(Boolean) || null);
+    return Promise.race([svi, rok]);
 };
 
 // Učitaj karte iz lokalne baze za dane rute (offline-friendly).
