@@ -694,8 +694,9 @@ const cancelInvoiceService = async ({invoice, user, payment, paymentData, storno
       tickets_groups: ticketsGroupToAdd,
       items: itemsToAdd,
     }
+    let printed = false
     try {
-      await cancelInvoicePrint(invoiceDataForPrint)
+      printed = await cancelInvoicePrint(invoiceDataForPrint)
     } catch (printErr) {
       console.log('cancelInvoicePrint failed (printer issue?):', printErr?.message || printErr)
     }
@@ -703,7 +704,7 @@ const cancelInvoiceService = async ({invoice, user, payment, paymentData, storno
     // 3) Backend POST — best-effort. Ako padne, ostaje pending i sync će gurnuti.
     if (!backendUrl) {
       console.log('cancelInvoiceService: backend_url nije postavljen — ostaje pending za sync.');
-      return
+      return { ok: true, printed }
     }
     const stornoEnvelope = {
       basic_data: basicData,
@@ -724,6 +725,7 @@ const cancelInvoiceService = async ({invoice, user, payment, paymentData, storno
     } catch (e) {
       console.log('storno backend POST failed (offline?), ostaje pending:', e?.message || e);
     }
+    return { ok: true, printed }
   } catch (error) {
     console.log(error)
     // Greška se vraća sučelju — prije se samo zapisala, pa je blagajnik
@@ -919,7 +921,8 @@ const printAllTicketsCopyService = async(data)=>{
       tickets: await oznaciKopije(zaIspis),
       copy:true
     }
-    await copyAllTickets(dataToSend)
+    const ispisano = await copyAllTickets(dataToSend)
+    if (!ispisano) return { printed: false, reason: 'printer' }
     return { printed: true, skipped: ticketsData.length - zaIspis.length }
   } catch (error) {
     console.log(error)
@@ -945,8 +948,8 @@ const printTicketCopyService = async(data)=>{
       tickets: await oznaciKopije(zaIspis),
       copy:true
     }
-    await copyAllTickets(dataToSend)
-    return { printed: true }
+    const ispisano = await copyAllTickets(dataToSend)
+    return ispisano ? { printed: true } : { printed: false, reason: 'printer' }
   } catch (error) {
     console.log(error)
   }
@@ -969,6 +972,7 @@ const getTicketsDataService = async()=>{
 
 const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPct })=>{
   try {
+    let printed = false
     const basicData = await companyModel.findOne()
     const pairingDAta = await pairingDataModel.findOne();
     const settingsData = await systemSettingsDataModel.findOne();
@@ -1174,7 +1178,7 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
         items: itemsToAdd,
       }
       try {
-        await cancelInvoicePrint(invoiceDataForPrint)
+        printed = await cancelInvoicePrint(invoiceDataForPrint)
       } catch (printErr) {
         console.log('cancelInvoicePrint (ticket) failed (printer issue?):', printErr?.message || printErr)
       }
@@ -1182,7 +1186,7 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
       // 3) Backend POST — best-effort. Ako padne, ostaje pending i sync će gurnuti.
       if (!backendUrl) {
         console.log('cancelTicketService: backend_url nije postavljen — ostaje pending za sync.');
-        return
+        return { ok: true, printed }
       }
       const stornoEnvelope = {
         basic_data: basicData,
@@ -1203,6 +1207,7 @@ const cancelTicketService = async ({ticket, user, payment, paymentData, stornoPc
       } catch (e) {
         console.log('cancelTicket backend POST failed (offline?), ostaje pending:', e?.message || e);
       }
+      return { ok: true, printed }
 
   } catch (error) {
     console.log(error)
@@ -1887,8 +1892,9 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
 
     // 3) Ispis storno računa. Neuspjeh printera ne poništava storno — novac je
     //    vraćen, a račun se uvijek može ponovno ispisati iz popisa.
+    let printed = false;
     try {
-      await cancelInvoicePrint({
+      printed = await cancelInvoicePrint({
         basic_data: basicData,
         invoice: invoiceToAdd,
         tickets_groups: [newGroup],
@@ -1900,6 +1906,7 @@ const cancelExternalTicketService = async ({ ticket_code, user, payment, payment
 
     return {
       ok: true,
+      printed,
       invoice: invoiceToAdd,
       refund_amount: refundPrice,
       source: nalaz.business_premise,

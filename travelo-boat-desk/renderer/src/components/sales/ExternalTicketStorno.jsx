@@ -125,6 +125,12 @@ export default function ExternalTicketStorno() {
                     severity: "success",
                 },
             }));
+            if (podaci.printed === false) {
+                await dispatch(setStateData({ path: "alertData", value: {
+                    message: "Pisač nije spojen — storno je napravljen, ali storno račun nije ispisan. Ispišite kopiju iz popisa računa.",
+                    severity: "warning",
+                } }));
+            }
             // Popis karata ispod mora vidjeti novo stanje vlastite karte.
             if (nalaz.local) {
                 const ticketsData = await window.api.app.getTicketsIPC();

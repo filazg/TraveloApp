@@ -25,8 +25,11 @@ export default function TicketsActions ({ params, rowId}) {
     const handlePrintTicket = async()=>{
         await dispatch(setStateData({path:'status', value:'loading'}))
         await dispatch(setStateData({path:'loadingText', value:'Ispis kopije karte...'}))
-        await window.api.app.printTicketCopyIPC(params.row.ticket_code)
+        const res = await window.api.app.printTicketCopyIPC(params.row.ticket_code)
         await dispatch(setStateData({path:'status', value:'ready'}))
+        if (res?.data?.reason === 'printer' || res?.data?.reason === 'error') {
+            await dispatch(setStateData({path:'alertData', value:{ message:'Pisač nije spojen — kopija karte nije ispisana.', severity:'error' }}))
+        }
     }
 
     const handleCancelTicket = async()=>{
@@ -153,8 +156,12 @@ export default function TicketsActions ({ params, rowId}) {
                 message = res.error?.message || 'Storno karte nije uspio';
                 severity = 'error';
                 console.error('[storno karte] neuspjeh:', res.error);
-            } else if (!message) {
-                message = 'Karta je uspješno stornirana';
+            } else {
+                if (!message) message = 'Karta je uspješno stornirana';
+                if (res?.data?.printed === false) {
+                    message = 'Pisač nije spojen — karta je stornirana, ali storno račun nije ispisan. Ispišite kopiju iz popisa računa.';
+                    severity = 'warning';
+                }
             }
         }
         await dispatch(setStateData({path:'loadingText', value:'Ažuriranje podataka...'}))

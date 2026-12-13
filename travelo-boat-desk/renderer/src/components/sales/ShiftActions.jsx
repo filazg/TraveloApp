@@ -103,7 +103,7 @@ export default function ShiftActions({params, rowId, setRowId}) {
         const uspjelo = res?.ok && res?.data?.printed
         await dispatch(setStateData({path:'alertData', value: uspjelo
             ? {message:'Kopija zaključka je ispisana.', severity:'success'}
-            : {message:'Kopija zaključka nije ispisana — provjerite printer.', severity:'error'}
+            : {message:'Pisač nije spojen — kopija zaključka nije ispisana.', severity:'error'}
         }))
     };
 

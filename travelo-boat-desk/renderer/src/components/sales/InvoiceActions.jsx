@@ -42,7 +42,9 @@ export default function InvoicesActions ({ params, rowId}) {
         await dispatch(setStateData({path:'status', value:'ready'}))
         // F2 se ne ispisuje ni kao kopija — bez poruke bi klik na printer izgledao
         // kao da je zakazao.
-        if (invoicePrint?.data?.reason === 'f2') {
+        if (invoicePrint?.data?.reason === 'printer' || invoicePrint?.data?.reason === 'error') {
+            await dispatch(setStateData({path:'alertData', value:{ message:'Pisač nije spojen — kopija računa nije ispisana.', severity:'error' }}))
+        } else if (invoicePrint?.data?.reason === 'f2') {
             await dispatch(setStateData({path:'alertData', value:{
                 message:'F2 račun se ne ispisuje — kupcu je dostavljen kao e-račun. Karte se ispisuju zasebno.',
                 severity:'info'
@@ -54,8 +56,10 @@ export default function InvoicesActions ({ params, rowId}) {
         await dispatch(setStateData({path:'status', value:'loading'}))
         await dispatch(setStateData({path:'loadingText', value:'Ispis kopija karata...'}))
         const ticketPrint = await  await window.api.app.printAllTicketsCopyIPC(params.row.invoice_uuid)
-        console.log(ticketPrint)
         await dispatch(setStateData({path:'status', value:'ready'}))
+        if (ticketPrint?.data?.reason === 'printer' || ticketPrint?.data?.reason === 'error') {
+            await dispatch(setStateData({path:'alertData', value:{ message:'Pisač nije spojen — kopije karata nisu ispisane.', severity:'error' }}))
+        }
     }
 
 
@@ -196,8 +200,12 @@ export default function InvoicesActions ({ params, rowId}) {
                     message = res.error?.message || 'Storno nije uspio';
                     severity = 'error';
                     console.error('[storno racuna] neuspjeh:', res.error);
-                } else if (!message) {
-                    message = 'Račun je uspješno storniran';
+                } else {
+                    if (!message) message = 'Račun je uspješno storniran';
+                    if (res?.data?.printed === false) {
+                        message = 'Pisač nije spojen — račun je storniran, ali storno račun nije ispisan. Ispišite kopiju iz popisa računa.';
+                        severity = 'warning';
+                    }
                 }
             }
 

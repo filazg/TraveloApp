@@ -297,9 +297,12 @@ export default function BottomBar() {
       // Račun je izdan i kad printer zakaže; karta koja nije izašla mora se vidjeti
       // odmah, jer je putnik bez nje na ukrcaju.
       const printStatus = invoiceResult?.data?.print
-      if (printStatus && printStatus.tickets === false) {
+      if (printStatus && (printStatus.tickets === false || printStatus.invoice === false)) {
+        const sto = printStatus.invoice === false && printStatus.tickets === false
+          ? 'ni račun ni karte nisu ispisani'
+          : printStatus.tickets === false ? 'karte nisu ispisane' : 'račun nije ispisan'
         await dispatch(setStateData({path:'alertData', value:{
-          message:'Račun je izdan, ali karte nisu ispisane — ispišite kopiju karte iz dokumenata.',
+          message:`Pisač nije spojen — račun je izdan, ali ${sto}. Kad spojite pisač, ispišite kopiju iz dokumenata.`,
           severity:'warning',
         }}))
       } else if (buyerData?.f2_required) {

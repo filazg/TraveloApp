@@ -424,7 +424,7 @@ const closeShiftService = async(data) =>{
                 console.log('shiftPrintHelper failed (printer issue?):', printErr?.message || printErr)
             }
             if (!shiftPrinted) {
-                msgToSend = 'Smjena je zatvorena, ali izvještaj nije ispisan — provjerite printer.'
+                msgToSend = 'Pisač nije spojen — smjena je zatvorena, ali izvještaj nije ispisan. Ispišite ga kasnije kroz ponovni ispis smjene.'
                 msgSeverity = 'warning'
             }
         }else {

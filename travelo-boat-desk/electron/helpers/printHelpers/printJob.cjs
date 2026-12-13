@@ -4,7 +4,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // je execute na nespojenom pisaču znao visjeti bez odgovora (ni greška ni
 // timeout iz biblioteke), pa se cijeli ispis računa "vrtio u nedogled" —
 // renderer je stajao na spinneru dok createInvoice čeka ispis.
-const EXEC_TIMEOUT_MS = 8000;
+//
+// Skraćeno s 8 s × 3 pokušaja (≈27 s po ispisu, ≈55 s za račun + karte) na
+// 5 s × 2. Kad ispis jednom ne uspije ni iz drugog pokušaja, pisač se smatra
+// nespojenim idućih minutu: sljedeći ispisi (npr. karte odmah iza računa)
+// pokušaju samo jednom, kratko — prodaja bez pisača tako traje ~14 s.
+const EXEC_TIMEOUT_MS = 5000;
+const NESPOJEN_TIMEOUT_MS = 3000;
+const NESPOJEN_VRIJEDI_MS = 60 * 1000;
+let nespojenDo = 0;
+
+// Poruka za blagajnika kad ispis ne uspije.
+const PORUKA_PISAC_NIJE_SPOJEN = 'Pisač nije spojen';
 
 // Odustane od promisea ako ne završi u zadanom roku. Napomena: ne PREKIDA posao
 // u biblioteci (nema API za to), samo nas oslobodi čekanja; eventualni kasni
@@ -46,22 +57,27 @@ const cutOrFeed = (printer, cutEnabled) => {
  *
  * Vraća true/false; pozivatelj odlučuje hoće li javiti operateru.
  */
-const runPrintJob = async (printer, label, attempts = 3) => {
+const runPrintJob = async (printer, label, attempts = 2) => {
     // UVIJEK pokušavamo ispis — ne oslanjamo se na isPrinterConnected() jer za dio
     // sučelja (Windows share, mrežni) zna vratiti false i kad pisač radi, pa bi
     // ispis bio lažno preskočen ("pisač nije spojen"). Timeout na execute() dolje
     // sprječava vješanje na stvarno nespojenom pisaču.
-    for (let i = 1; i <= attempts; i++) {
+    const vecNespojen = Date.now() < nespojenDo;
+    const pokusaja = vecNespojen ? 1 : attempts;
+    const rok = vecNespojen ? NESPOJEN_TIMEOUT_MS : EXEC_TIMEOUT_MS;
+    for (let i = 1; i <= pokusaja; i++) {
         try {
-            await withTimeout(printer.execute(), EXEC_TIMEOUT_MS);
+            await withTimeout(printer.execute(), rok);
+            nespojenDo = 0;
             return true;
         } catch (error) {
-            console.log(`PRINT ${label} — pokušaj ${i}/${attempts} nije uspio:`, error?.message || error);
-            if (i < attempts) await wait(1500);
+            console.log(`PRINT ${label} — pokušaj ${i}/${pokusaja} nije uspio:`, error?.message || error);
+            if (i < pokusaja) await wait(1000);
         }
     }
-    console.log(`PRINT ${label} — ispis nije uspio nakon ${attempts} pokušaja.`);
+    nespojenDo = Date.now() + NESPOJEN_VRIJEDI_MS;
+    console.log(`PRINT ${label} — ispis nije uspio (${pokusaja} pokušaja) — pisač se smatra nespojenim.`);
     return false;
 };
 
-module.exports = { runPrintJob, wait, cutOrFeed };
+module.exports = { runPrintJob, wait, cutOrFeed, PORUKA_PISAC_NIJE_SPOJEN };

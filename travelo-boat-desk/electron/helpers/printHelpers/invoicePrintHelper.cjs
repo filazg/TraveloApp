@@ -542,12 +542,15 @@ const invoicePrintHelper = async (data) => {
     }
 }
 
+// Svaki ispis vraća je li izašao (true/false), da sučelje može javiti
+// "Pisač nije spojen" umjesto da šuti.
 const cancelInvoicePrint = async (data) => {
     try {
         console.log('CANCEL INVOICE PRINT......')
-        await printInvoice(data)
+        return !!(await printInvoice(data))
     } catch (error) {
         console.log(error)
+        return false
     }
 }
 
@@ -558,8 +561,8 @@ const copyInvoicePrint = async (data) => {
             console.log('KOPIJA RAČUNA — F2 račun se ne ispisuje, kupac ga dobiva kao e-račun.');
             return { printed: false, reason: 'f2' };
         }
-        await printInvoice(data)
-        return { printed: true };
+        const ok = !!(await printInvoice(data))
+        return ok ? { printed: true } : { printed: false, reason: 'printer' };
     } catch (error) {
         console.log(error)
         return { printed: false, reason: 'error' };
@@ -569,9 +572,10 @@ const copyInvoicePrint = async (data) => {
 const copyAllTickets = async (data) => {
     try {
         console.log('cOPY ALL TICKETS......')
-        await printTickets(data)
+        return !!(await printTickets(data))
     } catch (error) {
         console.log(error)
+        return false
     }
 }
 
