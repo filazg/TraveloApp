@@ -15,7 +15,9 @@ export default function ColumnPanel({ title, footer, children }) {
             variant="outlined"
             sx={{
                 height: "100%",
-                borderRadius: 3,
+                // Blago zaobljeno (8 px). Prije 3 × 12 px = 36 px — stupci su
+                // izgledali kao mjehurići, a uglovi su jeli prostor sadržaja.
+                borderRadius: "8px",
                 overflow: "hidden",
                 display: "flex",
                 flexDirection: "column",

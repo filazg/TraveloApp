@@ -109,7 +109,8 @@ export const getTheme = (mode) => {
             style: {
               backgroundColor: c.accentSurface,
               border: `1px solid ${c.accentBorder}`,
-              borderRadius: 12,
+              // Unutar stupca (8 px) kartica je malo oštrija, da se ne natječu.
+              borderRadius: 6,
               boxShadow: "none",
             },
           },
