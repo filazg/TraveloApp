@@ -2,10 +2,12 @@ import { Box, Fab } from "@mui/material";
 
 import PrintIcon from '@mui/icons-material/Print';
 import CancelIcon from '@mui/icons-material/Cancel';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { useRefundMethodPicker, jeKartica, otvorenaSmjena, PORUKA_BEZ_SMJENE } from "./RefundMethodPicker";
+import { useZamjenaKarte } from "./ZamjenaKarte";
 
 export default function TicketsActions ({ params, rowId}) {
     const dispatch = useDispatch()
@@ -14,6 +16,33 @@ export default function TicketsActions ({ params, rowId}) {
     // Postotak povrata — zajednička komponenta, ista i za storno računa.
     const stornoPicker = useStornoPercentagePicker()
     const refundPicker = useRefundMethodPicker()
+    const zamjena = useZamjenaKarte()
+
+    // Zamjena (promjena polaska) — karta s ove blagajne. Povrat razlike na
+    // karticu moguć je samo ako je stari račun plaćen karticom i još nije
+    // bio kartičnog povrata (djelomičan storno).
+    const handleZamjena = async () => {
+        const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
+        const racun = invoiceData?.data?.invoice || {}
+        if (racun.invoice_status === 'canceled-orginal' || racun.invoice_status === 'canceled') {
+            await dispatch(setStateData({path:'alertData', value:{message:'Kartu nije moguće zamijeniti — račun je storniran.', severity:'error'}}))
+            return
+        }
+        const karticno = racun.invoice_payment_method_fiscal_mark === 'K' && racun.payment_data && racun.invoice_status !== 'canceled-partial'
+        const r = params.row
+        await zamjena.pokreni({
+            karta: {
+                ticket_uuid: r.ticket_uuid,
+                ticket_code: r.ticket_code,
+                cijena: Number(r.ticket_single_price) || 0,
+                tip: r.ticket_type_name,
+                relacija: [r.ticket_departure_harbor_name, r.ticket_arrival_harbor_name].filter(Boolean).join(' → '),
+                polazak: r.ticket_departure,
+            },
+            lokalna: true,
+            karticnoPlacanje: karticno ? racun.payment_data : null,
+        })
+    }
 
     // Stornirana karta se ni ne ispisuje ni ne stornira ponovno. Gumbi se gase
     // umjesto da se klik dočeka porukom — blagajnik odmah vidi da ne ide.
@@ -175,6 +204,7 @@ export default function TicketsActions ({ params, rowId}) {
     return(
         <>
         {stornoPicker.dialog}
+        {zamjena.dialog}
 
         {refundPicker.dialog}
         <Box
@@ -209,6 +239,19 @@ export default function TicketsActions ({ params, rowId}) {
                 title={jeStornirana ? "Karta je već stornirana" : "Storniraj kartu"}
                 >
                 <CancelIcon />
+                </Fab>
+                <Fab
+                color="warning"
+                sx={{
+                    width: 40,
+                    height: 40,
+                    ml:1
+                }}
+                disabled={jeStornirana}
+                onClick={handleZamjena}
+                title={jeStornirana ? "Karta je stornirana" : "Zamjena karte (drugi polazak)"}
+                >
+                <SwapHorizIcon />
                 </Fab>
             </Box>
         </>

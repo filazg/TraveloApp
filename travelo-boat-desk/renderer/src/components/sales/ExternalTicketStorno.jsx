@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Alert, Box, Button, Chip, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CancelIcon from "@mui/icons-material/Cancel";
+import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useStornoPercentagePicker } from "./StornoPercentagePicker";
 import { jeKartica } from "./RefundMethodPicker";
+import { useZamjenaKarte } from "./ZamjenaKarte";
 
 // Storno karte prodane na drugom prodajnom mjestu. Putnik dolazi s kartom koju
 // ova blagajna nikad nije izdala, pa se karta traži na poslužitelju po oznaci.
@@ -58,6 +60,30 @@ export default function ExternalTicketStorno() {
             setGreska(error?.message || "Traženje nije uspjelo.");
         } finally {
             setZauzeto(false);
+        }
+    };
+
+    const zamjena = useZamjenaKarte();
+
+    const zamijeni = async () => {
+        if (!nalaz?.allowed || zauzeto) return;
+        const t = nalaz.ticket || {};
+        const prikaz = nalaz.display || {};
+        const uspjelo = await zamjena.pokreni({
+            karta: {
+                ticket_uuid: t.ticket_uuid,
+                ticket_code: prikaz.code || t.ticket_code,
+                cijena: Number(prikaz.price || 0),
+                tip: prikaz.type || "",
+                relacija: [prikaz.from, prikaz.to].filter(Boolean).join(" → "),
+                polazak: prikaz.departure || "",
+            },
+            lokalna: !!nalaz.local,
+            provjereno: true,
+        });
+        if (uspjelo) {
+            setKod("");
+            ocisti();
         }
     };
 
@@ -219,6 +245,18 @@ export default function ExternalTicketStorno() {
                             >
                                 STORNIRAJ
                             </Button>
+                            {/* Zamjena (drugi polazak) — iste provjere kao storno su
+                                već prošle pri traženju: prodajno mjesto (blagajna
+                                ili mobilna), rok i ukrcaj. */}
+                            <Button
+                                variant="contained"
+                                color="warning"
+                                startIcon={<SwapHorizIcon />}
+                                onClick={zamijeni}
+                                disabled={zauzeto}
+                            >
+                                ZAMJENA
+                            </Button>
                             {/* Kod tuđe karte novac izlazi iz ove blagajne iako
                                 prihod nikad nije bio u njoj — zato se takav storno
                                 posebno iskazuje na zaključku smjene. */}
@@ -235,6 +273,7 @@ export default function ExternalTicketStorno() {
             ) : null}
 
             {stornoPicker.dialog}
+            {zamjena.dialog}
         </Paper>
     );
 }

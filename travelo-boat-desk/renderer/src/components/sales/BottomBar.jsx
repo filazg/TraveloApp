@@ -103,6 +103,11 @@ export default function BottomBar() {
   }
 
   const invoiceSubtotal = subtotal(appData.saleData.addedTickets);
+  // Zamjena karte: od nove kupnje se oduzima priznati iznos sa stare karte.
+  // Pozitivno = naplata razlike, negativno = povrat razlike putniku.
+  const zamjena = appData.zamjena;
+  const priznato = Number(zamjena?.priznato) || 0;
+  const zaNaplatu = +(invoiceSubtotal - priznato).toFixed(2);
 
   // Prodaja je spremna kad ima što naplatiti i čime. Otvorena smjena je zaseban
   // uvjet: bez nje se račun ne može izdati, ali gumb ostaje aktivan i vodi na
@@ -158,7 +163,8 @@ export default function BottomBar() {
   // tek potvrdom. Gotovina se prepoznaje po vrsti plaćanja (G), ne po nazivu.
   const handleConfirm = () => {
     const pm = appData.saleData?.selectedPaymentMethod || {};
-    if (appData.operatorSettings?.calculate_change && pm.payment_type_acr === "G") {
+    // Kod povrata razlike (zamjena) nema ostatka za izračunati.
+    if (appData.operatorSettings?.calculate_change && pm.payment_type_acr === "G" && zaNaplatu > 0) {
       setOstatakOtvoren(true);
       return;
     }
@@ -201,16 +207,51 @@ export default function BottomBar() {
       return
     }
 
-    if(cardProvider === 'OTP_POS'){
-      await dispatch(setStateData({path:'loadingText', value:'Kartično plačanje...'}))
+    // Zamjena: svaka stara karta dobiva svoju novu. Provjerava se prije naplate,
+    // da se ne naplati (ili vrati) razlika za račun koji se ne može izdati.
+    if (zamjena) {
+      const noveKarte = (appData.saleData.addedTickets || [])
+        .filter((t) => !t.dodatna)
+        .reduce((z, t) => z + (Number(t.quantity) || 0), 0);
+      const treba = zamjena.stare?.length || 1;
+      if (noveKarte !== treba) {
+        await dispatch(setStateData({path:'alertData', value:{
+          message: `Za zamjenu dodajte ${treba} ${treba === 1 ? 'kartu' : 'karte'} na novom polasku (u košarici ${noveKarte}).`,
+          severity: 'error',
+        }}))
+        await dispatch(setStateData({path:'status', value:'ready'}))
+        return
+      }
+      // Povrat razlike na karticu ide samo ako je stara karta plaćena karticom
+      // na ovoj blagajni — inače nema transakcije na koju bi se vratio.
+      if (zaNaplatu < 0 && cardProvider && !zamjena.karticnoPlacanje) {
+        await dispatch(setStateData({path:'alertData', value:{
+          message: 'Povrat razlike na karticu nije moguć — stara karta nije plaćena karticom na ovoj blagajni. Odaberite gotovinu ili drugo sredstvo.',
+          severity: 'error',
+        }}))
+        await dispatch(setStateData({path:'status', value:'ready'}))
+        return
+      }
+    }
+
+    // Bez razlike (zamjena na istu cijenu uz 100 %) na terminalu nema što naplatiti.
+    if(cardProvider === 'OTP_POS' && zaNaplatu !== 0){
+      const povrat = zaNaplatu < 0
+      await dispatch(setStateData({path:'loadingText', value: povrat ? 'Kartični povrat razlike...' : 'Kartično plačanje...'}))
       payment = await window.api.app.cardPaymentIPC({
         comPort: appData.basicData.settings.pos_port,
-        transactionType: "01",// polje 5 (2) Sale OVO
+        // 01 = prodaja; 05 = povrat (refund) — razlika kod zamjene vraća se putniku.
+        transactionType: povrat ? "05" : "01",
         // Isto kao kod storna: ispisuje li slip POS ili aplikacija određuje postavka.
         printerFlag: appData.basicData.settings.pos_print_on_app ? "0" : "1",
         cashierId: "01",      // polje 7 (2)
         transactionNumber: "",// polje 8 (0 or 6) - prazno
-        amount1: invoiceSubtotal.toFixed(2),      // polje 10 (Transaction Amount 1) - u najmanjim jedinicama (100 -> 1.00 HRK ako exponent +2) OVO 
+        ...(povrat ? {
+          authCode: zamjena?.karticnoPlacanje?.authCode,
+          tid: zamjena?.karticnoPlacanje?.tid,
+          cardDataSource: zamjena?.karticnoPlacanje?.cardDataSource,
+        } : {}),
+        amount1: Math.abs(zaNaplatu).toFixed(2),      // polje 10 (Transaction Amount 1)
         amount2: "",          // polje 12 OVO
       
     });
@@ -269,9 +310,28 @@ export default function BottomBar() {
         tickets: appData.saleData.addedTickets,
         items:appData.saleData.addedTicketsGroups,
         payment: appData.saleData?.selectedPaymentMethod,
-        paymentData: paymentResponse
+        paymentData: paymentResponse,
+        ...(zamjena ? { zamjena } : {}),
       };
       const invoiceResult = await window.api.app.createInvoiceIPC(dataToSend);
+      // Račun nije izdan (npr. bez otvorene smjene) — košarica ostaje, a
+      // blagajnik vidi zašto. Ako je kartica već prošla, mora to znati.
+      if (invoiceResult?.ok === false) {
+        const razlog = invoiceResult.error?.message || 'Račun nije izdan.'
+        await dispatch(setStateData({path:'alertData', value:{
+          message: paymentResponse?.transactionFlag
+            ? `${razlog} Kartična transakcija JE provedena — provjerite terminal.`
+            : razlog,
+          severity:'error',
+        }}))
+        await dispatch(setStateData({path:'status', value:'ready'}))
+        return
+      }
+      if (zamjena) {
+        await dispatch(setStateData({path:'zamjena', value: null}))
+        const ticketsData = await window.api.app.getTicketsIPC()
+        if (ticketsData?.data?.tickets) await dispatch(setStateData({path:'workingData/tickets', value: ticketsData.data.tickets}))
+      }
       // Košarica se pamti prije brisanja — sljedeći putnik često traži isto, pa
       // je gumb PONOVI KUPNJU vraća bez ponovnog klikanja. Pamti se samo popis
       // karata; grupe se ionako preračunavaju iz njega.
@@ -335,7 +395,7 @@ export default function BottomBar() {
       />
       <CashChangeDialog
         open={ostatakOtvoren}
-        total={invoiceSubtotal}
+        total={zaNaplatu}
         onConfirm={potvrdiOstatak}
         onCancel={() => setOstatakOtvoren(false)}
       />
@@ -490,7 +550,9 @@ export default function BottomBar() {
               }}
               onClick={canIssueInvoice ? handleConfirm : handleShiftModalOpen}
             >
-              IZDAJ / {invoiceSubtotal.toFixed(2)} EUR<ShortcutHint action="issue" />
+              {zamjena
+                ? (zaNaplatu < 0 ? `ZAMJENA · POVRAT ${Math.abs(zaNaplatu).toFixed(2)} EUR` : `ZAMJENA · ${zaNaplatu.toFixed(2)} EUR`)
+                : `IZDAJ / ${invoiceSubtotal.toFixed(2)} EUR`}<ShortcutHint action="issue" />
             </Button>
            
           </Grid>

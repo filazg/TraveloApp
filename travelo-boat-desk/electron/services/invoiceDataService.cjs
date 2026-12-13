@@ -190,7 +190,11 @@ const invoiceIsF2 = (invoice) => {
   return !!invoice.buyer_oib
 }
 
-const createInvoiceService = async ({ user, items, payment, buyer, paymentData }) => {
+// `zamjena` (zamjena karte): { stare: [{ ticket_uuid, ticket_code, lokalna }],
+// postotak, priznato }. Račun tada nosi nove karte punom cijenom i stavku
+// "Priznato s prethodne karte" s minusom; stare karte se zatvaraju i vežu na
+// nove (lokalno odmah, na poslužitelju uz račun).
+const createInvoiceService = async ({ user, items, payment, buyer, paymentData, zamjena }) => {
   try {
     const pairingDAta = await pairingDataModel.findOne();
     const token = pairingDAta.token;
@@ -352,6 +356,73 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData }
       itemData = [...itemData, newItem]
     }
 
+    // --- Zamjena karte: provjera i stavka priznatog iznosa ---
+    const stareKarte = Array.isArray(zamjena?.stare) ? zamjena.stare.filter((k) => k?.ticket_uuid) : [];
+    let transferData = null;
+    if (stareKarte.length) {
+      // Svaka stara karta dobiva svoju novu (dodatne karte, npr. dojenče, ne
+      // broje se). Bez toga bi stara ostala bez para, a putnik s dvije karte
+      // ili bez ijedne.
+      const noveKarte = ticketsData.filter((t) => !t.is_extra);
+      if (noveKarte.length !== stareKarte.length) {
+        throw new Error(`Za zamjenu dodajte ${stareKarte.length} ${stareKarte.length === 1 ? 'kartu' : 'karte'} na novom polasku (sada ${noveKarte.length}).`);
+      }
+      const priznato = +(Number(zamjena.priznato) || 0).toFixed(2);
+      if (priznato > 0) {
+        // Umanjenje se dijeli na osnovicu, PDV i lučku pristojbu u istom omjeru
+        // kao nove karte — inače se te tri stavke ne bi zbrajale u ukupno.
+        const ukupnoNovo = itemData.reduce((z, i) => z + Number(i.item_amount || 0), 0) || 1;
+        const omjer = (polje) => itemData.reduce((z, i) => z + Number(i[polje] || 0), 0) / ukupnoNovo;
+        const lucka = +(priznato * omjer('item_harbor_fee')).toFixed(2);
+        const osnovica = +(priznato * omjer('item_vat_base')).toFixed(2);
+        const pdv = +(priznato - lucka - osnovica).toFixed(2);
+        const creditItemUuid = crypto.randomBytes(16).toString("hex");
+        const oznaka = zamjena.postotak != null ? ` (${zamjena.postotak}%)` : '';
+        const izvor = stareKarte.map((k) => k.ticket_code).filter(Boolean).join(', ');
+        const creditGroup = {
+          ticket_group_uuid: crypto.randomBytes(16).toString("hex"),
+          ticket_type_name: `Priznato s prethodne karte${oznaka}${izvor ? ' — karta ' + izvor : ''}`,
+          ticket_type_id: null,
+          ticket_type_uuid: '',
+          sales_route_uuid: '',
+          single_price: -priznato,
+          total_price: -priznato,
+          total_vat_base: -osnovica,
+          total_vat: -pdv,
+          total_harbor_tax: -lucka,
+          shift_uuid: shiftData.shift_uuid,
+          order_number: orderUUID,
+          item_uuid: creditItemUuid,
+          quantity: 1,
+        }
+        ticketsGroupData = [...ticketsGroupData, creditGroup]
+        itemData = [...itemData, {
+          item_uuid: creditItemUuid,
+          invoice_uuid: invoiceUUID,
+          sales_route_uuid: '',
+          line_code: '',
+          line_name: '',
+          departure: '',
+          departure_harbor_id: '',
+          departure_harbor_name: '',
+          arrival: '',
+          arrival_harbor_id: '',
+          arrival_harbor_name: '',
+          item_amount: -priznato,
+          item_vat_base: -osnovica,
+          item_vat: -pdv,
+          item_harbor_fee: -lucka,
+          shift_uuid: shiftData.shift_uuid,
+          order_number: orderUUID,
+          tickets_group: [creditGroup],
+        }]
+      }
+      transferData = {
+        pairs: stareKarte.map((k, i) => ({ from_ticket_uuid: k.ticket_uuid, to_ticket_uuid: noveKarte[i].ticket_uuid })),
+        percentage: Number(zamjena.postotak) || 0,
+      }
+    }
+
     // Lokalno dodjeljivanje fiskalne numeracije (autoritet je boat-desk; mora
     // raditi offline). invoice_no kontinuirano F1+F2; invoice_fiskal_no samo F1.
     // R1 = račun nosi podatke o kupcu. F2 = R1 koji uz to ide u HRFISK20
@@ -432,6 +503,7 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData }
       invoice_harbor_tax: invoiceHarborFee,
       invoice_items: itemData,
       payment_data: paymentData || {},
+      transfer_data: transferData,
     };
 
     // 1) Lokalna baza ALWAYS — racun mora postojati makar backend bude nedostupan.
@@ -439,6 +511,29 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData }
     await invoiceTransportItemsModel.bulkCreate(itemData)
     await ticketsGroupsModel.bulkCreate(ticketsGroupData)
     await ticketsModel.bulkCreate(ticketsData);
+
+    // Zamjena: stare karte prodane na ovoj blagajni zatvaraju se odmah, a
+    // njihov račun prelazi u djelomično storniran — tako se više ne može
+    // stornirati u cijelosti (novac za staru kartu je već priznat na novom računu).
+    if (transferData) {
+      const lokalne = stareKarte.filter((k) => k.lokalna).map((k) => k.ticket_uuid)
+      if (lokalne.length) {
+        const zapisi = await ticketsModel.findAll({ where: { ticket_uuid: lokalne } })
+        await ticketsModel.update({
+          ticket_is_active: false,
+          ticket_is_canceled: true,
+          ticket_deactivate: true,
+          ticket_status: 'CANCELED',
+        }, { where: { ticket_uuid: lokalne } })
+        const narudzbe = [...new Set(zapisi.map((z) => z.order_number).filter(Boolean))]
+        if (narudzbe.length) {
+          await invoicesModel.update(
+            { invoice_status: 'canceled-partial' },
+            { where: { order_number: narudzbe, invoice_status: 'issued' } }
+          )
+        }
+      }
+    }
 
     // 2) Print s lokalnim autoritativnim brojem. Print fail ne smije prekinuti
     // backend POST ni booking refresh — printer je opcionalni periferiji.
@@ -448,6 +543,7 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData }
       tickets_groups: ticketsGroupData,
       items: itemData,
       tickets: ticketsData,
+      ...(transferData ? { transfer: transferData } : {}),
     }
     // Ishod ispisa se vraća pozivatelju da operater vidi ako karta nije izašla —
     // račun je već izdan i ne smije se prekidati, ali šutnja je gore od upozorenja.
@@ -474,6 +570,9 @@ const createInvoiceService = async ({ user, items, payment, buyer, paymentData }
     return { invoice_uuid: invoiceUUID, print: printResult }
   } catch (error) {
     console.log('createInvoiceService error:', error?.message || error)
+    // Greška ide sučelju — prije se samo zapisala, pa je blagajnik vidio
+    // "Račun je uredno izdan" i praznu košaricu, a računa nije bilo.
+    return { ok: false, error: { message: error?.message || 'Račun nije izdan.' } }
   }
 }
 
@@ -1318,6 +1417,8 @@ const syncPendingInvoicesService = async () => {
           // Storno račun nosi karte koje poništava; bez toga bi ponovno
           // slanje ostavilo te karte važećima na poslužitelju.
           ...(row.storno_data ? { storno: row.storno_data } : {}),
+          // Zamjena karte — bez ovoga bi stare karte na poslužitelju ostale važeće.
+          ...(row.transfer_data ? { transfer: row.transfer_data } : {}),
         }
         const resp = await axios.post(backendUrl + '/terminals/terminal/add_invoices', envelope, {
           headers: { authorization: 'Bearer ' + token },

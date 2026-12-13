@@ -51,7 +51,7 @@ export default function TicketsListModal() {
             headerAlign: "right",
             align: 'right',
             headerName: 'Radnje',
-            width:150,
+            width:200,
             renderCell: (params) => (
                 <TicketsActions {...{ params, rowId, setRowId, }} />
             ),

@@ -258,8 +258,13 @@ const printInvoice = async ({ invoice, items, copy }) => {
         printer.alignLeft();
         for (let n = 0; n < items.length; n++) {
             printer.bold(true);
+            // Stavka bez polaska je priznati iznos sa stare karte (zamjena) —
+            // umjesto praznog zaglavlja polaska ide natpis.
+            const zaglavlje = items[n].line_name || items[n].departure_harbor_name
+                ? items[n].line_name + ' / ' + items[n].departure_harbor_name + ' -- '+ items[n].arrival_harbor_name + '/' + items[n].departure
+                : 'ZAMJENA KARTE';
             printer.tableCustom([
-                { text: items[n].line_name + ' / ' + items[n].departure_harbor_name + ' -- '+ items[n].arrival_harbor_name + '/' + items[n].departure, align: "LEFT" },
+                { text: zaglavlje, align: "LEFT" },
             ]);
             for (let m = 0; m < items[n].tickets_group.length; m++) {
                 printer.setTextNormal();

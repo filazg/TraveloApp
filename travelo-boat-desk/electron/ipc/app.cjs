@@ -251,6 +251,7 @@ function registerAppIpc() {
   ipcMain.handle("app:createInvoiceIPC", async (_event, in_data) => {
     try {
       const data = await createInvoiceService(in_data);
+      if (data && data.ok === false) return data;
       return ok(data);
     } catch (e) {
       return fail("Failed to load initial data", e?.stack || String(e));

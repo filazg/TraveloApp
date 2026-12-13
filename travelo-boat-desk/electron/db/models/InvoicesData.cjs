@@ -218,6 +218,13 @@ const invoicesModel = sequelize.define('invoices',{
         type: Sequelize.JSON,
         allowNull: true
     },
+    // Zamjena karte: parovi stara -> nova karta i priznati postotak. Šalje se
+    // poslužitelju uz račun (add_invoices → `transfer`) i čuva se ovdje da ga
+    // ponovno slanje računa (syncPendingInvoicesService) ne izgubi.
+    transfer_data:{
+        type: Sequelize.JSON,
+        allowNull: true
+    },
     fiskal_required:{
         type: Sequelize.BOOLEAN,
         allowNull: true
