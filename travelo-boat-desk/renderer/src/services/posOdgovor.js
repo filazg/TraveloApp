@@ -46,7 +46,7 @@ export function ocijeniPosOdgovor(payment, { povrat = false } = {}) {
         return { ok: true, data };
     }
     if (poruka === "ALREADY REF") {
-        return { ok: false, message: "Transakcija je već stornirana." };
+        return { ok: false, message: "Na ovu kartičnu transakciju povrat je već napravljen — drugi povrat na karticu nije moguć. Odaberite drugo sredstvo povrata." };
     }
 
     let opis = OPIS_ZASTAVICE[flag] || "Transakcija nije odobrena";

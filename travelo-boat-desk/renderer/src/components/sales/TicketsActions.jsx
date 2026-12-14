@@ -131,19 +131,16 @@ export default function TicketsActions ({ params, rowId}) {
         const stornoPct = pctAnswer.value
 
         // Sredstvo povrata. Na karticu samo ako je račun plaćen karticom — povrat
-        // ide kroz POS na istu transakciju. Nakon djelomičnog storna kartični
-        // povrat na tu transakciju više nije moguć, pa tada ostaju nekartična.
+        // ide kroz POS na istu transakciju. Drugi povrat na istu transakciju
+        // (nakon djelomičnog storna) desk ne brani: terminal ga odbije s
+        // „ALREADY REF“, pa blagajnik bira drugo sredstvo.
         const iznosPovrata = +(ukupno * stornoPct / 100).toFixed(2)
-        const karticniRacun = racun.invoice_payment_method_fiscal_mark === 'K' && !!racun.payment_data
-        const djelomicnoStorniran = racun.invoice_status === 'canceled-partial'
-        const placenoKarticom = karticniRacun && !djelomicnoStorniran
+        const placenoKarticom = racun.invoice_payment_method_fiscal_mark === 'K' && !!racun.payment_data
         const methodAnswer = await refundPicker.ask({
             label: `${odabrane.length === 1 ? 'Karta' : 'Karte'} ${oznake}`,
             amount: iznosPovrata,
             karticaDopustena: placenoKarticom,
-            razlogBezKartice: karticniRacun
-                ? 'Na ovom računu već je napravljen kartični povrat, pa drugi povrat na karticu nije moguć.'
-                : 'Račun nije plaćen karticom, pa povrat na karticu nije moguć.',
+            razlogBezKartice: 'Račun nije plaćen karticom, pa povrat na karticu nije moguć.',
             izvorniUuid: racun.invoice_payment_method_uuid,
         })
         if (!methodAnswer?.status) return
