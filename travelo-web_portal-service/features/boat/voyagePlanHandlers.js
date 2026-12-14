@@ -28,15 +28,13 @@ const uIso = (v) => {
     return dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : '';
 };
 
-// Pristup plovidbama u Kapetan modulu:
-//  - administrator, dispečer i planer plovidbe vide sve;
-//  - ostali (Kapetan modul) samo plovidbe broda na koji su planirani, unutar
-//    razdoblja plana;
-//  - starija prijava bez popisa modula -> bez filtra (kao prije).
+// Pristup plovidbama u Kapetan modulu: svatko — i administrator, dispečer ili
+// planer — vidi samo plovidbe broda na kojem je kapetan ili član posade, unutar
+// razdoblja plana. Dispečer i Provjera stanja imaju svoje module, u kojima se ne
+// filtrira. Starija prijava bez popisa modula -> bez filtra (kao prije).
 const pristupPlovidbama = async (req, datumOd, datumDo) => {
     const h = korisnik(req);
     if (!Array.isArray(h.module_acrs)) return { sve: true };
-    if (jeAdmin(h) || imaModul(h, 'DISP') || imaModul(h, 'PLAN')) return { sve: true };
     if (!h.uuid) return { sve: false, planovi: [] };
     const url = await boatUrl();
     const r = await axios.get(`${url}/voyage_plans/for_user`, {
