@@ -160,18 +160,21 @@ export default function SailingReportPage() {
         return z;
     }, [polasci]);
 
+    // Pregled po polasku: S drugih polazaka i Iskrcava se su ovdje samo ukupne
+    // brojke bez smisla na razini polaska — vide se u analitici (klik) i Excelu.
+    // Stupci se dijele cijelom širinom (flex).
     const columns = useMemo(() => [
-        { field: "datum", headerName: "Datum", width: 110, valueFormatter: (v) => hr(v) },
-        { field: "polazak", headerName: "Polazak", width: 90 },
-        { field: "linija", headerName: "Linija", width: 250 },
-        { field: "relacija", headerName: "Relacija", width: 200 },
-        { field: "brod", headerName: "Brod", width: 150 },
-        ...BROJ_STUPCI.filter((c) => !["na_brodu", "kapacitet"].includes(c.key))
-            .map((c) => ({ field: c.key, headerName: c.label, type: "number", width: c.key === "drugdje" ? 200 : 120 })),
+        { field: "datum", headerName: "Datum", flex: 0.7, minWidth: 100, valueFormatter: (v) => hr(v) },
+        { field: "polazak", headerName: "Polazak", flex: 0.5, minWidth: 80 },
+        { field: "linija", headerName: "Linija", flex: 2, minWidth: 220 },
+        { field: "relacija", headerName: "Relacija", flex: 1.3, minWidth: 160 },
+        { field: "brod", headerName: "Brod", flex: 1, minWidth: 130 },
+        ...BROJ_STUPCI.filter((c) => ["ocekivano", "validirano", "drugdje"].includes(c.key))
+            .map((c) => ({ field: c.key, headerName: c.label, type: "number", flex: c.key === "drugdje" ? 1.3 : 0.8, minWidth: c.key === "drugdje" ? 190 : 100 })),
     ], []);
 
     return (
-        <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
+        <Box sx={{ mt: 2, px: 2, width: "100%", boxSizing: "border-box", overflowX: "auto" }}>
             <PageTitle>Izvještaj plovidbi</PageTitle>
 
             <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
@@ -202,18 +205,18 @@ export default function SailingReportPage() {
                     <Typography variant="body2">Polazaka: <b>{polasci.length}</b> (s kartama {zbroj.sKartama})</Typography>
                     <Typography variant="body2">Očekivano (ukrcaj): <b>{zbroj.ocekivano}</b></Typography>
                     <Typography variant="body2">Validirano: <b>{zbroj.validirano}</b></Typography>
-                    <Typography variant="body2">Iskrcaj: <b>{zbroj.iskrcava}</b></Typography>
                     <Typography variant="body2" color="text.secondary">Klik na polazak — analitika po luci i vrsti karte.</Typography>
                 </Stack>
             ) : null}
 
-            <VisinaTablice sx={{ minWidth: 1200 }}>
+            <VisinaTablice sx={{ width: "100%" }}>
                 <DataGrid
                     rows={redci}
                     columns={columns}
                     density="compact"
                     onRowClick={(p) => setOdabran(p.row)}
                     disableRowSelectionOnClick
+                    hideFooterSelectedRowCount
                     getRowClassName={(p) => (p.row.ima_karata ? "" : "bez-karata")}
                     sx={{ "& .bez-karata": { color: "text.disabled" }, "& .MuiDataGrid-row": { cursor: "pointer" } }}
                     localeText={{ noRowsLabel: ucitano ? "Nema polazaka u odabranom razdoblju" : "Odaberite razdoblje i kliknite Prikaži" }}
