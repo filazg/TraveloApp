@@ -1,4 +1,5 @@
 const express = require('express');
+const { listVoyagePlansController, upsertVoyagePlanController, setVoyagePlanActiveController, voyagePlansForUserController } = require("../controllers/dataControllers/voyagePlansControllers");
 const { getBoatsDataController, addBoatDataController, updateBoatDataController } = require('../controllers/dataControllers/boatControllers');
 const { getHarborsDataController, addHarborDataController, updateHarborDataController } = require('../controllers/dataControllers/harborsControllers');
 const { getLinesDataController, addLineDataController, updateLineDataController } = require('../controllers/dataControllers/linesControllers');
@@ -144,6 +145,20 @@ router
 router
     .route('/routes/:uuid')
     .get(getRouteByUuidController)
+
+// Plan plovidbe (kapetan, posada, brod u razdoblju).
+router
+    .route('/voyage_plans')
+    .get(listVoyagePlansController)
+    .post(upsertVoyagePlanController)
+
+router
+    .route('/voyage_plans/for_user')
+    .get(voyagePlansForUserController)
+
+router
+    .route('/voyage_plans/:uuid/active')
+    .patch(setVoyagePlanActiveController)
 
 router
     .route('/sailings')
