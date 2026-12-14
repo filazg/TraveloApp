@@ -185,9 +185,9 @@ function registerAppIpc() {
     }
   });
   // Dok terminal obrađuje transakciju, loading ekran nudi "Odustani".
-  onPosBusyChange((busy) => {
+  onPosBusyChange((busy, info) => {
     for (const w of BrowserWindow.getAllWindows()) {
-      try { w.webContents.send("app:posBusy", busy); } catch { /* prozor se zatvara */ }
+      try { w.webContents.send("app:posBusy", busy, info); } catch { /* prozor se zatvara */ }
     }
   });
   ipcMain.handle("app:cancelCardPaymentIPC", async () => {
@@ -202,7 +202,8 @@ function registerAppIpc() {
       const data = await otpPaymentHandler(in_data);
       return ok(data);
     } catch (e) {
-      return fail("Failed to load initial data", e?.stack || String(e));
+      console.error("cardPaymentIPC:", e);
+      return fail("Kartično plaćanje nije uspjelo", e?.message || String(e));
     }
   });
   ipcMain.handle("app:getInvoicesIPC", async () => {

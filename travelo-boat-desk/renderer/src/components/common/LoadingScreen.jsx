@@ -8,11 +8,13 @@ export default function LoadingScreen() {
   // Glavni proces javlja dok OTP POS obrađuje transakciju; tada se nudi prekid.
   const [posBusy, setPosBusy] = useState(false);
   const [prekid, setPrekid] = useState({ salje: false, poruka: "" });
+  const [posInfo, setPosInfo] = useState("");
 
   useEffect(() => {
     if (!window?.api?.app?.onPosBusy) return undefined;
-    return window.api.app.onPosBusy((busy) => {
+    return window.api.app.onPosBusy((busy, info) => {
       setPosBusy(!!busy);
+      setPosInfo(busy ? info || "" : "");
       if (!busy) setPrekid({ salje: false, poruka: "" });
     });
   }, []);
@@ -47,6 +49,7 @@ export default function LoadingScreen() {
         </Box>
         {posBusy && (
           <>
+            {posInfo && <Typography variant="body2" sx={{ color: "warning.light" }}>{posInfo}</Typography>}
             <Button variant="contained" color="error" onClick={odustani} disabled={prekid.salje}>
               {prekid.salje ? "Prekidam…" : "Odustani"}
             </Button>

@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld("api", {
     cardPaymentIPC: (data) => ipcRenderer.invoke("app:cardPaymentIPC",data),
     cancelCardPaymentIPC: () => ipcRenderer.invoke("app:cancelCardPaymentIPC"),
     onPosBusy: (callback) => {
-      const handler = (_event, busy) => callback(busy);
+      const handler = (_event, busy, info) => callback(busy, info);
       ipcRenderer.on("app:posBusy", handler);
       return () => ipcRenderer.removeListener("app:posBusy", handler);
     },

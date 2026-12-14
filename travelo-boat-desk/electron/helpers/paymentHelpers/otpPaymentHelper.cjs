@@ -386,10 +386,13 @@ const otpPaymentHandler = async (data) => {
 
     // Konačni odgovor stiže kroz handleFrame; usput terminal smije poslati
     // Hold (20) i događaje, a desk Break (90) na koji dolazi 92.
+    // Bez odgovora desk ponavlja ISTI zahtjev s istim seq (spec. 7.1): terminal
+    // obrađenu transakciju ne šalje ponovno u banku, nego vrati zapis iz dnevnika.
     return new Promise((resolve, reject) => {
         const tx = {
             seq: seqToUse,
             timeoutId: null,
+            ponavljanje: 0,
             done: (err, res) => {
                 clearTimeout(tx.timeoutId);
                 if (currentTx === tx) currentTx = null;
@@ -398,7 +401,26 @@ const otpPaymentHandler = async (data) => {
             },
             armTimeout: (ms) => {
                 clearTimeout(tx.timeoutId);
-                tx.timeoutId = setTimeout(() => tx.done(new Error("Timeout")), ms);
+                tx.timeoutId = setTimeout(tx.onTimeout, ms);
+            },
+            onTimeout: async () => {
+                if (currentTx !== tx) return;
+                if (tx.ponavljanje >= MAX_PONAVLJANJA) {
+                    tx.done(new Error(
+                        "Terminal ne odgovara – status transakcije nije poznat. " +
+                        "Provjerite na terminalu je li transakcija odobrena prije ponovne naplate."
+                    ));
+                    return;
+                }
+                tx.ponavljanje += 1;
+                const info = `Terminal ne odgovara – provjeravam status transakcije (${tx.ponavljanje}/${MAX_PONAVLJANJA})…`;
+                console.warn("POS bez odgovora, ponavljam zahtjev s istim seq", seqToUse, `(${tx.ponavljanje}/${MAX_PONAVLJANJA})`);
+                setPosBusy(true, info);
+                let acked = false;
+                try { acked = await sendFrameAndWaitAck(frame); } catch (e) { console.error("POS ponavljanje:", e); }
+                if (currentTx !== tx) return; // odgovor je stigao u međuvremenu
+                if (!acked) console.warn("POS nije potvrdio ponovljeni zahtjev");
+                tx.armTimeout(PONAVLJANJE_TIMEOUT_MS);
             },
         };
         currentTx = tx;
@@ -413,13 +435,15 @@ const otpPaymentHandler = async (data) => {
 const TX_TIMEOUT_MS = 90000;
 const HOLD_TIMEOUT_MS = 120000; // uz Hold blagajna čeka do 2 min (spec. 8.2)
 const BREAK_TIMEOUT_MS = 10000;
+const MAX_PONAVLJANJA = 2;
+const PONAVLJANJE_TIMEOUT_MS = 30000;
 
 let currentTx = null;      // transakcija koja čeka konačni odgovor
 let breakWaiter = null;    // Break koji čeka odgovor 92
 let posBusyListener = null;
 
-const setPosBusy = (busy) => {
-    try { posBusyListener && posBusyListener(busy); } catch (e) { console.error(e); }
+const setPosBusy = (busy, info = "") => {
+    try { posBusyListener && posBusyListener(busy, info); } catch (e) { console.error(e); }
 };
 const onPosBusyChange = (fn) => { posBusyListener = fn; };
 
@@ -429,15 +453,26 @@ const handleFrame = (dataBuf) => {
     console.log("POS RX poruka", id, ascii.slice(0, 40).replace(/\x1c/g, "|"));
 
     if (id === "10") {
-        const response = parsePosResponse(dataBuf);
-        if (currentTx) currentTx.done(null, response);
-        else console.warn("POS odgovor bez transakcije koja ga čeka:", ascii.slice(0, 36));
+        if (!currentTx) {
+            console.warn("POS odgovor bez transakcije koja ga čeka:", ascii.slice(0, 36));
+            return;
+        }
+        // Odgovor nosi seq zahtjeva; zakašnjeli odgovor neke ranije transakcije se ne prihvaća.
+        const seq = Number(ascii.slice(6, 10));
+        if (seq !== Number(currentTx.seq) % 10000) {
+            console.warn("POS odgovor za drugi seq", seq, "– čekam", currentTx.seq);
+            return;
+        }
+        currentTx.done(null, parsePosResponse(dataBuf));
         return;
     }
     if (id === "22") {
         // Error: 22 + terminal(2) + source(2) + seq(4) + poruka
         const poruka = ascii.slice(10).replace(/[\x1c\x00]/g, " ").trim();
         console.warn("POS Error poruka:", ascii);
+        // Kod ponovljenog zahtjeva terminal može još obrađivati original;
+        // greška tada ne znači da transakcija nije prošla, čeka se dalje.
+        if (currentTx && currentTx.ponavljanje > 0) return;
         if (currentTx) currentTx.done(new Error(`Terminal javlja grešku${poruka ? ": " + poruka : ""}`));
         return;
     }

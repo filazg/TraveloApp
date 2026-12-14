@@ -33,7 +33,10 @@ const OPIS_ZASTAVICE = {
 // povrat=true: kod povrata terminal traži PIN za povrat; krivi PIN vraća 04.
 export function ocijeniPosOdgovor(payment, { povrat = false } = {}) {
     if (!payment?.ok) {
-        return { ok: false, message: payment?.error || "Došlo je do greške pri komunikaciji s terminalom." };
+        // fail() iz IPC-a vraća { message, details }; details nosi stvarni razlog.
+        const e = payment?.error;
+        const tekst = typeof e === "string" ? e : (e?.details || e?.message);
+        return { ok: false, message: tekst || "Došlo je do greške pri komunikaciji s terminalom." };
     }
     const data = payment.data || {};
     const flag = data.transactionFlag || "";
