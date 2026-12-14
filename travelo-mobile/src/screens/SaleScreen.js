@@ -1179,6 +1179,21 @@ export default function SaleScreen() {
         if (text) processScan(text);
     };
 
+    // Čitač ne šalje uvijek ENTER na kraju koda (Sunmi V308 ga tvornički ne
+    // dodaje) — bez ovoga je ekran „Provjera karte" ostajao zauvijek. Čitač
+    // upiše cijeli kod u nekoliko desetaka ms, pa stanka od 150 ms znači da je
+    // kod gotov.
+    // ENTER, kad stigne, obradi kod prije isteka i isprazni međuspremnik.
+    useEffect(() => {
+        if (!scanBuffer) return undefined;
+        const t = setTimeout(() => {
+            const text = scanBuffer.trim();
+            setScanBuffer('');
+            if (text) processScan(text);
+        }, 150);
+        return () => clearTimeout(t);
+    }, [scanBuffer]);
+
     if (!v) return null;
 
     return (
