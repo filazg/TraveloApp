@@ -111,15 +111,24 @@ object KioskManager {
     }
 
     /** Uklanja ulogu vlasnika uređaja (prije zamjene ili vraćanja uređaja). */
+    // Redoslijed je bitan: aplikacija je često otvorena kao početni zaslon
+    // (KioskHome), a gašenje tog ulaza zatvori zaslon — zato se uloga vlasnika
+    // uklanja prije toga, a početni zaslon gasi zadnji. Koraci su odvojeni da
+    // greška jednoga ne zaustavi ostale.
     fun ukloniVlasnika(activity: Activity) {
         spremiUkljuceno(activity, false)
         privremenoOtkljucano = false
         if (!jeVlasnikUredaja(activity)) return
-        if (zakljucano(activity)) activity.stopLockTask()
-        postaviPolitike(activity, false)
         val dpm = dpm(activity)
-        dpm.setLockTaskPackages(admin(activity), arrayOf())
+        val admin = admin(activity)
+        fun korak(naziv: String, radnja: () -> Unit) =
+            try { radnja() } catch (e: Exception) { Log.w(TAG, "$naziv: ${e.message}") }
+        korak("stopLockTask") { if (zakljucano(activity)) activity.stopLockTask() }
+        korak("lockTaskPackages") { dpm.setLockTaskPackages(admin, arrayOf()) }
+        korak("preferredHome") { dpm.clearPackagePersistentPreferredActivities(admin, activity.packageName) }
         @Suppress("DEPRECATION")
         dpm.clearDeviceOwnerApp(activity.packageName)
+        Log.i(TAG, "uloga vlasnika uređaja uklonjena")
+        korak("pocetniZaslon") { postaviPocetniZaslon(activity, false) }
     }
 }
