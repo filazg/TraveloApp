@@ -10,6 +10,7 @@ const GRADIENT_BY_ACR = {
     SALE: "linear-gradient(135deg,#4568dc 0%,#b06ab3 100%)",
     DISP: "linear-gradient(135deg,#134e5e 0%,#71b280 100%)",
     KAPETAN: "linear-gradient(135deg,#283048 0%,#859398 100%)",
+    PLAN: "linear-gradient(135deg,#1e3c72 0%,#2a5298 100%)",
     BAOF: "linear-gradient(135deg,#ff6a00 0%,#ee0979 100%)",
     FINA: "linear-gradient(135deg,#f46b45 0%,#eea849 100%)",
     MANA: "linear-gradient(135deg,#0ba360 0%,#3cba92 100%)",

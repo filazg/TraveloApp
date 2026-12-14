@@ -392,8 +392,17 @@ export default function SailingPage() {
             <Stack spacing={1.5}>
                 {s.sailings.length === 0 && (
                     <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
-                        <Typography color="text.secondary">Nema pronađenih plovidbi.</Typography>
+                        <Typography color="text.secondary">
+                            {s.bezPlana
+                                ? "Niste planirani ni na jednu plovidbu za ovaj dan. Plan plovidbe (kapetan, posada, brod) uređuje se u modulu Planiranje plovidbe."
+                                : "Nema pronađenih plovidbi."}
+                        </Typography>
                     </Paper>
+                )}
+                {s.samoPlan && s.sailings.length > 0 && (
+                    <Typography variant="caption" color="text.secondary">
+                        Prikazane su samo plovidbe broda na koji ste planirani.
+                    </Typography>
                 )}
                 {s.sailings.map((row) => (
                     <Paper

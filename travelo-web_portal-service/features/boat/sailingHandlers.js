@@ -16,8 +16,12 @@ const handleGetSailingsFeature = async (req, res) => {
         const payload = raw?.data || { sailings: [] };
         // Kapetan modul: posada vidi samo plovidbe broda na koji je planirana
         // (Planiranje plovidbe). Dispečer, planer i administrator vide sve.
+        // Samo kad popis traži Kapetan modul — isti poziv koriste Dispečer i
+        // Provjera stanja, kojima se plovidbe ne filtriraju po planu.
         const datum = uIso(req.query?.departure_date);
-        const pristup = await pristupPlovidbama(req, datum, datum);
+        const pristup = req.query?.kontekst === 'kapetan'
+            ? await pristupPlovidbama(req, datum, datum)
+            : { sve: true };
         if (!pristup.sve) {
             payload.sailings = (payload.sailings || []).filter((s) => smijeVidjeti(pristup, s));
             payload.samo_plan = true;

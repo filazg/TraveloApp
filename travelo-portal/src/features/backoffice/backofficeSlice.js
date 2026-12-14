@@ -73,6 +73,11 @@ const initialState = {
             module_acr:'STAN',
             module_name:'Provjera stanja'
         },
+        {
+            id:12,
+            module_acr:'PLAN',
+            module_name:'Planiranje plovidbe'
+        },
         // BUS moduli (BUSL, BUSSALE, BUSDISP, BUSDRV, BUSPRL) su maknuti iz izbora
         // dodjele prava — bus je odvojen projekt, a i control-service ovdje vozi
         // TRAVELO_MODULES=BOAT pa se ti moduli ionako ne prikazuju na naslovnici.

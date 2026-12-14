@@ -22,9 +22,15 @@ export const fetchSailingsThunk = createAsyncThunk(
     "sailing/fetchSailings",
     async ({ line_uuid, departure_date }, { rejectWithValue }) => {
         try {
-            const resp = await api.get("/portal/sailing/sailings", { params: { line_uuid, departure_date } });
+            // kontekst=kapetan: posada vidi samo plovidbe iz svog plana. Isti popis
+            // koriste Dispečer i Provjera stanja — njima se ne filtrira.
+            const resp = await api.get("/portal/sailing/sailings", { params: { line_uuid, departure_date, kontekst: "kapetan" } });
             const payload = unwrapBff(resp);
-            return Array.isArray(payload) ? payload : payload?.sailings || [];
+            // samo_plan / bez_plana: posada vidi samo plovidbe iz svog plana
+            // plovidbe (Planiranje plovidbe) — vidi web_portal voyagePlanHandlers.
+            return Array.isArray(payload)
+                ? { sailings: payload }
+                : { sailings: payload?.sailings || [], samo_plan: !!payload?.samo_plan, bez_plana: !!payload?.bez_plana };
         } catch (err) { return rejectWithValue(err.response?.data || { message: err.message }); }
     }
 );
@@ -133,7 +139,11 @@ const sailingSlice = createSlice({
     extraReducers: (builder) => {
         builder
             .addCase(fetchSailingLinesThunk.fulfilled, (s, a) => { s.lines = a.payload || []; })
-            .addCase(fetchSailingsThunk.fulfilled, (s, a) => { s.sailings = a.payload || []; })
+            .addCase(fetchSailingsThunk.fulfilled, (s, a) => {
+                s.sailings = a.payload?.sailings || [];
+                s.samoPlan = !!a.payload?.samo_plan;
+                s.bezPlana = !!a.payload?.bez_plana;
+            })
             .addCase(fetchSailingsThunk.rejected, (s, a) => { s.error = a.payload?.message || "Greška"; })
             .addCase(fetchSailingDetailsThunk.fulfilled, (s, a) => { s.selected = a.payload; })
             .addCase(fetchCapacityCategoriesThunk.fulfilled, (s, a) => { s.categories = a.payload || []; });

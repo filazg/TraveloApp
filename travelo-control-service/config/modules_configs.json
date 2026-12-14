@@ -768,6 +768,52 @@
       ]
     },
     {
+      "key": "BOAT_PLAN",
+      "acr": "PLAN",
+      "kind": "transport",
+      "always_on": true,
+      "requires": [
+        "BOAT"
+      ],
+      "order": 14,
+      "title": {
+        "hr": "Planiranje plovidbe",
+        "en": "Voyage planning"
+      },
+      "subtitle": {
+        "hr": "Kapetan, posada i brod",
+        "en": "Captain, crew and boat"
+      },
+      "icon": "EventNote",
+      "color": "#175BD0",
+      "iconColor": "white",
+      "path": "/voyage_plans",
+      "services": [],
+      "groups": [
+        {
+          "label": {
+            "hr": "Planiranje plovidbe",
+            "en": "Voyage planning"
+          },
+          "icon": "EventNote",
+          "items": [
+            {
+              "label": {
+                "hr": "Planovi plovidbe",
+                "en": "Voyage plans"
+              },
+              "subtitle": {
+                "hr": "Kapetan, posada i brod u razdoblju",
+                "en": "Captain, crew and boat per period"
+              },
+              "path": "/voyage_plans",
+              "icon": "EventNote"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "key": "STANJE",
       "acr": "STAN",
       "kind": "transport",

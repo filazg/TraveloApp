@@ -19,6 +19,7 @@ const MODUL_PO_PUTANJI = {
     sales: "SALE",
     dispatcher: "DISP",
     sailing: "KAPETAN",
+    voyage_plans: "PLAN",
     provjera_stanja: "STAN",
     downloads: "DOWN",
     kontrola: "KONT",

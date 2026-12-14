@@ -47,6 +47,7 @@ import RegionsPage from './features/boat/pages/regions/RegionsPage';
 import SalesPage from './features/sales/SalesPage';
 import DispatcherPage from './features/dispatcher/DispatcherPage';
 import SailingPage from './features/sailing/SailingPage';
+import VoyagePlansPage from './features/voyage_plans/VoyagePlansPage';
 import DownloadsPage from './features/downloads/DownloadsPage';
 import DeskUpdaterPage from './features/desk_updater/DeskUpdaterPage';
 import AdminPage from './features/admin/AdminPage';
@@ -128,6 +129,7 @@ function App() {
                 <Route path='sales' element={<SalesPage/>}></Route>
                 <Route path='dispatcher' element={<DispatcherPage/>}></Route>
                 <Route path='sailing' element={<SailingPage/>}></Route>
+                <Route path='voyage_plans' element={<VoyagePlansPage/>}></Route>
                 <Route path='dispatcher/notices' element={<WebNoticesPage source="DISP"/>}></Route>
                 <Route path='sailing/notices' element={<WebNoticesPage source="KAPETAN"/>}></Route>
                 <Route path='downloads' element={<DownloadsPage/>}></Route>
