@@ -425,7 +425,28 @@ const changeBoatController = async (req, res) => {
     }
 };
 
+// POST /routes/lookup { uuids } — kojem polasku pripada svaka ruta
+// (timetable_uuid + sequence + datum). Izvještaj plovidbi time od ruta s
+// kartama dobiva polaske za koje treba računati analitiku.
+const lookupRoutesController = async (req, res) => {
+    const { RoutesModel } = req.app.locals.models;
+    try {
+        const body = (req.body && typeof req.body.body === "object" && req.body.body !== null) ? req.body.body : (req.body || {});
+        const uuids = (Array.isArray(body.uuids) ? body.uuids : []).filter(Boolean);
+        if (!uuids.length) return res.status(200).json({ status: 200, data: { routes: [] } });
+        const rute = await RoutesModel.findAll({
+            where: { uuid: { [Op.in]: uuids } },
+            attributes: ["uuid", "timetable_uuid", "sequence", "departure_date"],
+        });
+        res.status(200).json({ status: 200, data: { routes: rute.map((r) => r.toJSON()) } });
+    } catch (error) {
+        console.log("lookupRoutesController error:", error?.message || error);
+        res.status(500).json({ status: 500, data: { message: error.message } });
+    }
+};
+
 module.exports = {
+    lookupRoutesController,
     getSailingsController,
     getSailingDetailsController,
     startSailingController,

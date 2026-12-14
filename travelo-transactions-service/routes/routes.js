@@ -32,6 +32,7 @@ const { harborTaxPdfController } = require('../controllers/dataControllers/harbo
 const { finalizeTerminalSaleController } = require('../controllers/dataControllers/finalizeTerminalSaleController');
 const { cancelSailingController, restoreSailingController, rescheduleSailingController, sendSailingMessageController } = require('../controllers/dataControllers/dispatcherController');
 const { transferTicketsController } = require('../controllers/dataControllers/ticketTransferControllers');
+const { ticketRoutesPeriodController } = require('../controllers/dataControllers/ticketRoutesPeriodController');
 const { emailInvoiceTicketsController } = require('../controllers/dataControllers/emailInvoiceTicketsController');
 const { emailOrderTicketsController } = require('../controllers/dataControllers/emailOrderTicketsController');
 const { managementReportController } = require('../controllers/dataControllers/managementReportController');
@@ -280,6 +281,11 @@ router
 router
     .route('/reschedule_sailing')
     .post(rescheduleSailingController)
+
+// Rute s kartama/validacijama u razdoblju — za izvještaj plovidbi (Financije).
+router
+    .route('/ticket_routes_period')
+    .get(ticketRoutesPeriodController)
 
 router
     .route('/transfer_tickets')

@@ -8,7 +8,7 @@ const { getTicketsTypesDataController, addTicketTypeDataController, updateTicket
 const { getTimetableDataController, getTimetableDetailsController, addTimetableDataController } = require('../controllers/dataControllers/timetablesControllers');
 const { getSalesRoutesController, getAllSalesRoutesController, cancelSalesRoutesBatchController, rescheduleSalesRoutesBatchController } = require('../controllers/dataControllers/salesRoutesController');
 const { getDeparturesController, getDepartureByUuidController, getRoutesByDepartureController, getRouteByUuidController } = require('../controllers/dataControllers/departuresControllers');
-const { getSailingsController, getSailingDetailsController, startSailingController, updateLegStatusController, cancelHarborArrivalController, changeBoatController } = require('../controllers/dataControllers/sailingControllers');
+const { lookupRoutesController, getSailingsController, getSailingDetailsController, startSailingController, updateLegStatusController, cancelHarborArrivalController, changeBoatController } = require('../controllers/dataControllers/sailingControllers');
 const { listTicketTemplatesController, getTicketTemplateController, upsertTicketTemplateController } = require('../controllers/dataControllers/ticketTemplatesControllers');
 const { getSeopSettingsController, getSeopSettingsInternalController, updateSeopSettingsController, setSeopCertController, setSeopProtokolController } = require('../controllers/dataControllers/seopSettingsControllers');
 const { getSeopRightDiscountsController, updateSeopRightDiscountsController } = require('../controllers/dataControllers/seopRightDiscountsControllers');
@@ -141,6 +141,10 @@ router
 router
     .route('/departures/:uuid/routes')
     .get(getRoutesByDepartureController)
+
+router
+    .route('/routes/lookup')
+    .post(lookupRoutesController)
 
 router
     .route('/routes/:uuid')
