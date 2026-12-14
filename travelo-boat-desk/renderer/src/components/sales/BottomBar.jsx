@@ -295,6 +295,7 @@ export default function BottomBar() {
             ? `${razlog} Kartična transakcija JE provedena — provjerite terminal.`
             : razlog,
           severity:'error',
+          persist: !!paymentResponse?.transactionFlag,
         }}))
         await dispatch(setStateData({path:'status', value:'ready'}))
         return

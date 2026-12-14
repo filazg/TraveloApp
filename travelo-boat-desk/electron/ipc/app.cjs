@@ -279,7 +279,8 @@ function registerAppIpc() {
       if (data && data.ok === false) return data;
       return ok(data);
     } catch (e) {
-      return fail("Failed to load initial data", e?.stack || String(e));
+      console.error("cancelInvoiceIPC:", e);
+      return fail(e?.message || "Storno nije uspio", e?.stack || String(e));
     }
   });
   ipcMain.handle("app:cancelTicketIPC", async (_event, in_data) => {
@@ -290,7 +291,8 @@ function registerAppIpc() {
       if (data && data.ok === false) return data;
       return ok(data);
     } catch (e) {
-      return fail("Failed to load initial data", e?.stack || String(e));
+      console.error("cancelTicketIPC:", e);
+      return fail(e?.message || "Storno karte nije uspio", e?.stack || String(e));
     }
   });
   // Karta prodana na drugom prodajnom mjestu: prvo traženje po oznaci, pa

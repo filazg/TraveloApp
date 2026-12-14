@@ -1,4 +1,5 @@
 import { ocijeniPosOdgovor } from "../../services/posOdgovor";
+import { kljucRacuna, nadjiPovrat, obrisiPovrat, opisPovrata, porukaNespremljenogStorna, zapamtiPovrat } from "../../services/izvrseniPovrati";
 import { Box, Fab } from "@mui/material";
 
 import PrintIcon from '@mui/icons-material/Print';
@@ -75,6 +76,13 @@ export default function InvoicesActions ({ params, rowId}) {
             return
         }
         console.log('InVOICE DATA',params.row)
+        // Povrat na karticu je već izvršen, a storno račun nije spremljen —
+        // dovršava se storno bez nove kartične transakcije i bez provjere roka.
+        const zapamceni = nadjiPovrat(kljucRacuna(params.row.invoice_uuid))
+        if (zapamceni) {
+            await dovrsiStornoNakonPovrata(zapamceni)
+            return
+        }
         // Rok s obzirom na polazak provjerava se prije svega — prije odabira
         // postotka i prije kartičnog povrata, koji se ne da poništiti.
         const rok = (await window.api.app.checkStornoRokIPC({ invoice_uuid: params.row.invoice_uuid, user: appData.logedUser }))?.data
@@ -118,6 +126,8 @@ export default function InvoicesActions ({ params, rowId}) {
         let severity = 'success'
         let paymentResponse = {};
         let paymentMethod = {}
+        let izvrseniPovrat = null
+        let trajna = false
         const pay= true
         await dispatch(setStateData({path:'status', value:'loading'}))
         await dispatch(setStateData({path:'loadingText', value:'Priprema podataka...'}))
@@ -157,6 +167,9 @@ export default function InvoicesActions ({ params, rowId}) {
                     message = "Račun je uspiješno storniran";
                     severity = 'success'
                     paymentResponse = ocjena.data;
+                    // Novac je vraćen — zapis ostaje dok storno račun ne bude spremljen.
+                    izvrseniPovrat = { stornoPct, iznos: iznosPovrata, sredstvo: odabranoSredstvo, paymentData: ocjena.data };
+                    zapamtiPovrat([kljucRacuna(params.row.invoice_uuid)], izvrseniPovrat);
                 } else {
                     message = ocjena.message;
                     severity = 'error'
@@ -172,12 +185,22 @@ export default function InvoicesActions ({ params, rowId}) {
                     paymentData: paymentResponse,
                     stornoPct,
                 };
-                const res = await window.api.app.cancelInvoiceIPC(dataToSend);
+                let res;
+                try {
+                    res = await window.api.app.cancelInvoiceIPC(dataToSend);
+                } catch (e) {
+                    res = { ok: false, error: { message: e?.message || String(e) } };
+                }
                 if (res && res.ok === false) {
                     message = res.error?.message || 'Storno nije uspio';
                     severity = 'error';
                     console.error('[storno racuna] neuspjeh:', res.error);
+                    if (izvrseniPovrat) {
+                        message = porukaNespremljenogStorna(izvrseniPovrat, res.error?.message);
+                        trajna = true;
+                    }
                 } else {
+                    if (izvrseniPovrat) obrisiPovrat([kljucRacuna(params.row.invoice_uuid)]);
                     if (!message) message = 'Račun je uspješno storniran';
                     if (res?.data?.printed === false) {
                         message = 'Pisač nije spojen — račun je storniran, ali storno račun nije ispisan. Ispišite kopiju iz popisa računa.';
@@ -192,8 +215,52 @@ export default function InvoicesActions ({ params, rowId}) {
         console.log('GET INVOICES ', getInvoiceData)
         await dispatch(setStateData({path:'workingData/invoices', value: getInvoiceData.data.invoices }))
         await dispatch(setStateData({path:'status', value:'ready'}))
-        await dispatch(setStateData({path:'alertData', value:{message:message,severity:severity}})) 
+        await dispatch(setStateData({path:'alertData', value:{message:message,severity:severity, persist: trajna}})) 
     }  
+
+    // Ponovljeni storno nakon izvršenog kartičnog povrata: isti postotak,
+    // sredstvo i podaci transakcije kao pri povratu, bez poziva terminalu.
+    const dovrsiStornoNakonPovrata = async (zapis) => {
+        const kljuc = kljucRacuna(params.row.invoice_uuid)
+        if (nijeZaStorno) {
+            // Storno je u međuvremenu ipak spremljen — zapis više ne treba.
+            obrisiPovrat([kljuc])
+            await dispatch(setStateData({path:'alertData', value:{ message:'Storno ovog računa je već spremljen.', severity:'info' }}))
+            return
+        }
+        await dispatch(setStateData({path:'status', value:'loading'}))
+        await dispatch(setStateData({path:'loadingText', value:`Dovršavanje storna — povrat na karticu već je izvršen (${opisPovrata(zapis)})...`}))
+        let message, severity = 'success', persist = false
+        let res
+        try {
+            res = await window.api.app.cancelInvoiceIPC({
+                invoice: params.row,
+                user: appData.logedUser,
+                payment: zapis.sredstvo,
+                paymentData: zapis.paymentData,
+                stornoPct: zapis.stornoPct,
+            })
+        } catch (e) {
+            res = { ok: false, error: { message: e?.message || String(e) } }
+        }
+        if (res && res.ok === false) {
+            console.error('[storno racuna nakon povrata] neuspjeh:', res.error)
+            message = porukaNespremljenogStorna(zapis, res.error?.message)
+            severity = 'error'
+            persist = true
+        } else {
+            obrisiPovrat([kljuc])
+            message = `Storno je dovršen (povrat na karticu bio je izvršen ranije: ${opisPovrata(zapis)}).`
+            if (res?.data?.printed === false) {
+                message += ' Pisač nije spojen — ispišite kopiju storno računa iz popisa računa.'
+                severity = 'warning'
+            }
+        }
+        const getInvoiceData = await window.api.app.getInvoicesIPC()
+        await dispatch(setStateData({path:'workingData/invoices', value: getInvoiceData.data.invoices }))
+        await dispatch(setStateData({path:'status', value:'ready'}))
+        await dispatch(setStateData({path:'alertData', value:{ message, severity, persist }}))
+    }
     
 
     return(

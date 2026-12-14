@@ -1,4 +1,5 @@
 import { ocijeniPosOdgovor } from "../../services/posOdgovor";
+import { kljucKarte, nadjiPovrat, obrisiPovrat, opisPovrata, porukaNespremljenogStorna, zapamtiPovrat } from "../../services/izvrseniPovrati";
 import { Box, Fab } from "@mui/material";
 
 import PrintIcon from '@mui/icons-material/Print';
@@ -65,6 +66,18 @@ export default function TicketsActions ({ params, rowId}) {
     const handleCancelTicket = async()=>{
         const poruka = (message) => dispatch(setStateData({path:'alertData', value:{ message, severity:'error' }}))
         if (!otvorenaSmjena(appData)) { await poruka(PORUKA_BEZ_SMJENE); return }
+        // Povrat na karticu je već izvršen, a storno nije spremljen — dovršava
+        // se storno istih karata bez nove kartične transakcije i bez provjera roka.
+        const zapamceni = nadjiPovrat(kljucKarte(params.row.ticket_uuid))
+        if (zapamceni) {
+            if (params.row.ticket_status === 'CANCELED') {
+                obrisiPovrat(zapamceni.kljucevi || [kljucKarte(params.row.ticket_uuid)])
+                await dispatch(setStateData({path:'alertData', value:{ message:'Storno ove karte je već spremljen.', severity:'info' }}))
+                return
+            }
+            await dovrsiStornoNakonPovrata(zapamceni)
+            return
+        }
         if (params.row.ticket_status === 'CANCELED') { await poruka('Karta je već stornirana'); return }
         const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
         const racun = invoiceData?.data?.invoice || {}
@@ -144,6 +157,10 @@ export default function TicketsActions ({ params, rowId}) {
         let severity = 'success'
         let paymentResponse = {};
         let paymentMethod = odabranoSredstvo
+        let izvrseniPovrat = null
+        let trajna = false
+        const stornoTickets = odabrane.map((k) => k.raw || params.row)
+        const kljucevi = stornoTickets.map((t) => kljucKarte(t.ticket_uuid))
 
         if (placenoKarticom && jeKartica(odabranoSredstvo)) {
             await dispatch(setStateData({path:'loadingText', value:'Kartični povrat...'}))
@@ -163,6 +180,9 @@ export default function TicketsActions ({ params, rowId}) {
             if (ocjena.ok) {
                 message = "Karta je uspješno stornirana";
                 paymentResponse = ocjena.data;
+                // Novac je vraćen — zapis ostaje dok storno ne bude spremljen.
+                izvrseniPovrat = { stornoPct, iznos: iznosPovrata, sredstvo: odabranoSredstvo, paymentData: ocjena.data, tickets: stornoTickets, kljucevi };
+                zapamtiPovrat(kljucevi, izvrseniPovrat);
             } else {
                 message = ocjena.message;
                 severity = 'error'
@@ -172,19 +192,29 @@ export default function TicketsActions ({ params, rowId}) {
         if(isOk){
             const dataToSend = {
                 ticket: params.row,
-                tickets: odabrane.map((k) => k.raw || params.row),
+                tickets: stornoTickets,
                 user: appData.logedUser,
                 payment: paymentMethod,
                 paymentData: paymentResponse,
                 stornoPct,
             };
             console.log(dataToSend)
-            const res = await window.api.app.cancelTicketIPC(dataToSend);
+            let res;
+            try {
+                res = await window.api.app.cancelTicketIPC(dataToSend);
+            } catch (e) {
+                res = { ok: false, error: { message: e?.message || String(e) } };
+            }
             if (res && res.ok === false) {
                 message = res.error?.message || 'Storno karte nije uspio';
                 severity = 'error';
                 console.error('[storno karte] neuspjeh:', res.error);
+                if (izvrseniPovrat) {
+                    message = porukaNespremljenogStorna(izvrseniPovrat, res.error?.message, 'storno karte');
+                    trajna = true;
+                }
             } else {
+                if (izvrseniPovrat) obrisiPovrat(kljucevi);
                 if (!message) message = 'Karta je uspješno stornirana';
                 if (res?.data?.printed === false) {
                     message = 'Pisač nije spojen — karta je stornirana, ali storno račun nije ispisan. Ispišite kopiju iz popisa računa.';
@@ -196,7 +226,46 @@ export default function TicketsActions ({ params, rowId}) {
         const ticketsData = await window.api.app.getTicketsIPC()
         console.log(ticketsData)
         await dispatch(setStateData({path:'workingData/tickets', value: ticketsData.data.tickets }))
-        await dispatch(setStateData({path:'alertData', value:{message:message,severity:severity}})) 
+        await dispatch(setStateData({path:'alertData', value:{message:message,severity:severity, persist: trajna}})) 
+        await dispatch(setStateData({path:'status', value:'ready'}))
+    }
+
+    // Ponovljeni storno nakon izvršenog kartičnog povrata: iste karte, postotak,
+    // sredstvo i podaci transakcije kao pri povratu, bez poziva terminalu.
+    const dovrsiStornoNakonPovrata = async (zapis) => {
+        const kljucevi = zapis.kljucevi || [kljucKarte(params.row.ticket_uuid)]
+        await dispatch(setStateData({path:'status', value:'loading'}))
+        await dispatch(setStateData({path:'loadingText', value:`Dovršavanje storna — povrat na karticu već je izvršen (${opisPovrata(zapis)})...`}))
+        let message, severity = 'success', persist = false
+        let res
+        try {
+            res = await window.api.app.cancelTicketIPC({
+                ticket: params.row,
+                tickets: zapis.tickets?.length ? zapis.tickets : [params.row],
+                user: appData.logedUser,
+                payment: zapis.sredstvo,
+                paymentData: zapis.paymentData,
+                stornoPct: zapis.stornoPct,
+            })
+        } catch (e) {
+            res = { ok: false, error: { message: e?.message || String(e) } }
+        }
+        if (res && res.ok === false) {
+            console.error('[storno karte nakon povrata] neuspjeh:', res.error)
+            message = porukaNespremljenogStorna(zapis, res.error?.message, 'storno karte')
+            severity = 'error'
+            persist = true
+        } else {
+            obrisiPovrat(kljucevi)
+            message = `Storno je dovršen (povrat na karticu bio je izvršen ranije: ${opisPovrata(zapis)}).`
+            if (res?.data?.printed === false) {
+                message += ' Pisač nije spojen — ispišite kopiju storno računa iz popisa računa.'
+                severity = 'warning'
+            }
+        }
+        const ticketsData = await window.api.app.getTicketsIPC()
+        await dispatch(setStateData({path:'workingData/tickets', value: ticketsData.data.tickets }))
+        await dispatch(setStateData({path:'alertData', value:{ message, severity, persist }}))
         await dispatch(setStateData({path:'status', value:'ready'}))
     }
 
