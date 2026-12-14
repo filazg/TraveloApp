@@ -9,6 +9,7 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import PercentIcon from "@mui/icons-material/Percent";
 import HowToRegIcon from "@mui/icons-material/HowToReg";
+import DirectionsBoatIcon from "@mui/icons-material/DirectionsBoat";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -87,6 +88,7 @@ const CARDS = [
     { label: "Pregled karata", subtitle: "Sve prodane karte", icon: ConfirmationNumberIcon, path: "/finance/tickets", enabled: true },
     // Skriveno (za sada ne treba) — stranica i ruta ostaju, vraća se brisanjem `hidden`.
     { label: "Pregled validiranih karata", subtitle: "Iskorištene karte po danu ili razdoblju", icon: HowToRegIcon, path: "/finance/validated_tickets", enabled: true, hidden: true },
+    { label: "Izvještaj plovidbi", subtitle: "Po polasku, luci i vrsti karte", icon: DirectionsBoatIcon, path: "/finance/sailing_report", enabled: true },
     { label: "Lučke uprave", subtitle: "Izvještaj naplata luka", icon: AnchorIcon, path: "/finance/harbor_tax_report", enabled: true },
     { label: "Smjene", subtitle: "Zaključci smjena", icon: AccessTimeIcon, path: "/finance/shifts", enabled: true },
     { label: "Konta", subtitle: "Šifarnik i mapiranja", icon: AccountTreeIcon, path: "/finance/accounts", enabled: true },
