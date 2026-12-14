@@ -1,19 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
-import { Alert, Box, Button, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import XLSX from "xlsx-js-style";
+import {
+    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack,
+    Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+} from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import { DataGrid } from "@mui/x-data-grid";
 import { resolveBackendUrl } from "../../../../helpers/backendUrl";
 import { setAuthData } from "../../../auth/authSlice";
 import { boatSliceData, getBoatThunk } from "../../../boat/boatSlice";
 import PageTitle from "../../../../helpers/PageTitle";
 import VisinaTablice from "../../../../helpers/VisinaTablice";
+import { buildIzvjestajPlovidbiWorkbook, izvjestajPlovidbiFileName } from "./izvjestajPlovidbiExcel";
 
-// Izvještaj plovidbi — iste brojke kao kartice i Excel Kapetan modula, ali za
-// razdoblje i brod: redak po plovidbi × luci × kategoriji × vrsti karte.
-// Stupac koji u luci nema smisla (npr. Očekivano u zadnjoj luci) je prazan,
-// kao i u Kapetan modulu.
+// Izvještaj plovidbi — red po polasku (i bez putnika) u odabranom razdoblju.
+// Klik na polazak otvara analitiku kao u Kapetan modulu: po luci, kategoriji i
+// vrsti karte. Excel izvoz obuhvaća cijelo razdoblje.
 
 const api = axios.create({
     baseURL: resolveBackendUrl("/app"),
@@ -30,18 +35,72 @@ const hr = (iso) => {
     return m ? `${m[3]}.${m[2]}.${m[1]}.` : "";
 };
 
-// Brojčani stupac: prazan kad u toj luci nema smisla (kao u Kapetan modulu).
-const broj = (field, headerName, { samoAkoNijeZadnja = false, samoAkoNijePrva = false, width = 110 } = {}) => ({
-    field,
-    headerName,
-    type: "number",
-    width,
-    valueGetter: (_v, r) => {
-        if (samoAkoNijeZadnja && r.zadnja_luka) return null;
-        if (samoAkoNijePrva && r.prva_luka) return null;
-        return r[field];
-    },
-});
+const BROJ_STUPCI = [
+    { key: "ocekivano", label: "Očekivano", boja: "success.main", samoNeZadnja: true },
+    { key: "validirano", label: "Validirano", boja: "primary.main", samoNeZadnja: true },
+    { key: "s_drugih", label: "S drugih polazaka", boja: "warning.main", samoNeZadnja: true },
+    { key: "drugdje", label: "Validirano na drugom polasku", boja: "warning.main", samoNeZadnja: true },
+    { key: "iskrcava", label: "Iskrcava se", boja: "error.main", samoNePrva: true },
+    { key: "na_brodu", label: "Na brodu", samoNeZadnja: true },
+    { key: "kapacitet", label: "Kapacitet", samoNeZadnja: true },
+];
+
+// Analitika jednog polaska — po luci, kategoriji i vrsti karte (kao Kapetan).
+function AnalitikaPolaska({ polazak }) {
+    if (!polazak?.ima_karata || !(polazak.luke || []).length) {
+        return <Typography color="text.secondary">Na ovom polasku nema karata ni validacija.</Typography>;
+    }
+    return (
+        <Stack spacing={2}>
+            {polazak.luke.map((l) => {
+                const stupci = BROJ_STUPCI.filter((c) => !(c.samoNeZadnja && l.zadnja) && !(c.samoNePrva && l.prva));
+                return (
+                    <Paper key={l.harbor_id} variant="outlined" sx={{ p: 1.5, borderLeft: 4, borderLeftColor: l.prva ? "success.main" : l.zadnja ? "primary.main" : "grey.400" }}>
+                        <Typography fontWeight={800} sx={{ mb: 1 }}>
+                            {l.rb}. {l.naziv} {l.prva ? "· polazište" : l.zadnja ? "· odredište" : ""}
+                        </Typography>
+                        {!(l.kategorije || []).length ? (
+                            <Typography fontSize={13} color="text.secondary">Nema karata u ovoj luci.</Typography>
+                        ) : (
+                            <Table size="small" sx={{ "& td, & th": { whiteSpace: "nowrap", py: 0.5 } }}>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell sx={{ fontWeight: 700 }}>Kategorija / vrsta karte</TableCell>
+                                        {stupci.map((c) => <TableCell key={c.key} align="right" sx={{ fontWeight: 700, color: c.boja }}>{c.label}</TableCell>)}
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {l.kategorije.map((k) => (
+                                        <Fragment key={k.kod}>
+                                            <TableRow sx={{ bgcolor: "action.hover" }}>
+                                                <TableCell sx={{ fontWeight: 700 }}>{k.naziv}</TableCell>
+                                                {stupci.map((c) => (
+                                                    <TableCell key={c.key} align="right" sx={{ fontWeight: 700 }}>
+                                                        {k[c.key] ?? "—"}
+                                                    </TableCell>
+                                                ))}
+                                            </TableRow>
+                                            {(k.vrste || []).map((v) => (
+                                                <TableRow key={`${k.kod}-${v.naziv}`}>
+                                                    <TableCell sx={{ pl: 4, color: "text.secondary" }}>{v.naziv}</TableCell>
+                                                    {stupci.map((c) => (
+                                                        <TableCell key={c.key} align="right" sx={{ color: v[c.key] ? "text.primary" : "text.disabled" }}>
+                                                            {c.key === "kapacitet" ? "" : (v[c.key] || 0)}
+                                                        </TableCell>
+                                                    ))}
+                                                </TableRow>
+                                            ))}
+                                        </Fragment>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </Paper>
+                );
+            })}
+        </Stack>
+    );
+}
 
 export default function SailingReportPage() {
     const dispatch = useDispatch();
@@ -51,8 +110,9 @@ export default function SailingReportPage() {
     const [od, setOd] = useState(danas());
     const [doD, setDoD] = useState(danas());
     const [brod, setBrod] = useState("");
-    const [redci, setRedci] = useState([]);
-    const [sazetak, setSazetak] = useState(null);
+    const [polasci, setPolasci] = useState([]);
+    const [ucitano, setUcitano] = useState(null); // { od, doD, brod } zadnjeg izvještaja
+    const [odabran, setOdabran] = useState(null);
     const [greska, setGreska] = useState("");
 
     useEffect(() => {
@@ -68,43 +128,47 @@ export default function SailingReportPage() {
             const r = await api.get("/portal/transactions/sailing_report", {
                 params: { date_from: od, date_to: doD, boat_uuid: brod || undefined },
             });
-            const d = podaci(r);
-            setRedci(d.rows || []);
-            setSazetak({ plovidbi: d.sailings || 0, dana: d.days || 0 });
+            setPolasci(podaci(r).polasci || []);
+            setUcitano({ od, doD, brod });
         } catch (e) {
             setGreska(poruka(e));
-            setRedci([]);
-            setSazetak(null);
+            setPolasci([]);
+            setUcitano(null);
         }
         await dispatch(setAuthData({ path: "loading", value: false }));
     };
 
+    const izvoz = () => {
+        if (!ucitano) return;
+        const knjiga = buildIzvjestajPlovidbiWorkbook(polasci, {
+            od: ucitano.od,
+            doD: ucitano.doD,
+            brodNaziv: brodovi.find((b) => b.uuid === ucitano.brod)?.name || "",
+        });
+        XLSX.writeFile(knjiga, izvjestajPlovidbiFileName(ucitano.od, ucitano.doD));
+    };
+
+    const redci = useMemo(() => polasci.map((p) => ({ ...p, id: p.uuid, ...p.ukupno })), [polasci]);
+    const zbroj = useMemo(() => {
+        const z = { ocekivano: 0, validirano: 0, iskrcava: 0, sKartama: 0 };
+        for (const p of polasci) {
+            z.ocekivano += p.ukupno?.ocekivano || 0;
+            z.validirano += p.ukupno?.validirano || 0;
+            z.iskrcava += p.ukupno?.iskrcava || 0;
+            if (p.ima_karata) z.sKartama += 1;
+        }
+        return z;
+    }, [polasci]);
+
     const columns = useMemo(() => [
         { field: "datum", headerName: "Datum", width: 110, valueFormatter: (v) => hr(v) },
         { field: "polazak", headerName: "Polazak", width: 90 },
-        { field: "linija", headerName: "Linija", width: 240 },
+        { field: "linija", headerName: "Linija", width: 250 },
+        { field: "relacija", headerName: "Relacija", width: 200 },
         { field: "brod", headerName: "Brod", width: 150 },
-        { field: "luka", headerName: "Luka", width: 130 },
-        { field: "kategorija", headerName: "Kategorija", width: 160 },
-        { field: "vrsta", headerName: "Vrsta karte", width: 200 },
-        broj("ocekivano", "Očekivano", { samoAkoNijeZadnja: true }),
-        broj("validirano", "Validirano", { samoAkoNijeZadnja: true }),
-        broj("s_drugih", "S drugih polazaka", { samoAkoNijeZadnja: true, width: 140 }),
-        broj("drugdje", "Validirano na drugom polasku", { samoAkoNijeZadnja: true, width: 200 }),
-        broj("iskrcava", "Iskrcava se", { samoAkoNijePrva: true }),
-        broj("na_brodu", "Na brodu", { samoAkoNijeZadnja: true }),
-        broj("kapacitet", "Kapacitet", { samoAkoNijeZadnja: true }),
+        ...BROJ_STUPCI.filter((c) => !["na_brodu", "kapacitet"].includes(c.key))
+            .map((c) => ({ field: c.key, headerName: c.label, type: "number", width: c.key === "drugdje" ? 200 : 120 })),
     ], []);
-
-    // Zbrojevi po luci ukrcaja (bez zadnje luke) i iskrcaja — za brzi pregled.
-    const zbroj = useMemo(() => {
-        const z = { ocekivano: 0, validirano: 0, iskrcava: 0 };
-        for (const r of redci) {
-            if (!r.zadnja_luka) { z.ocekivano += r.ocekivano; z.validirano += r.validirano; }
-            if (!r.prva_luka) z.iskrcava += r.iskrcava;
-        }
-        return z;
-    }, [redci]);
 
     return (
         <Box sx={{ mt: 2, ml: 2, width: "98%", overflowX: "auto" }}>
@@ -124,18 +188,22 @@ export default function SailingReportPage() {
                     <Button variant="contained" startIcon={<SearchIcon />} onClick={trazi} disabled={!od || !doD || doD < od}>
                         Prikaži
                     </Button>
+                    <Button variant="outlined" startIcon={<FileDownloadIcon />} onClick={izvoz} disabled={!ucitano || !polasci.length}>
+                        Excel
+                    </Button>
                     <Typography variant="caption" color="text.secondary">Najviše 31 dan.</Typography>
                 </Stack>
             </Paper>
 
             {greska ? <Alert severity="error" sx={{ mb: 2 }}>{greska}</Alert> : null}
 
-            {sazetak ? (
+            {ucitano ? (
                 <Stack direction="row" spacing={3} sx={{ mb: 1 }}>
-                    <Typography variant="body2">Plovidbi: <b>{sazetak.plovidbi}</b></Typography>
+                    <Typography variant="body2">Polazaka: <b>{polasci.length}</b> (s kartama {zbroj.sKartama})</Typography>
                     <Typography variant="body2">Očekivano (ukrcaj): <b>{zbroj.ocekivano}</b></Typography>
                     <Typography variant="body2">Validirano: <b>{zbroj.validirano}</b></Typography>
                     <Typography variant="body2">Iskrcaj: <b>{zbroj.iskrcava}</b></Typography>
+                    <Typography variant="body2" color="text.secondary">Klik na polazak — analitika po luci i vrsti karte.</Typography>
                 </Stack>
             ) : null}
 
@@ -143,12 +211,33 @@ export default function SailingReportPage() {
                 <DataGrid
                     rows={redci}
                     columns={columns}
-                    getRowId={(r) => r.id}
                     density="compact"
+                    onRowClick={(p) => setOdabran(p.row)}
                     disableRowSelectionOnClick
-                    localeText={{ noRowsLabel: sazetak ? "Nema plovidbi s kartama u odabranom razdoblju" : "Odaberite razdoblje i kliknite Prikaži" }}
+                    getRowClassName={(p) => (p.row.ima_karata ? "" : "bez-karata")}
+                    sx={{ "& .bez-karata": { color: "text.disabled" }, "& .MuiDataGrid-row": { cursor: "pointer" } }}
+                    localeText={{ noRowsLabel: ucitano ? "Nema polazaka u odabranom razdoblju" : "Odaberite razdoblje i kliknite Prikaži" }}
                 />
             </VisinaTablice>
+
+            <Dialog open={!!odabran} onClose={() => setOdabran(null)} maxWidth="lg" fullWidth>
+                {odabran ? (
+                    <>
+                        <DialogTitle>
+                            {hr(odabran.datum)} {odabran.polazak} · {odabran.linija}
+                            <Typography color="text.secondary" fontSize={13}>
+                                {odabran.relacija} · {odabran.brod || "brod nije upisan"}
+                            </Typography>
+                        </DialogTitle>
+                        <DialogContent dividers>
+                            <AnalitikaPolaska polazak={odabran} />
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setOdabran(null)}>Zatvori</Button>
+                        </DialogActions>
+                    </>
+                ) : null}
+            </Dialog>
         </Box>
     );
 }
