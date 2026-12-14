@@ -116,6 +116,9 @@ export default function SailingReportPage() {
     const [greska, setGreska] = useState("");
 
     useEffect(() => {
+        // Kartica u Financijama pri kliku pali "Povezivanje na poslužitelj";
+        // gasi ga stranica kad se otvori.
+        dispatch(setAuthData({ path: "loading", value: false }));
         dispatch(getBoatThunk({ path: "boats" }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
