@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld("api", {
     getBuyersIPC: (params) => ipcRenderer.invoke("app:getBuyersIPC", params),
     getAddressbook: () => ipcRenderer.invoke("app:getAddressbook"),
     cardPaymentIPC: (data) => ipcRenderer.invoke("app:cardPaymentIPC",data),
+    cancelCardPaymentIPC: () => ipcRenderer.invoke("app:cancelCardPaymentIPC"),
+    onPosBusy: (callback) => {
+      const handler = (_event, busy) => callback(busy);
+      ipcRenderer.on("app:posBusy", handler);
+      return () => ipcRenderer.removeListener("app:posBusy", handler);
+    },
     getInvoiceIPC: (data) => ipcRenderer.invoke("app:getInvoiceIPC", data),
     getInvoicesIPC: () => ipcRenderer.invoke("app:getInvoicesIPC"),
     getInvoiceDetailsIPC: (data) => ipcRenderer.invoke("app:getInvoiceDetailsIPC",data),

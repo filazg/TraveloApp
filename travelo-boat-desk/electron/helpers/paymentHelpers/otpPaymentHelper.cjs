@@ -170,7 +170,6 @@ const ensurePort = async (portPath) => {
 
     // **Premještanje listenera odmah nakon kreiranja porta**
     port.on("data", (data) => {
-        console.log("Primljeni podaci:");
         for (const b of data) {
             if (!rxState.collecting && (b === ACK || b === NAK)) {
                 if (handleControlByteDuringWait(b)) continue;
@@ -194,11 +193,17 @@ const ensurePort = async (portPath) => {
                 const receivedLRC = b;
                 const dataBuf = Buffer.from(rxState.dataBuffer);
 
-                const lrcCalc = computeLRC(Buffer.concat([Buffer.from([STX]), dataBuf, Buffer.from([ETX])]));
-                if (lrcCalc === receivedLRC) port.write(Buffer.from([ACK]));
-                else port.write(Buffer.from([NAK]));
-
-                try { parsePosResponse(dataBuf); } catch (e) { console.error(e); }
+                // Terminal računa LRC bez STX-a (spec. primjer 12.3: ...03 3A);
+                // s uključenim STX-om svaka bi poruka dobila NAK i stizala ponovno.
+                const lrcCalc = computeLRC(Buffer.concat([dataBuf, Buffer.from([ETX])]));
+                if (lrcCalc === receivedLRC) {
+                    port.write(Buffer.from([ACK]));
+                    // Neispravan LRC dobije NAK pa ga terminal šalje ponovno;
+                    // obrađuje se samo ispravno primljena poruka.
+                    try { handleFrame(dataBuf); } catch (e) { console.error(e); }
+                } else {
+                    port.write(Buffer.from([NAK]));
+                }
 
                 rxState.collecting = false;
                 rxState.dataBuffer = [];
@@ -379,26 +384,112 @@ const otpPaymentHandler = async (data) => {
     const ok = await sendFrameAndWaitAck(frame);
     if (!ok) throw new Error("Nije dobiven ACK");
 
+    // Konačni odgovor stiže kroz handleFrame; usput terminal smije poslati
+    // Hold (20) i događaje, a desk Break (90) na koji dolazi 92.
     return new Promise((resolve, reject) => {
-        let localBuffer = [];
-        const timeout = setTimeout(() => { port.removeListener("data", onData); reject(new Error("Timeout")); }, 90000);
-
-        const onData = (chunk) => {
-            for (const b of chunk) {
-                if (b === STX) { localBuffer = []; continue; }
-                if (b === ETX) {
-                    clearTimeout(timeout);
-                    port.removeListener("data", onData);
-                    try { resolve(parsePosResponse(Buffer.from(localBuffer))); } catch (e) { reject(e); }
-                    continue;
-                }
-                localBuffer.push(b);
-            }
+        const tx = {
+            seq: seqToUse,
+            timeoutId: null,
+            done: (err, res) => {
+                clearTimeout(tx.timeoutId);
+                if (currentTx === tx) currentTx = null;
+                setPosBusy(false);
+                if (err) reject(err); else resolve(res);
+            },
+            armTimeout: (ms) => {
+                clearTimeout(tx.timeoutId);
+                tx.timeoutId = setTimeout(() => tx.done(new Error("Timeout")), ms);
+            },
         };
-
-        port.on("data", onData);
+        currentTx = tx;
+        tx.armTimeout(TX_TIMEOUT_MS);
+        setPosBusy(true);
     });
 };
 
+//
+// PRIJEM PORUKA S TERMINALA (ECR-POS v1.38): prva dva znaka su oznaka poruke.
+//
+const TX_TIMEOUT_MS = 90000;
+const HOLD_TIMEOUT_MS = 120000; // uz Hold blagajna čeka do 2 min (spec. 8.2)
+const BREAK_TIMEOUT_MS = 10000;
 
-module.exports = { otpPaymentHandler, closePosPort };
+let currentTx = null;      // transakcija koja čeka konačni odgovor
+let breakWaiter = null;    // Break koji čeka odgovor 92
+let posBusyListener = null;
+
+const setPosBusy = (busy) => {
+    try { posBusyListener && posBusyListener(busy); } catch (e) { console.error(e); }
+};
+const onPosBusyChange = (fn) => { posBusyListener = fn; };
+
+const handleFrame = (dataBuf) => {
+    const ascii = dataBuf.toString("ascii");
+    const id = ascii.slice(0, 2);
+    console.log("POS RX poruka", id, ascii.slice(0, 40).replace(/\x1c/g, "|"));
+
+    if (id === "10") {
+        const response = parsePosResponse(dataBuf);
+        if (currentTx) currentTx.done(null, response);
+        else console.warn("POS odgovor bez transakcije koja ga čeka:", ascii.slice(0, 36));
+        return;
+    }
+    if (id === "22") {
+        // Error: 22 + terminal(2) + source(2) + seq(4) + poruka
+        const poruka = ascii.slice(10).replace(/[\x1c\x00]/g, " ").trim();
+        console.warn("POS Error poruka:", ascii);
+        if (currentTx) currentTx.done(new Error(`Terminal javlja grešku${poruka ? ": " + poruka : ""}`));
+        return;
+    }
+    if (id === "20") {
+        console.log("POS Hold:", ascii.slice(10).trim());
+        if (currentTx) currentTx.armTimeout(HOLD_TIMEOUT_MS);
+        return;
+    }
+    if (id === "92") {
+        // 92 + terminal(2) + source(2) + seq(4) + status(3) + last error(12) + poruka
+        const status = ascii.slice(10, 13);
+        const lastError = ascii.slice(13, 25);
+        const poruka = ascii.slice(25).trim();
+        console.log("POS Break odgovor:", { status, lastError, poruka, raw: ascii });
+        if (breakWaiter) breakWaiter({ status, lastError, poruka });
+        return;
+    }
+    console.log("POS poruka", id, "(ignorirano):", ascii);
+};
+
+// Break Request (spec. 8.4, primjer 12.3): 90 + terminal + source + seq + tip + 00 + 00, bez FS.
+// Tip 01 = prekid transakcije; hoće li ga terminal prihvatiti ovisi o aplikaciji na terminalu.
+const cancelCardPaymentHandler = async () => {
+    if (!currentTx || !port || !port.isOpen) {
+        return { sent: false, message: "Nema kartične transakcije u tijeku." };
+    }
+    const seq = loadSeq();
+    saveSeq(seq + 1);
+    const body = Buffer.from("90" + "00" + "00" + zeroPad(seq, 4).slice(-4) + "01" + "00" + "00", "ascii");
+    const lrc = computeLRC(Buffer.concat([Buffer.from([STX]), body, Buffer.from([ETX])]));
+    const frame = Buffer.concat([Buffer.from([STX, STX]), body, Buffer.from([ETX, lrc])]);
+
+    console.log("POS Break 01 (prekid transakcije), seq", seq);
+    const odgovor = new Promise((resolve) => {
+        const t = setTimeout(() => { breakWaiter = null; resolve(null); }, BREAK_TIMEOUT_MS);
+        breakWaiter = (r) => { clearTimeout(t); breakWaiter = null; resolve(r); };
+    });
+    console.log("POS TX:", frame.toString("hex"));
+    const acked = await sendFrameAndWaitAck(frame);
+    if (!acked) {
+        breakWaiter = null;
+        return { sent: false, message: "Terminal nije potvrdio zahtjev za prekid." };
+    }
+    const r = await odgovor;
+    if (!r) return { sent: true, accepted: null, message: "Terminal nije odgovorio na zahtjev za prekid." };
+    return {
+        sent: true,
+        accepted: r.status === "000",
+        status: r.status,
+        message: r.poruka || (r.status === "000" ? "" : "Terminal ne može prekinuti transakciju."),
+    };
+};
+
+
+module.exports = { otpPaymentHandler, closePosPort, cancelCardPaymentHandler, onPosBusyChange };

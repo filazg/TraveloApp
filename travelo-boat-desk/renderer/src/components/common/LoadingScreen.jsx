@@ -1,9 +1,33 @@
-import { Backdrop, Box, CircularProgress, Typography } from "@mui/material";
+import { Backdrop, Box, Button, CircularProgress, Typography } from "@mui/material";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { allAppData } from "../../store/appSlice";
 
 export default function LoadingScreen() {
   const appData = useSelector(allAppData);
+  // Glavni proces javlja dok OTP POS obrađuje transakciju; tada se nudi prekid.
+  const [posBusy, setPosBusy] = useState(false);
+  const [prekid, setPrekid] = useState({ salje: false, poruka: "" });
+
+  useEffect(() => {
+    if (!window?.api?.app?.onPosBusy) return undefined;
+    return window.api.app.onPosBusy((busy) => {
+      setPosBusy(!!busy);
+      if (!busy) setPrekid({ salje: false, poruka: "" });
+    });
+  }, []);
+
+  const odustani = async () => {
+    setPrekid({ salje: true, poruka: "" });
+    const res = await window.api.app.cancelCardPaymentIPC();
+    const r = res?.data || {};
+    let poruka = "";
+    if (!res?.ok) poruka = res?.error?.details || res?.error?.message || "Prekid nije uspio.";
+    else if (r.accepted) poruka = "Prekid poslan terminalu, čekam potvrdu…";
+    else poruka = `${r.message || "Terminal nije prihvatio prekid."} Prekinite transakciju na terminalu.`;
+    setPrekid({ salje: false, poruka });
+  };
+
   return (
     <Backdrop open={appData.status !=='ready'}
         sx={{
@@ -14,10 +38,22 @@ export default function LoadingScreen() {
         zIndex: (theme) => theme.zIndex.modal + 500,
     }}
     >
-      <Typography>{appData.loadingText}</Typography>
-      <CircularProgress sx={{
-          color: 'inherit',
-      }} />
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+          <Typography>{appData.loadingText}</Typography>
+          <CircularProgress sx={{
+              color: 'inherit',
+          }} />
+        </Box>
+        {posBusy && (
+          <>
+            <Button variant="contained" color="error" onClick={odustani} disabled={prekid.salje}>
+              {prekid.salje ? "Prekidam…" : "Odustani"}
+            </Button>
+            {prekid.poruka && <Typography variant="body2">{prekid.poruka}</Typography>}
+          </>
+        )}
+      </Box>
     </Backdrop>
   );
 }

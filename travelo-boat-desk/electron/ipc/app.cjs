@@ -10,7 +10,7 @@ const { getAddressbook } = require("../services/addressbookService.cjs");
 const { getShiftsDataService, openNewShiftService, closeShiftService, shiftSummaryService, reprintShiftService, syncPendingShiftsService } = require("../services/shiftsDataService.cjs");
 const { createInvoiceService, getInvoicesDataService, cancelInvoiceService, getInvoicesDetailsDataService, printInvoiceCopyService, printAllTicketsCopyService, getTicketsDataService, printTicketCopyService, getInvoiceDataService, cancelTicketService, refreshInvoiceF2StatusService, refreshPendingF2InvoicesService, getNextInvoiceNumbersService, syncPendingInvoicesService, lookupExternalTicketService, cancelExternalTicketService, provjeriRokStornaService, kupnjaZaZamjenuService, provjeriZamjenuService } = require("../services/invoiceDataService.cjs");
 const { getBuyersDataService } = require("../services/buyersDataService.cjs");
-const { otpPaymentHandler } = require("../helpers/paymentHelpers/otpPaymentHelper.cjs");
+const { otpPaymentHandler, cancelCardPaymentHandler, onPosBusyChange } = require("../helpers/paymentHelpers/otpPaymentHelper.cjs");
 const { setSystemSetingsDataService, getSystemSetingsDataService } = require("../services/systemSettingsDataService.cjs");
 const { runTesseraCli } = require("../helpers/cardReaderHelpers/subsidisedCardReader.cjs");
 const { getOperatorSettingsService, setOperatorSettingsService } = require("../services/operatorSettingsDataService.cjs");
@@ -182,6 +182,19 @@ function registerAppIpc() {
       return ok(await getAddressbook());
     } catch (e) {
       return fail("Dohvat adresara nije uspio", e?.message || String(e));
+    }
+  });
+  // Dok terminal obrađuje transakciju, loading ekran nudi "Odustani".
+  onPosBusyChange((busy) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      try { w.webContents.send("app:posBusy", busy); } catch { /* prozor se zatvara */ }
+    }
+  });
+  ipcMain.handle("app:cancelCardPaymentIPC", async () => {
+    try {
+      return ok(await cancelCardPaymentHandler());
+    } catch (e) {
+      return fail("Prekid transakcije nije uspio", e?.message || String(e));
     }
   });
   ipcMain.handle("app:cardPaymentIPC", async (_event, in_data) => {
