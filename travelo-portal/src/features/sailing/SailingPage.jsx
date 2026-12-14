@@ -5,7 +5,6 @@ import {
     AccordionDetails,
     AccordionSummary,
     Alert,
-    Autocomplete,
     Box,
     Button,
     Chip,
@@ -40,7 +39,6 @@ import {
     clearSelected,
     fetchCapacityCategoriesThunk,
     fetchSailingDetailsThunk,
-    fetchSailingLinesThunk,
     fetchSailingsThunk,
     sailingSliceData,
     setSailingFilter,
@@ -129,27 +127,29 @@ export default function SailingPage() {
     const [delayNote, setDelayNote] = useState("");
 
     useEffect(() => {
-        dispatch(fetchSailingLinesThunk());
         dispatch(fetchCapacityCategoriesThunk());
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dispatch]);
 
-    const selectedLine = useMemo(
-        () => s.lines.find((l) => l.uuid === s.filter.line_uuid) || null,
-        [s.lines, s.filter.line_uuid]
-    );
-
-    const canSearch = !!(s.filter.line_uuid && s.filter.departure_date);
+    // Bez odabira linije: posada ionako vidi samo plovidbe broda iz svog plana
+    // (Planiranje plovidbe), pa se za datum odmah prikazuju sve njene plovidbe.
+    const canSearch = !!s.filter.departure_date;
 
     const search = async () => {
         dispatch(setAuthData({ path: "loadingMessage", value: "Dohvat plovidbi" }));
         dispatch(setAuthData({ path: "loading", value: true }));
         await dispatch(fetchSailingsThunk({
-            line_uuid: s.filter.line_uuid,
             departure_date: s.filter.departure_date,
         }));
         dispatch(setAuthData({ path: "loading", value: false }));
     };
+
+    // Plovidbe za odabrani datum učitavaju se same — pri otvaranju (danas) i
+    // pri svakoj promjeni datuma.
+    useEffect(() => {
+        if (s.filter.departure_date && !s.selected) search();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.filter.departure_date]);
 
     const openSailing = async (row) => {
         if (row.sailing_status === "CREATED") {
@@ -171,7 +171,6 @@ export default function SailingPage() {
         await dispatch(startSailingThunk(startTarget.uuid));
         await dispatch(fetchSailingDetailsThunk(startTarget.uuid));
         await dispatch(fetchSailingsThunk({
-            line_uuid: s.filter.line_uuid,
             departure_date: s.filter.departure_date,
         }));
         dispatch(setAuthData({ path: "loading", value: false }));
@@ -236,7 +235,6 @@ export default function SailingPage() {
             await dispatch(fetchSailingDetailsThunk(s.selected.sailing.uuid));
         }
         await dispatch(fetchSailingsThunk({
-            line_uuid: s.filter.line_uuid,
             departure_date: s.filter.departure_date,
         }));
         dispatch(setAuthData({ path: "loading", value: false }));
@@ -357,14 +355,6 @@ export default function SailingPage() {
             {/* FILTER */}
             <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: 2 }}>
                 <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-                    <Autocomplete
-                        options={s.lines}
-                        getOptionLabel={(o) => `${o.code || o.line_code || ""} · ${o.name || o.line_name || ""}`}
-                        value={selectedLine}
-                        onChange={(_, v) => dispatch(setSailingFilter({ path: "line_uuid", value: v?.uuid || "" }))}
-                        sx={{ width: 300 }}
-                        renderInput={(params) => <TextField {...params} label="Linija" required />}
-                    />
                     <TextField
                         type="date"
                         label="Datum plovidbe"
@@ -382,7 +372,7 @@ export default function SailingPage() {
                         startIcon={<SearchIcon />}
                         disabled={!canSearch}
                         onClick={search}
-                    >Traži</Button>
+                    >Osvježi</Button>
                 </Stack>
             </Paper>
 
