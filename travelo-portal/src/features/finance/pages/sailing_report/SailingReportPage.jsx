@@ -160,8 +160,8 @@ export default function SailingReportPage() {
         return z;
     }, [polasci]);
 
-    // Pregled po polasku: S drugih polazaka i Iskrcava se su ovdje samo ukupne
-    // brojke bez smisla na razini polaska — vide se u analitici (klik) i Excelu.
+    // Pregled po polasku: Iskrcava se je ovdje samo ukupna brojka bez smisla na
+    // razini polaska — vidi se u analitici (klik) i Excelu.
     // Stupci se dijele cijelom širinom (flex).
     const columns = useMemo(() => [
         { field: "datum", headerName: "Datum", flex: 0.7, minWidth: 100, valueFormatter: (v) => hr(v) },
@@ -169,8 +169,14 @@ export default function SailingReportPage() {
         { field: "linija", headerName: "Linija", flex: 2, minWidth: 220 },
         { field: "relacija", headerName: "Relacija", flex: 1.3, minWidth: 160 },
         { field: "brod", headerName: "Brod", flex: 1, minWidth: 130 },
-        ...BROJ_STUPCI.filter((c) => ["ocekivano", "validirano", "drugdje"].includes(c.key))
-            .map((c) => ({ field: c.key, headerName: c.label, type: "number", flex: c.key === "drugdje" ? 1.3 : 0.8, minWidth: c.key === "drugdje" ? 190 : 100 })),
+        ...BROJ_STUPCI.filter((c) => ["ocekivano", "validirano", "s_drugih", "drugdje"].includes(c.key))
+            .map((c) => ({
+                field: c.key,
+                headerName: c.key === "s_drugih" ? "Validirano s drugog polaska" : c.label,
+                type: "number",
+                flex: ["s_drugih", "drugdje"].includes(c.key) ? 1.3 : 0.8,
+                minWidth: ["s_drugih", "drugdje"].includes(c.key) ? 190 : 100,
+            })),
     ], []);
 
     return (
