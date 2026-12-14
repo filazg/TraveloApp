@@ -29,13 +29,14 @@ class MainActivity : ReactActivity() {
         if (hasFocus) sakrijTipke()
     }
 
-    // U kiosk načinu traka ostaje stalno vidljiva (nosi samo Natrag): skrivena
-    // bi se povremeno pojavila preko donjeg reda aplikacije, a stalna daje
-    // aplikaciji stabilan raspored.
+    // U kiosk načinu obje trake ostaju stalno vidljive: donja (nosi samo
+    // Natrag) bi se skrivena povremeno pojavila preko donjeg reda aplikacije,
+    // a gornja (sat, baterija, wifi) bi se bez izričitog prikaza iscrtala preko
+    // zaglavlja. Stalne trake daju aplikaciji stabilan raspored.
     private fun sakrijTipke() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
         if (KioskManager.zakljucano(this)) {
-            ctrl.show(WindowInsetsCompat.Type.navigationBars())
+            ctrl.show(WindowInsetsCompat.Type.systemBars())
             return
         }
         ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

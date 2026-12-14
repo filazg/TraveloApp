@@ -67,11 +67,15 @@ object KioskManager {
         if (kiosk) {
             dpm.setLockTaskPackages(admin, (listOf(ctx.packageName) + SOFTPOS_PAKETI).toTypedArray())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                // Ostaje samo izbornik tipke za uključivanje (gašenje, ponovno
-                // pokretanje). Bez SYSTEM_INFO: aplikacija radi preko cijelog
-                // zaslona, a traka sa satom i baterijom bi se iscrtala preko
-                // njezina zaglavlja.
-                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
+                // Sat, baterija i wifi (SYSTEM_INFO) i izbornik tipke za
+                // uključivanje (gašenje, ponovno pokretanje); obavijesti,
+                // početna i nedavne ne. Gornju traku MainActivity tada
+                // izričito prikazuje, inače bi se iscrtala preko zaglavlja.
+                dpm.setLockTaskFeatures(
+                    admin,
+                    DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO or
+                        DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
+                )
             }
             val home = IntentFilter(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
