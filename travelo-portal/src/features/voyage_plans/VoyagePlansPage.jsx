@@ -54,14 +54,17 @@ export default function VoyagePlansPage() {
     const [greska, setGreska] = useState("");
 
     const brodovi = boatData.boatData.boats || [];
-    // Posada su korisnici s modulom Kapetan — samo oni u tom modulu vide plovidbe.
-    const posadaKandidati = useMemo(
+    // Kapetan i posada mogu biti bilo koji djelatnici (aktivni korisnici portala
+    // koji nisu partnerski). Pristup plovidbama određuje modul Kapetan: tko ga
+    // nema, plovidbe ne vidi ni kad je u planu.
+    const djelatnici = useMemo(
         () => (backofficeData.backofficeData.users || [])
-            .filter((u) => u.is_active !== false && (u.permissions || []).some((p) => p.module_acr === "KAPETAN"))
+            .filter((u) => u.is_active !== false && !u.partner_uuid)
             .sort((a, b) => imeKorisnika(a).localeCompare(imeKorisnika(b))),
         [backofficeData.backofficeData.users],
     );
-    const korisnikPoUuid = (uuid) => posadaKandidati.find((u) => u.uuid === uuid);
+    const korisnikPoUuid = (uuid) => djelatnici.find((u) => u.uuid === uuid);
+    const imaKapetanModul = (uuid) => (korisnikPoUuid(uuid)?.permissions || []).some((p) => p.module_acr === "KAPETAN");
 
     const ucitaj = async () => {
         await dispatch(setAuthData({ path: "loading", value: true }));
@@ -209,9 +212,11 @@ export default function VoyagePlansPage() {
                             onChange={(e) => setForma({ ...forma, date_to: e.target.value })} />
                     </Stack>
                     <TextField select fullWidth label="Kapetan" value={forma.kapetan} sx={{ mb: 2 }}
-                        helperText={posadaKandidati.length ? "" : "Nema korisnika s modulom Kapetan — dodijelite ga u Backoffice → Korisnici."}
+                        helperText={forma.kapetan && !imaKapetanModul(forma.kapetan)
+                            ? "Ovaj djelatnik nema modul Kapetan — plovidbe neće vidjeti dok mu se modul ne dodijeli (Backoffice → Korisnici)."
+                            : ""}
                         onChange={(e) => setForma({ ...forma, kapetan: e.target.value })}>
-                        {posadaKandidati.map((u) => <MenuItem key={u.uuid} value={u.uuid}>{imeKorisnika(u)}</MenuItem>)}
+                        {djelatnici.map((u) => <MenuItem key={u.uuid} value={u.uuid}>{imeKorisnika(u)}</MenuItem>)}
                     </TextField>
 
                     <Typography fontWeight={700} sx={{ mt: 1, mb: 1 }}>Posada</Typography>
@@ -219,7 +224,7 @@ export default function VoyagePlansPage() {
                         <Stack key={i} direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
                             <TextField select size="small" label="Član posade" value={c.user_uuid} sx={{ flex: 1 }}
                                 onChange={(e) => postaviClana(i, "user_uuid", e.target.value)}>
-                                {posadaKandidati
+                                {djelatnici
                                     .filter((u) => u.uuid !== forma.kapetan && (u.uuid === c.user_uuid || !forma.posada.some((x) => x.user_uuid === u.uuid)))
                                     .map((u) => <MenuItem key={u.uuid} value={u.uuid}>{imeKorisnika(u)}</MenuItem>)}
                             </TextField>
