@@ -12,7 +12,7 @@ import XLSX from "xlsx-js-style";
 // polazaka" i "Validirano na drugom polasku" izlaze samo ako na plovidbi
 // takvih karata ima.
 
-const C = {
+export const C = {
     brand: "175BD0",
     brandDark: "0F3F94",
     ink: "0F172A",
@@ -30,7 +30,7 @@ const C = {
 };
 
 // Boje stupaca kao na ekranu (success / primary / warning / error).
-const BOJA_STUPCA = {
+export const BOJA_STUPCA = {
     ocekivano: "2E7D32",
     validirano: "175BD0",
     s_drugih: "B45309",
@@ -41,12 +41,12 @@ const BOJA_STUPCA = {
     popunjenost: C.muted,
 };
 
-const FMT_INT = '#,##0;-#,##0;"–"';
+export const FMT_INT = '#,##0;-#,##0;"–"';
 const FMT_PCT = '0%;-0%;"–"';
 
-const thin = { style: "thin", color: { rgb: C.border } };
-const borders = { top: thin, bottom: thin, left: thin, right: thin };
-const font = (extra = {}) => ({ name: "Calibri", sz: 10, color: { rgb: C.ink }, ...extra });
+export const thin = { style: "thin", color: { rgb: C.border } };
+export const borders = { top: thin, bottom: thin, left: thin, right: thin };
+export const font = (extra = {}) => ({ name: "Calibri", sz: 10, color: { rgb: C.ink }, ...extra });
 
 export const BROJCANI = [
     { key: "ocekivano", label: "Očekivano", samoAkoNijeZadnja: true },
@@ -63,7 +63,7 @@ const vrijedi = (stupac, luka) =>
 const n0 = (x) => Number(x) || 0;
 
 // Opcionalni stupci ostaju samo ako se igdje na plovidbi pojavljuju.
-function aktivniStupci(luke) {
+export function aktivniStupci(luke) {
     const ima = (key) => luke.some((l) => l.kategorije.some((k) =>
         n0(k[key]) > 0 || (k.vrste || []).some((v) => n0(v[key]) > 0)));
     return BROJCANI.filter((b) => !b.opcionalno || ima(b.key));
@@ -74,7 +74,7 @@ const bojaLuke = (luka) => (luka.is_first
     : luka.is_last ? { fg: C.last, bg: C.lastBg } : { fg: C.mid, bg: C.midBg });
 
 /** Mali pomoćnik: list kao niz redaka sa stilom po ćeliji. */
-function noviList() {
+export function noviList() {
     const rows = [];
     const styles = [];
     const heights = [];
@@ -108,7 +108,7 @@ function noviList() {
     };
 }
 
-function zaglavljeDokumenta(L, naslov, meta, n) {
+export function zaglavljeDokumenta(L, naslov, meta, n) {
     const fill = (rgb) => ({ fgColor: { rgb } });
     const prazno = (s) => new Array(n - 1).fill({ v: "", s });
     const sNaslov = { font: font({ bold: true, sz: 16, color: { rgb: "FFFFFF" } }), fill: fill(C.brand), alignment: { vertical: "center", indent: 1 } };
@@ -118,7 +118,7 @@ function zaglavljeDokumenta(L, naslov, meta, n) {
     L.add([""], { h: 8 });
 }
 
-function celijaZaglavlja(label, key) {
+export function celijaZaglavlja(label, key) {
     return {
         v: label,
         s: {
@@ -128,6 +128,68 @@ function celijaZaglavlja(label, key) {
             alignment: { horizontal: key ? "center" : "left", vertical: "center", wrapText: true, indent: key ? 0 : 1 },
         },
     };
+}
+
+/**
+ * Blokovi luka jednog polaska (naslov luke, zaglavlje, kategorije i vrste
+ * karata ispod njih) — dodaju se u list L. Koristi i izvještaj plovidbi u
+ * Financijama, koji ovako slaže polaske jedan ispod drugoga.
+ */
+export function dodajLuke(L, luke, stupci, n, { kapacitet = true } = {}) {
+    const extra = kapacitet ? [{ key: "kapacitet", label: "Kapacitet" }, { key: "popunjenost", label: "Popunjenost" }] : [];
+    luke.forEach((luka, li) => {
+        const { fg, bg } = bojaLuke(luka);
+        const sLuka = {
+            font: font({ bold: true, sz: 12, color: { rgb: fg } }),
+            fill: { fgColor: { rgb: bg } },
+            border: { left: { style: "thick", color: { rgb: fg } }, top: thin, bottom: thin },
+            alignment: { vertical: "center", indent: 1 },
+        };
+        const sOpis = { ...sLuka, font: font({ sz: 9, color: { rgb: C.muted } }), border: { top: thin, bottom: thin }, alignment: { vertical: "center", horizontal: "right" } };
+        L.add([
+            { v: luka.rb != null ? `${luka.rb}. ${luka.naziv}` : luka.naziv, s: sLuka },
+            { v: luka.opis || "", s: sOpis },
+            ...new Array(n - 2).fill({ v: "", s: sOpis }),
+        ], { h: 24, merge: [1, n - 1] });
+
+        L.add([
+            celijaZaglavlja("Kategorija / vrsta karte"),
+            ...stupci.map((b) => celijaZaglavlja(b.label, b.key)),
+            ...extra.map((e) => celijaZaglavlja(e.label, e.key)),
+        ], { h: 28 });
+
+        for (const k of luka.kategorije) {
+            const kap = luka.is_last ? null : n0(k.kapacitet);
+            const naBrodu = n0(k.na_brodu);
+            const sKatNaziv = { font: font({ bold: true }), fill: { fgColor: { rgb: C.catBg } }, border: borders, alignment: { indent: 1 } };
+            const broj = (val, key, na, bold = true, fillRgb = C.catBg) => (na
+                ? { v: "", s: { fill: { fgColor: { rgb: C.naBg } }, border: borders } }
+                : {
+                    v: val, z: key === "popunjenost" ? FMT_PCT : FMT_INT,
+                    s: {
+                        font: font({ bold, color: { rgb: val ? (BOJA_STUPCA[key] || C.ink) : "A0AEC0" } }),
+                        fill: { fgColor: { rgb: fillRgb } }, border: borders, alignment: { horizontal: "right", indent: 1 },
+                    },
+                });
+            L.add([
+                { v: k.naziv, s: sKatNaziv },
+                ...stupci.map((b) => broj(n0(k[b.key]), b.key, !vrijedi(b, luka))),
+                ...(kapacitet ? [
+                    broj(kap ?? "", "kapacitet", luka.is_last),
+                    broj(kap ? naBrodu / kap : 0, "popunjenost", luka.is_last),
+                ] : []),
+            ]);
+
+            for (const v of k.vrste || []) {
+                L.add([
+                    { v: v.naziv, s: { font: font({ color: { rgb: "334155" } }), border: borders, alignment: { indent: 3 } } },
+                    ...stupci.map((b) => broj(n0(v[b.key]), b.key, !vrijedi(b, luka), false, "FFFFFF")),
+                    ...extra.map(() => ({ v: "", s: { border: borders } })),
+                ]);
+            }
+        }
+        if (li < luke.length - 1) L.add([""], { h: 12 });
+    });
 }
 
 /**
@@ -145,64 +207,12 @@ export function buildKapetanWorkbook({ naslov, meta = [], luke = [] }) {
     // ---------- List 1: Pregled ----------
     {
         // Kategorija / vrsta | brojčani stupci | Kapacitet | Popunjenost
-        const extra = [{ key: "kapacitet", label: "Kapacitet" }, { key: "popunjenost", label: "Popunjenost" }];
         const cols = [34, ...stupci.map((b) => (b.key === "drugdje" ? 15 : 12)), 11, 12];
         const n = cols.length;
         const L = noviList();
         zaglavljeDokumenta(L, `Kapetanski pregled · ${naslov}`, meta, n);
 
-        luke.forEach((luka, li) => {
-            const { fg, bg } = bojaLuke(luka);
-            const sLuka = {
-                font: font({ bold: true, sz: 12, color: { rgb: fg } }),
-                fill: { fgColor: { rgb: bg } },
-                border: { left: { style: "thick", color: { rgb: fg } }, top: thin, bottom: thin },
-                alignment: { vertical: "center", indent: 1 },
-            };
-            const sOpis = { ...sLuka, font: font({ sz: 9, color: { rgb: C.muted } }), border: { top: thin, bottom: thin }, alignment: { vertical: "center", horizontal: "right" } };
-            L.add([
-                { v: `${luka.rb}. ${luka.naziv}`, s: sLuka },
-                { v: luka.opis || "", s: sOpis },
-                ...new Array(n - 2).fill({ v: "", s: sOpis }),
-            ], { h: 24, merge: [1, n - 1] });
-
-            L.add([
-                celijaZaglavlja("Kategorija / vrsta karte"),
-                ...stupci.map((b) => celijaZaglavlja(b.label, b.key)),
-                ...extra.map((e) => celijaZaglavlja(e.label, e.key)),
-            ], { h: 28 });
-
-            for (const k of luka.kategorije) {
-                const kap = luka.is_last ? null : n0(k.kapacitet);
-                const naBrodu = n0(k.na_brodu);
-                const sKatNaziv = { font: font({ bold: true }), fill: { fgColor: { rgb: C.catBg } }, border: borders, alignment: { indent: 1 } };
-                const broj = (val, key, na, bold = true, fillRgb = C.catBg) => (na
-                    ? { v: "", s: { fill: { fgColor: { rgb: C.naBg } }, border: borders } }
-                    : {
-                        v: val, z: key === "popunjenost" ? FMT_PCT : FMT_INT,
-                        s: {
-                            font: font({ bold, color: { rgb: val ? (BOJA_STUPCA[key] || C.ink) : "A0AEC0" } }),
-                            fill: { fgColor: { rgb: fillRgb } }, border: borders, alignment: { horizontal: "right", indent: 1 },
-                        },
-                    });
-                L.add([
-                    { v: k.naziv, s: sKatNaziv },
-                    ...stupci.map((b) => broj(n0(k[b.key]), b.key, !vrijedi(b, luka))),
-                    broj(kap ?? "", "kapacitet", luka.is_last),
-                    broj(kap ? naBrodu / kap : 0, "popunjenost", luka.is_last),
-                ]);
-
-                for (const v of k.vrste || []) {
-                    L.add([
-                        { v: v.naziv, s: { font: font({ color: { rgb: "334155" } }), border: borders, alignment: { indent: 3 } } },
-                        ...stupci.map((b) => broj(n0(v[b.key]), b.key, !vrijedi(b, luka), false, "FFFFFF")),
-                        { v: "", s: { border: borders } },
-                        { v: "", s: { border: borders } },
-                    ]);
-                }
-            }
-            if (li < luke.length - 1) L.add([""], { h: 12 });
-        });
+        dodajLuke(L, luke, stupci, n);
 
         const ws = L.build(cols);
         XLSX.utils.book_append_sheet(wb, ws, "Pregled");
