@@ -8,11 +8,21 @@ const {
     cancelHarborArrivalController,
     changeBoatController,
 } = require('../../controllers/coreServiceControllers/boatServiceControllers.js/sailingServiceControllers');
+const { pristupPlovidbama, smijeVidjeti, uIso } = require('./voyagePlanHandlers');
 
 const handleGetSailingsFeature = async (req, res) => {
     try {
         const raw = await getSailingsController(req.query || {});
         const payload = raw?.data || { sailings: [] };
+        // Kapetan modul: posada vidi samo plovidbe broda na koji je planirana
+        // (Planiranje plovidbe). Dispečer, planer i administrator vide sve.
+        const datum = uIso(req.query?.departure_date);
+        const pristup = await pristupPlovidbama(req, datum, datum);
+        if (!pristup.sve) {
+            payload.sailings = (payload.sailings || []).filter((s) => smijeVidjeti(pristup, s));
+            payload.samo_plan = true;
+            payload.bez_plana = !pristup.planovi.length;
+        }
         res.send({ status: 200, data: payload });
     } catch (error) {
         res.status(500).send({ status: 500, error: error.message });
@@ -194,6 +204,13 @@ const handleGetSailingDetailsFeature = async (req, res) => {
     try {
         const raw = await getSailingDetailsController(req.params.uuid);
         const payload = raw?.data || { sailing: null, legs: [], bookings: [] };
+        if (payload.sailing) {
+            const datum = uIso(payload.sailing.departure_planed || payload.sailing.departure);
+            const pristup = await pristupPlovidbama(req, datum, datum);
+            if (!smijeVidjeti(pristup, payload.sailing)) {
+                return res.status(403).send({ status: 403, data: { message: 'Niste planirani na ovu plovidbu.' } });
+            }
+        }
         payload.validation_counts = await brojaciValidacija(payload.bookings);
         payload.ticket_counts = await brojaciKarata(payload.bookings);
         payload.ticket_type_stats = await analitikaVrstaKarata(payload);

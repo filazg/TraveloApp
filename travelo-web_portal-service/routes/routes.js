@@ -59,6 +59,7 @@ const {
     handleCancelHarborArrivalFeature,
     handleChangeBoatFeature,
 } = require('../features/boat/sailingHandlers');
+const { handleListVoyagePlansFeature, handleUpsertVoyagePlanFeature, handleSetVoyagePlanActiveFeature } = require('../features/boat/voyagePlanHandlers');
 const { handleGetModulesConfigFeature } = require('../features/system/modulesHandler');
 const { handleGetDownloadsFeature, handleDownloadFileFeature } = require('../features/system/downloadsHandler');
 const { handleDeskUpdaterUpload, handleDeskUpdaterList, handleDeskUpdaterDelete, handleDeskUpdaterActivate } = require('../features/system/deskUpdaterHandlers');
@@ -502,6 +503,16 @@ router
     .get(handleGetBookingsFeature)
 
 //SAILING (Kapetan)
+// Planiranje plovidbe (kapetan, posada, brod u razdoblju).
+router
+    .route('/planning/voyage_plans')
+    .get(handleListVoyagePlansFeature)
+    .post(handleUpsertVoyagePlanFeature)
+
+router
+    .route('/planning/voyage_plan_active/:uuid')
+    .post(handleSetVoyagePlanActiveFeature)
+
 router
     .route('/sailing/sailings')
     .get(handleGetSailingsFeature)
