@@ -1,4 +1,5 @@
 
+import { ocijeniPosOdgovor } from "../../services/posOdgovor";
 import { Box, Button, Chip, Grid, Modal, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, resetStateData, setStateData } from "../../store/appSlice";
@@ -257,49 +258,20 @@ export default function BottomBar() {
     });
 
     console.log('SoftPOS odgovor:', payment);
-      const data = payment.data || {};
-      const flag = data.transactionFlag || '';
-      const approvedFlags = ["01", "02", "99"];
-    
-    
-
-      if (!payment.ok) {
-          message = payment.error || 'Došlo je do greške pri kartičnom plaćanju.';
-          isOk = false;
-          //await dispatch(setLoading({path: 'isLoading', value: false}));
-        }else if (data.displayMessage === "LIMIT PREKORACEN") {
-          console.log('SoftPOS plaćanje nije uspješno - prekoračen limit');
-
-          //await dispatch(
-          //  setSalesStatesData({ path: 'paymentModal', values: true })
-          //);
-
-          isOk = false;
-          
-        }else if (data.displayMessage === "") {
-          console.log('SoftPOS plaćanje nije uspješno');
-
-          //await dispatch(
-          //  setSalesStatesData({ path: 'paymentModal', values: true })
-          //);
-
-          isOk = false;
-          //await dispatch(setLoading({path: 'isLoading', value: false}));
-          
-        }else if (!approvedFlags.includes(flag)) {
-          message = `Kartično plaćanje nije odobreno. Kod: ${flag} - ${data.displayMessage || 'Nepoznat razlog'}`;
-          isOk = false;
-          //await dispatch(setLoading({path: 'isLoading', value: false}));
-        }else if(approvedFlags.includes(flag)){
-          console.log('SoftPOS plaćanje uspješno', data);
-          paymentResponse = data;
-        }
+      const ocjena = ocijeniPosOdgovor(payment, { povrat });
+      if (ocjena.ok) {
+        console.log('SoftPOS plaćanje uspješno', ocjena.data);
+        paymentResponse = ocjena.data;
+      } else {
+        message = ocjena.message;
+        isOk = false;
+      }
 
     }
 
     if(!isOk){
       console.log('PAYMENT NOT OK')
-      await dispatch(setStateData({path:'alertData', value:{message:'Neuspješna naplata',severity:'error'}})) 
+      await dispatch(setStateData({path:'alertData', value:{message: message || 'Neuspješna naplata',severity:'error'}}))
   
     }else{
       await dispatch(setStateData({path:'loadingText', value:'Izdavanje računa...'}))

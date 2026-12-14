@@ -1,3 +1,4 @@
+import { ocijeniPosOdgovor } from "../../services/posOdgovor";
 import { Box, Fab } from "@mui/material";
 
 import PrintIcon from '@mui/icons-material/Print';
@@ -151,40 +152,16 @@ export default function InvoicesActions ({ params, rowId}) {
                     amount2: "",          // polje 12 OVO
                 
                 });
-                const data = payment.data || {};
-                const flag = data.transactionFlag || '';
-                const approvedFlags = ["01", "02", "99"];
-
-                    if (!payment.ok) {
-                        message = payment.error || 'Došlo je do greške pri kartičnom plaćanju. NOK';
-                        severity = 'error'
-                        isOk = false;
-                    }else if (data.displayMessage === "LIMIT PREKORACEN") {
-                        message = "LIMIT PREKORACEN";
-                        severity = 'error'
-                        isOk = false;
-                        
-                    }else if (data.displayMessage === "ALREADY REF") {
-                        message = "Transakcija je već stornirana.";
-                        severity = 'error'
-                        isOk = false;                
-                    }else if (data.displayMessage === "") {
-                        message = "Došlo je do greške pri kartičnom plaćanju. Nepoznat razlog";
-                        severity = 'error'
-                        isOk = false;                
-                    }else if (!approvedFlags.includes(flag)) {
-                        message = `Kartično plaćanje nije odobreno. Kod: ${flag} - ${data.displayMessage || 'Nepoznat razlog'}`;
-                        severity = 'error'
-                        isOk = false;
-                    }else if(approvedFlags.includes(flag)){
-                        message = "Račun je uspiješno storniran";
-                        severity = 'success'
-                        paymentResponse = data;
-                    }else{
-                        message = "Nepoznat status";
-                        severity = 'error'
-                        isOk = false;
-                    }
+                const ocjena = ocijeniPosOdgovor(payment, { povrat: true });
+                if (ocjena.ok) {
+                    message = "Račun je uspiješno storniran";
+                    severity = 'success'
+                    paymentResponse = ocjena.data;
+                } else {
+                    message = ocjena.message;
+                    severity = 'error'
+                    isOk = false;
+                }
             }
             if(isOk){
                 paymentMethod = odabranoSredstvo
