@@ -17,6 +17,7 @@ import com.traveloapp.boat.sound.AppSoundPackage
 import com.traveloapp.boat.auth.AppAuthPackage
 import com.traveloapp.boat.sevenpay.SevenPayPackage
 import com.traveloapp.boat.lansync.LanSyncPackage
+import com.traveloapp.boat.kiosk.KioskPackage
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 
@@ -39,6 +40,7 @@ class MainApplication : Application(), ReactApplication {
                     add(AppAuthPackage())
                     add(SevenPayPackage())
                     add(LanSyncPackage())
+                    add(KioskPackage())
                 }
 
             override fun getJSMainModuleName(): String = "index"

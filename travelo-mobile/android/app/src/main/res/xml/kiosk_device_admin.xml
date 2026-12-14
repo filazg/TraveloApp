@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiosk način ne traži nijednu dodatnu politiku: zaključavanje na aplikaciju
+     (lock task) i početni zaslon dolaze iz uloge vlasnika uređaja. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

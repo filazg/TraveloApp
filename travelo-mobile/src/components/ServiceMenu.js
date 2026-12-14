@@ -16,7 +16,7 @@ import { colors } from '../theme/colors';
 import LoadingOverlay from './LoadingOverlay';
 import { poruka } from './AppDialog';
 
-const { SevenPay } = NativeModules;
+const { SevenPay, Kiosk } = NativeModules;
 
 // Servisni izbornik za podršku — isti pristupni kod kao na desku: mijenja se
 // svaki sat i zna ga samo podrška, pa je ovo brana, ne prijava. Formula mora
@@ -38,6 +38,8 @@ export default function ServiceMenu({ visible, onClose }) {
     const [softposOtvoren, setSoftposOtvoren] = useState(false);
     const [ispisZaTrgovca, setIspisZaTrgovca] = useState(false);
     const [izracunOstatka, setIzracunOstatka] = useState(false);
+    const [kiosk, setKiosk] = useState(null); // stanje kiosk načina ili null (nema modula)
+    const [kioskRadi, setKioskRadi] = useState(false);
     const paketIzKonfiguracije = useSelector((s) => s.sync?.basicData?.payment_7pay?.package_name) || 'com.sevenpay.tnp_test';
 
     const ucitajSoftpos = async () => {
@@ -67,6 +69,7 @@ export default function ServiceMenu({ visible, onClose }) {
         ucitajSoftpos().catch(() => {});
         setIspisZaTrgovca(await ucitajIspisZaTrgovca());
         setIzracunOstatka(await ucitajIzracunOstatka());
+        if (Kiosk?.getStatus) Kiosk.getStatus().then(setKiosk).catch(() => setKiosk(null));
         // Info se dohvaća tek nakon otključavanja — serijski i gateway mogu biti
         // iz auth stanja ili iz lokalne baze ako auth još nema.
         try {
@@ -108,6 +111,29 @@ export default function ServiceMenu({ visible, onClose }) {
     const promijeniSlobodnoStorniranje = async (ukljuceno) => {
         setSlobodnoStorniranje(ukljuceno);
         await spremiSlobodnoStorniranje(ukljuceno);
+    };
+
+    // Kiosk način — radnje vraćaju novo stanje; greška se samo prikaže.
+    const kioskRadnja = async (radnja) => {
+        setKioskRadi(true);
+        try {
+            setKiosk(await radnja());
+        } catch (e) {
+            poruka('Kiosk način', e?.message || 'Radnja nije uspjela.');
+        } finally {
+            setKioskRadi(false);
+        }
+    };
+
+    const ukloniVlasnika = () => {
+        poruka(
+            'Ukloni upravljanje uređajem',
+            'Kiosk način se gasi i TraveloApp više ne upravlja uređajem. Ponovno uključivanje traži pripremu preko računala (adb). Nastaviti?',
+            [
+                { text: 'Odustani', style: 'cancel' },
+                { text: 'Ukloni', style: 'destructive', onPress: () => kioskRadnja(() => Kiosk.removeDeviceOwner()) },
+            ],
+        );
     };
 
     const ukloniUparivanje = () => {
@@ -248,6 +274,50 @@ export default function ServiceMenu({ visible, onClose }) {
                                 </View>
                                 <Switch value={izracunOstatka} onValueChange={promijeniIzracunOstatka} />
                             </View>
+
+                            {kiosk ? (
+                                <View style={styles.softposBlok}>
+                                    <View style={styles.prekidacRed}>
+                                        <View style={{ flex: 1, marginRight: 12 }}>
+                                            <Text style={styles.prekidacNaziv}>Kiosk način</Text>
+                                            <Text style={styles.prekidacOpis}>
+                                                {!kiosk.vlasnikUredaja
+                                                    ? 'Nije pripremljeno — uređaj se jednom priprema preko računala (adb).'
+                                                    : !kiosk.ukljuceno
+                                                        ? 'Uređaj nije zaključan na TraveloApp.'
+                                                        : kiosk.privremenoOtkljucano
+                                                            ? 'Privremeno otključano za servis — zaključava se ponovnim pokretanjem aplikacije.'
+                                                            : 'Uređaj je zaključan na TraveloApp; dopuštena je još samo SoftPOS aplikacija.'}
+                                            </Text>
+                                        </View>
+                                        {kiosk.vlasnikUredaja ? (
+                                            <Switch
+                                                value={!!kiosk.ukljuceno}
+                                                disabled={kioskRadi}
+                                                onValueChange={(da) => kioskRadnja(() => Kiosk.setEnabled(da))}
+                                            />
+                                        ) : null}
+                                    </View>
+                                    {kiosk.vlasnikUredaja && kiosk.ukljuceno ? (
+                                        <TouchableOpacity
+                                            style={[styles.action, kioskRadi && styles.btnDisabled]}
+                                            disabled={kioskRadi}
+                                            onPress={() => kioskRadnja(() => (kiosk.privremenoOtkljucano ? Kiosk.relock() : Kiosk.unlockTemporarily()))}
+                                        >
+                                            <Text style={styles.actionText}>{kiosk.privremenoOtkljucano ? 'Ponovno zaključaj' : 'Privremeno otključaj'}</Text>
+                                        </TouchableOpacity>
+                                    ) : null}
+                                    {kiosk.vlasnikUredaja ? (
+                                        <TouchableOpacity
+                                            style={[styles.action, styles.actionDanger, kioskRadi && styles.btnDisabled]}
+                                            disabled={kioskRadi}
+                                            onPress={ukloniVlasnika}
+                                        >
+                                            <Text style={styles.actionText}>Ukloni upravljanje uređajem</Text>
+                                        </TouchableOpacity>
+                                    ) : null}
+                                </View>
+                            ) : null}
 
                             <TouchableOpacity style={[styles.action, radi && styles.btnDisabled]} disabled={radi} onPress={posaljiNespremljeno}>
                                 <Text style={styles.actionText}>Pošalji nespremljeno</Text>

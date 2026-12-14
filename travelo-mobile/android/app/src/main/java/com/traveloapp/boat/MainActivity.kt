@@ -10,6 +10,7 @@ import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.traveloapp.boat.akd.AkdCardModule
+import com.traveloapp.boat.kiosk.KioskManager
 
 class MainActivity : ReactActivity() {
 
@@ -28,8 +29,15 @@ class MainActivity : ReactActivity() {
         if (hasFocus) sakrijTipke()
     }
 
+    // U kiosk načinu traka ostaje stalno vidljiva (nosi samo Natrag): skrivena
+    // bi se povremeno pojavila preko donjeg reda aplikacije, a stalna daje
+    // aplikaciji stabilan raspored.
     private fun sakrijTipke() {
         val ctrl = WindowCompat.getInsetsController(window, window.decorView)
+        if (KioskManager.zakljucano(this)) {
+            ctrl.show(WindowInsetsCompat.Type.navigationBars())
+            return
+        }
         ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         ctrl.hide(WindowInsetsCompat.Type.navigationBars())
     }
@@ -37,6 +45,11 @@ class MainActivity : ReactActivity() {
     override fun onResume() {
         super.onResume()
         AkdCardModule.getInstance()?.resumeIfScanning(this)
+        // Kiosk način: pri svakom povratku (i nakon 7pay naplate) uređaj se vraća
+        // u zaključano stanje ako je kiosk uključen. Bez vlasnika uređaja ništa.
+        KioskManager.primijeni(this)
+        // Zaključavanje sustav uključuje asinkrono — traka se uskladi malo kasnije.
+        window.decorView.postDelayed({ sakrijTipke() }, 500)
     }
 
     // NFC tag intent stiže ovdje — proslijedi modulu da pročita karticu i emit-a JS event.

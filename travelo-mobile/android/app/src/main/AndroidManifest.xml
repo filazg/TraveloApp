@@ -59,6 +59,35 @@
              izađe ispred 7pay-a i rezultat plaćanja se izgubi (SOFTPOS_CANCELED). -->
       </activity>
 
+      <!-- Kiosk način: TraveloApp kao početni zaslon. Ugašeno dok se kiosk ne
+           uključi u servisnom izborniku (KioskManager) — inače bi Android na
+           svakom uređaju pitao koji je početni zaslon. -->
+      <activity-alias
+          android:name=".KioskHome"
+          android:targetActivity=".MainActivity"
+          android:enabled="false"
+          android:exported="true">
+          <intent-filter>
+              <action android:name="android.intent.action.MAIN" />
+              <category android:name="android.intent.category.HOME" />
+              <category android:name="android.intent.category.DEFAULT" />
+          </intent-filter>
+      </activity-alias>
+
+      <!-- Upravitelj uređaja za kiosk način; vlasnik uređaja postaje jednom:
+           adb shell dpm set-device-owner com.traveloapp.boat/.kiosk.KioskAdminReceiver -->
+      <receiver
+          android:name=".kiosk.KioskAdminReceiver"
+          android:permission="android.permission.BIND_DEVICE_ADMIN"
+          android:exported="true">
+          <meta-data
+              android:name="android.app.device_admin"
+              android:resource="@xml/kiosk_device_admin" />
+          <intent-filter>
+              <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+          </intent-filter>
+      </receiver>
+
       <!-- Tessera AAR isporučuje vlastitu hr.akd.tesserademo.MainActivity s LAUNCHER
            intent-filterom — bez tools:node="replace" Android bi je pokrenuo umjesto
            naše MainActivity. Roko demo radi isto. -->
