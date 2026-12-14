@@ -403,6 +403,18 @@
               "requires": [
                 "BOAT"
               ]
+            },
+            {
+              "label": {
+                "hr": "Izvještaj plovidbi",
+                "en": "Sailing report"
+              },
+              "subtitle": {
+                "hr": "Očekivano, validirano i na brodu po luci i vrsti karte",
+                "en": "Expected, validated and on board per harbor and ticket type"
+              },
+              "path": "/finance/sailing_report",
+              "icon": "Anchor"
             }
           ]
         }

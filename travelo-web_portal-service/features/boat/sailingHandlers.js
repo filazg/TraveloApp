@@ -264,7 +264,136 @@ const handleChangeBoatFeature = async (req, res) => {
     }
 };
 
+// --- Izvještaj plovidbi (Financije) --------------------------------------
+//
+// Isti brojevi kao Excel Kapetan modula, ali za razdoblje i (po izboru) brod:
+// redak po plovidbi × luci × kategoriji × vrsti karte. Za svaku plovidbu se
+// računa ista analitika (analitikaVrstaKarata), pa je razdoblje ograničeno.
+const IZVJESTAJ_MAX_DANA = 31;
+const ISTODOBNO = 4;
+
+const daniURazdoblju = (od, doD) => {
+    const dani = [];
+    const d = new Date(`${od}T00:00:00Z`);
+    const kraj = new Date(`${doD}T00:00:00Z`);
+    while (d <= kraj && dani.length <= IZVJESTAJ_MAX_DANA) {
+        dani.push(d.toISOString().slice(0, 10));
+        d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return dani;
+};
+
+const uParovima = async (stavke, n, fn) => {
+    const rez = new Array(stavke.length);
+    let i = 0;
+    const radnik = async () => {
+        while (i < stavke.length) {
+            const k = i++;
+            try { rez[k] = await fn(stavke[k]); } catch (e) { rez[k] = null; }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(n, stavke.length) }, radnik));
+    return rez;
+};
+
+const vrijemeHHMM = (v) => {
+    const m = /(\d{1,2}):(\d{2})/.exec(String(v || ''));
+    return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+};
+
+const handleSailingReportFeature = async (req, res) => {
+    try {
+        const { date_from, date_to, boat_uuid } = req.query || {};
+        const jeDatum = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+        if (!jeDatum(date_from) || !jeDatum(date_to) || date_to < date_from) {
+            return res.status(400).send({ status: 400, data: { message: 'Odaberite razdoblje (od – do).' } });
+        }
+        const dani = daniURazdoblju(date_from, date_to);
+        if (dani.length > IZVJESTAJ_MAX_DANA) {
+            return res.status(400).send({ status: 400, data: { message: `Razdoblje može imati najviše ${IZVJESTAJ_MAX_DANA} dana.` } });
+        }
+
+        const core = await getCoreServiceConfigData();
+        const urlBoat = core?.services?.boat?.url;
+        const urlB = core?.services?.booking?.url;
+        const [brodoviR, kategorijeR] = await Promise.all([
+            axios.get(`${urlBoat}/boats`, { timeout: 10000, validateStatus: () => true }),
+            urlB ? axios.get(`${urlB}/capacity_categories`, { timeout: 10000, validateStatus: () => true }) : null,
+        ]);
+        const brodovi = new Map((brodoviR.data?.data?.boats || []).map((b) => [b.uuid, b.name]));
+        const kategorije = new Map((kategorijeR?.data?.data?.categories || kategorijeR?.data?.categories || [])
+            .map((c) => [c.code, c.name_hr || c.name || c.code]));
+
+        // Plovidbe po danima (sve linije), po izboru samo jedan brod.
+        const poDanima = await uParovima(dani, ISTODOBNO, async (dan) => {
+            const r = await getSailingsController({ departure_date: dan });
+            return (r?.data?.sailings || []).map((sv) => ({ ...sv, _dan: dan }));
+        });
+        const plovidbe = poDanima.flat().filter(Boolean)
+            .filter((sv) => !boat_uuid || sv.boat_uuid === boat_uuid);
+
+        const redci = [];
+        const detalji = await uParovima(plovidbe, ISTODOBNO, async (sv) => {
+            const raw = await getSailingDetailsController(sv.uuid);
+            const payload = raw?.data || {};
+            const stats = await analitikaVrstaKarata(payload);
+            return { sv, payload, poLuci: stats?.po_luci || {} };
+        });
+        for (const d of detalji) {
+            if (!d) continue;
+            const { sv, payload, poLuci } = d;
+            const luke = (payload.harbors || []);
+            // Kapacitet po luci i kategoriji: noga koja kreće iz luke.
+            const kapacitet = {};
+            for (const b of (payload.bookings || [])) {
+                const code = b.category_code || b.category_uuid;
+                (kapacitet[b.departure_harbor_id] ||= {})[code] =
+                    (Number(b.capacity_base) || 0) + (Number(b.capacity_additional) || 0);
+            }
+            luke.forEach((h, i) => {
+                const poKat = poLuci[h.harbor_id] || {};
+                for (const [kod, poTipu] of Object.entries(poKat)) {
+                    // VIP je skriven i u Kapetan modulu (i njegovom Excelu).
+                    if (kod === 'VIP') continue;
+                    for (const [tip, z] of Object.entries(poTipu)) {
+                        redci.push({
+                            id: `${sv.uuid}|${h.harbor_id}|${kod}|${tip}`,
+                            datum: sv._dan,
+                            polazak: vrijemeHHMM(sv.first_departure_time || sv.departure_planed || sv.departure),
+                            linija: [sv.line_code, sv.line_name].filter(Boolean).join(' · '),
+                            boat_uuid: sv.boat_uuid || '',
+                            brod: brodovi.get(sv.boat_uuid) || '',
+                            sailing_uuid: sv.uuid,
+                            luka_rb: i + 1,
+                            luka: h.harbor_name,
+                            prva_luka: i === 0,
+                            zadnja_luka: i === luke.length - 1,
+                            kategorija: kategorije.get(kod) || kod,
+                            vrsta: String(z.naziv || '').replace(/^Putna karta\s*-\s*/i, ''),
+                            ocekivano: Number(z.ocekivano) || 0,
+                            validirano: Number(z.validirano) || 0,
+                            s_drugih: Number(z.s_drugih) || 0,
+                            drugdje: Number(z.drugdje) || 0,
+                            iskrcava: Number(z.iskrcava) || 0,
+                            na_brodu: Number(z.na_brodu) || 0,
+                            kapacitet: kapacitet[h.harbor_id]?.[kod] ?? null,
+                        });
+                    }
+                }
+            });
+        }
+        redci.sort((a, b) => (a.datum + a.polazak + a.linija + String(a.luka_rb).padStart(3, '0') + a.kategorija + a.vrsta)
+            .localeCompare(b.datum + b.polazak + b.linija + String(b.luka_rb).padStart(3, '0') + b.kategorija + b.vrsta));
+
+        res.send({ status: 200, data: { rows: redci, sailings: plovidbe.length, days: dani.length } });
+    } catch (error) {
+        console.log('handleSailingReportFeature error:', error?.message || error);
+        res.status(500).send({ status: 500, data: { message: error.message } });
+    }
+};
+
 module.exports = {
+    handleSailingReportFeature,
     handleGetSailingsFeature,
     handleGetSailingDetailsFeature,
     handleStartSailingFeature,

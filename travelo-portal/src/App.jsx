@@ -33,6 +33,7 @@ import CountriesPage from './features/backoffice/pages/countries/CountriesPage';
 import TicketsOverviewPage from './features/finance/pages/tickets/TicketsOverviewPage';
 import ValidatedTicketsPage from './features/finance/pages/validated_tickets/ValidatedTicketsPage';
 import HarborTaxReportPage from './features/finance/pages/harbor_tax/HarborTaxReportPage';
+import SailingReportPage from './features/finance/pages/sailing_report/SailingReportPage';
 import ShiftsPage from './features/finance/pages/shifts/ShiftsPage';
 import AccountsPage from './features/finance/pages/accounts/AccountsPage';
 import PaymentOrdersPage from './features/finance/pages/payment_orders/PaymentOrdersPage';
@@ -117,6 +118,7 @@ function App() {
                 <Route path='finance/tickets' element={<TicketsOverviewPage/>}></Route>
                 <Route path='finance/validated_tickets' element={<ValidatedTicketsPage/>}></Route>
                 <Route path='finance/harbor_tax_report' element={<HarborTaxReportPage/>}></Route>
+                <Route path='finance/sailing_report' element={<SailingReportPage/>}></Route>
                 <Route path='finance/shifts' element={<ShiftsPage/>}></Route>
                 <Route path='finance/accounts' element={<AccountsPage/>}></Route>
                 <Route path='finance/payment_orders' element={<PaymentOrdersPage/>}></Route>
