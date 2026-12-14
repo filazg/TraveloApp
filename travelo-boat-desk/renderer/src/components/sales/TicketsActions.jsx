@@ -23,8 +23,8 @@ export default function TicketsActions ({ params, rowId}) {
     const odabirKupnje = useOdabirKupnje()
 
     // Zamjena (promjena polaska) — karta s ove blagajne. Povrat razlike na
-    // karticu moguć je samo ako je stari račun plaćen karticom i još nije
-    // bio kartičnog povrata (djelomičan storno).
+    // karticu moguć je samo ako je stari račun plaćen karticom. Drugi povrat
+    // na istu transakciju (nakon djelomičnog storna) odbija terminal.
     const handleZamjena = async () => {
         const invoiceData = await window.api.app.getInvoiceIPC(params.row.order_number)
         const racun = invoiceData?.data?.invoice || {}
@@ -32,7 +32,7 @@ export default function TicketsActions ({ params, rowId}) {
             await dispatch(setStateData({path:'alertData', value:{message:'Kartu nije moguće zamijeniti — račun je storniran.', severity:'error'}}))
             return
         }
-        const karticno = racun.invoice_payment_method_fiscal_mark === 'K' && racun.payment_data && racun.invoice_status !== 'canceled-partial'
+        const karticno = racun.invoice_payment_method_fiscal_mark === 'K' && racun.payment_data
         // Sve aktivne karte iste kupnje — djelatnik bira koje se mijenjaju.
         const kupnja = (await window.api.app.kupnjaZaZamjenuIPC({ ticket_uuid: params.row.ticket_uuid }))?.data
         if (!kupnja?.ok) {
