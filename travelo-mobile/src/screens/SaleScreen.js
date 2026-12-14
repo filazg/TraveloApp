@@ -301,7 +301,10 @@ export default function SaleScreen() {
                 result = {
                     kind: 'already',
                     ticket: local,
-                    prva: local.validirao ? { terminal_name: local.validirao, validated_at: local.validate_data } : null,
+                    // Vrijeme validacije prikazuje se uvijek, uređaj samo kad je to bio drugi.
+                    prva: (local.validirao || local.validate_data)
+                        ? { terminal_name: local.validirao || null, validated_at: local.validate_data || null }
+                        : null,
                 };
                 // Ponovno očitanje validirane karte je sukob koji kontrola traži.
                 prijaviPokusaj({
@@ -364,7 +367,7 @@ export default function SaleScreen() {
             const o = ishodi[i] || {};
             if (o.status === 'already') {
                 updateCachedTicket(t.ticket_uuid, { status: 'validated', validate_data: o.validateData || nowIso });
-                rez.already.push({ t, prva: o.prva });
+                rez.already.push({ t, prva: o.prva || (o.validateData ? { validated_at: o.validateData } : null) });
             } else if (o.status === 'rejected') {
                 updateCachedTicket(t.ticket_uuid, { is_canceled: true });
                 rez.rejected.push({ t, message: o.message });
@@ -2526,8 +2529,33 @@ function ScanLoadingOverlay() {
 
 // Full-screen overlay koji pokrije sav ekran u boji statusa.
 // Tap bilo gdje → onDismiss (osim na confirm gdje user mora tapnuti neki gumb).
+// Koliko rezultat ostaje na ekranu prije samozatvaranja; tap zatvara odmah.
+// Potvrda (VALIDIRAJ) se ne zatvara sama — čeka odluku djelatnika.
+const TRAJANJE_REZULTATA_MS = { validated: 2000, already: 4000, reject: 4000 };
+
+// Vrijeme validacije za prikaz: ISO ili tekst "DD.MM.YYYY. HH:mm" (polasci i
+// dio zapisa s poslužitelja dolaze kao tekst koji new Date() ne razumije).
+// Današnji dan samo sat, inače i datum.
+function kadaValidirano(v) {
+    if (!v) return null;
+    const pad = (n) => String(n).padStart(2, '0');
+    const tekst = String(v).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})\.?\s+(\d{1,2}):(\d{2})/);
+    let d = tekst ? new Date(+tekst[3], +tekst[2] - 1, +tekst[1], +tekst[4], +tekst[5]) : new Date(v);
+    if (Number.isNaN(d.getTime())) return null;
+    const sat = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const danas = new Date();
+    const istiDan = d.getDate() === danas.getDate() && d.getMonth() === danas.getMonth() && d.getFullYear() === danas.getFullYear();
+    return istiDan ? sat : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}. ${sat}`;
+}
+
 function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll }) {
     useNatrag(onDismiss);
+    useEffect(() => {
+        const ms = TRAJANJE_REZULTATA_MS[result.kind];
+        if (!ms) return undefined;
+        const t = setTimeout(onDismiss, ms);
+        return () => clearTimeout(t);
+    }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
     // Confirm overlay — karta je valjana, user mora tapnuti za validaciju.
     // Background: žuto ako harborMismatch, plavo inače.
     // Gumbe: "VALIDIRAJ SAMO OVU" + "VALIDIRAJ SVE (N+1)" ako ima povezanih, inače samo "VALIDIRAJ".
@@ -2688,13 +2716,19 @@ function ScanResultOverlay({ result, onDismiss, onValidateOnlyOne, onValidateAll
                 {/* Gdje i kada je karta validirana — kad ju je pustio drugi
                     skener, djelatnik to mora vidjeti odmah. */}
                 {result.kind === 'already' && result.prva ? (
-                    <Text style={overlayStyles.line}>
-                        {[
-                            result.prva.terminal_name ? `Uređaj: ${result.prva.terminal_name}` : 'Drugi uređaj',
-                            result.prva.operator || null,
-                            timeOnly(result.prva.validated_at ? new Date(result.prva.validated_at).toTimeString() : '') || null,
-                        ].filter(Boolean).join(' · ')}
-                    </Text>
+                    <>
+                        {kadaValidirano(result.prva.validated_at) ? (
+                            <Text style={overlayStyles.bigLine}>Validirano u {kadaValidirano(result.prva.validated_at)}</Text>
+                        ) : null}
+                        {result.prva.terminal_name || result.prva.operator ? (
+                            <Text style={overlayStyles.line}>
+                                {[
+                                    result.prva.terminal_name ? `Uređaj: ${result.prva.terminal_name}` : null,
+                                    result.prva.operator || null,
+                                ].filter(Boolean).join(' · ')}
+                            </Text>
+                        ) : null}
+                    </>
                 ) : null}
                 {result.kind === 'validated' && result.upozorenje ? (
                     <Text style={overlayStyles.line}>⚠ {String(result.upozorenje)}</Text>
