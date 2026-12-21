@@ -178,6 +178,17 @@ export default function BottomBar() {
   };
 
    const izdajRacun = async () => {
+    // Kritična nadogradnja (Sistem → Verzije aplikacija): nova prodaja stoji —
+    // provjera PRIJE kartične naplate, da se kartica ne tereti za račun koji se
+    // neće izdati.
+    const pravilo = await window.api?.app?.getUpdatePolicy?.().catch(() => null)
+    if (pravilo?.level === 'kriticno') {
+      await dispatch(setStateData({path:'alertData', value:{
+        message: `Prodaja je zaustavljena: potrebna je nadogradnja na verziju ${pravilo.latest_version}. Odjavite se da se nova verzija instalira.`,
+        severity: 'error',
+      }}))
+      return
+    }
     await dispatch(setStateData({path:'status', value:'loading'}))
     await dispatch(setStateData({path:'loadingText', value:'Priprema podataka...'}))
      const buyerData = appData.saleData?.selectedBuyer

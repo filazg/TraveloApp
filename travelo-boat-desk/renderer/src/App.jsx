@@ -10,6 +10,7 @@ import LoadingScreen from "./components/common/LoadingScreen";
 import InformationComponent from "./components/common/InvormationComponent";
 import SyncNotifications from "./components/common/SyncNotifications";
 import UpdateNotice from "./components/common/UpdateNotice";
+import UpdatePolicyBanner from "./components/common/UpdatePolicyBanner";
 import SessionExpiredDialog from "./components/common/SessionExpiredDialog";
 
 
@@ -57,6 +58,7 @@ export default function App() {
     <InformationComponent />
     <SyncNotifications />
     <UpdateNotice />
+    <UpdatePolicyBanner />
     <SessionExpiredDialog />
     {(() => {
       switch (stage) {

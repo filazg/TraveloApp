@@ -12,7 +12,8 @@ const { syncPendingInvoicesService, syncPendingCopyPrintsService } = require("./
 const { startSyncStreamService } = require("./services/syncStreamService.cjs");
 const { syncPendingShiftsService, autoCloseShiftsService } = require("./services/shiftsDataService.cjs");
 const { syncBasicDataService, syncTransportDataService } = require("./services/backendDataService.cjs");
-const { initAutoUpdate } = require("./services/updateService.cjs");
+const { initAutoUpdate, checkNow } = require("./services/updateService.cjs");
+const updatePolicy = require("./services/updatePolicyService.cjs");
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5182";
 const DEBUG_PROD = process.env.DEBUG_PROD === "1";
@@ -311,12 +312,17 @@ async function reportDeviceVersion(username) {
     const backendUrl = settings?.backend_url;
     const tid = pairing?.tid;
     if (!backendUrl || !tid) return;
-    await axios.post(
+    const serial_number = await updatePolicy.getSerialNumber();
+    const resp = await axios.post(
       backendUrl + "/terminal_auth/login/terminalReport",
-      { tid, app_version: app.getVersion(), client: "desk", username: username || null },
+      { tid, app_version: app.getVersion(), client: "desk", username: username || null, serial_number },
       { httpsAgent: new https.Agent({ rejectUnauthorized: false }), timeout: 10000 }
     );
-    logToFile("verzija javljena posluzitelju:", app.getVersion());
+    // Gateway zna odmotati omotač { status, data } — pravilo je u jednom od njih.
+    const d = resp?.data && "update" in resp.data ? resp.data : resp?.data?.data;
+    updatePolicy.setFromServer(d && "update" in d ? d.update : undefined);
+    const p = updatePolicy.getPolicy();
+    logToFile("verzija javljena posluzitelju:", app.getVersion(), p ? `nova ${p.latest_version} (${p.level})` : "ažurna");
   } catch (e) {
     logToFile("javljanje verzije nije uspjelo:", e?.message || String(e));
   }
@@ -361,6 +367,10 @@ app.whenReady().then(async () => {
   // Renderer može zatražiti javljanje verzije (osim na startu, i pri prijavi te
   // zatvaranju smjene) — telemetrija, fire-and-forget.
   ipcMain.handle("app:reportVersion", (_e, username) => { reportDeviceVersion(username).catch(() => {}); return true; });
+  // Pravilo nadogradnje (Sistem → Verzije aplikacija): traka i blokada prodaje.
+  ipcMain.handle("app:getUpdatePolicy", () => updatePolicy.getPolicy());
+  // Operater traži preuzimanje odmah (bez čekanja periodične provjere).
+  ipcMain.handle("app:checkUpdateNow", () => { checkNow(true); return true; });
 
   registerIpcHandlers();
   createWindow();
@@ -378,6 +388,9 @@ app.whenReady().then(async () => {
 
   // Javljanje verzije poslužitelju (heartbeat) — nakon što su baza i pairing spremni.
   setTimeout(() => { reportDeviceVersion().catch(() => {}) }, 9000)
+  // I periodično — da se u portalu vidi zadnje spajanje i da blagajna koja
+  // cijeli dan radi bez odjave sazna za novu (možda kritičnu) verziju.
+  setInterval(() => { reportDeviceVersion().catch(() => {}) }, 15 * 60 * 1000)
 
   setTimeout(() => { syncPendingInvoicesService().catch(() => {}) }, 5000)
   setTimeout(() => { syncPendingShiftsService().catch(() => {}) }, 6000)

@@ -1,4 +1,5 @@
 const { ipcMain, BrowserWindow } = require("electron");
+const { getPolicy: getUpdatePolicy } = require("../services/updatePolicyService.cjs");
 const { getInitialDataService } = require("../services/initialDataService.cjs");
 const { getPairingDataService } = require("../services/pairingDataService.cjs");
 const { pairingWithBackendService, reauthWithOtpService, syncBasicDataService, syncTransportDataService } = require("../services/backendDataService.cjs");
@@ -264,6 +265,12 @@ function registerAppIpc() {
   });
   ipcMain.handle("app:createInvoiceIPC", async (_event, in_data) => {
     try {
+      // Kritična nadogradnja: nova prodaja stoji dok se blagajna ne nadogradi
+      // (renderer to provjerava i prije kartične naplate; ovo je zadnja brana).
+      const pravilo = getUpdatePolicy();
+      if (pravilo?.level === "kriticno") {
+        return { ok: false, error: { message: `Prodaja je zaustavljena: potrebna je nadogradnja na verziju ${pravilo.latest_version}. Odjavite se da se instalira.` } };
+      }
       const data = await createInvoiceService(in_data);
       if (data && data.ok === false) return data;
       return ok(data);

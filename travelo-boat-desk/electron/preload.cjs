@@ -92,6 +92,14 @@ contextBridge.exposeInMainWorld("api", {
     reportVersion: (username) => ipcRenderer.invoke("app:reportVersion", username),
     // Status automatskog ažuriranja (checking/available/downloading/downloaded/
     // installing/none/error) — renderer prikazuje nenametljivu obavijest.
+    // Pravilo nadogradnje s poslužitelja (razina obavijest … kritično).
+    getUpdatePolicy: () => ipcRenderer.invoke("app:getUpdatePolicy"),
+    checkUpdateNow: () => ipcRenderer.invoke("app:checkUpdateNow"),
+    onUpdatePolicy: (callback) => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on("app:updatePolicy", handler);
+      return () => ipcRenderer.removeListener("app:updatePolicy", handler);
+    },
     onUpdateStatus: (callback) => {
       const handler = (_event, payload) => callback(payload);
       ipcRenderer.on("app:update", handler);
