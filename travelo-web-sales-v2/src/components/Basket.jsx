@@ -108,14 +108,14 @@ export default function Basket({ cart, draft, stage, T, fmt, money, onCheckout, 
             <div className="line" />
             <div>
               <small>{T('POLAZIŠTE')}</small>
-              <strong>{draft.from?.name || T('Odaberite polazište')}</strong>
+              <strong>{draft.from?.name || '—'}</strong>
               <div className="end">
                 <small>{T('ODREDIŠTE')}</small>
-                <strong>{draft.to?.name || T('Odaberite odredište')}</strong>
+                <strong>{draft.to?.name || '—'}</strong>
               </div>
             </div>
           </div>
-          <div className="row"><span>{T('Datum putovanja')}</span><b>{fmt(draft.date)}</b></div>
+          <div className="row"><span>{T('Datum putovanja')}</span><b>{draft.date ? fmt(draft.date) : '—'}</b></div>
           {stage === 'tickets' && draft.trip && (
             <details className="journey-details" open>
               <summary>{T('Detalji putovanja')} ⌄</summary>
