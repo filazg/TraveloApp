@@ -94,7 +94,7 @@ export const translations = {
   "Ukloni jednu": "Remove one",
   "U slučaju nepovoljnih vremenskih uvjeta, moguć je polazak iz luke Sobra.": "In adverse weather conditions, departure may be from the port of Sobra.",
   "U slučaju nepovoljnih vremenskih uvjeta, moguć je pristanak u luku Sobra.": "In adverse weather conditions, the vessel may dock at the port of Sobra.",
-  "Linija sa stajanjima": "Service with intermediate stops",
+  "Linija s međulukama": "Service with intermediate stops",
   "Međuluke": "Intermediate stops",
   "Stajanja:": "Stops:",
   "Nije dozvoljeno napuštati plovilo u lukama na putu do konačne destinacije. Iskrcaj je dopušten isključivo u konačnoj destinaciji navedenoj na karti.": "Passengers may not leave the vessel at intermediate ports before reaching their final destination. Disembarkation is permitted only at the final destination stated on the ticket.",
