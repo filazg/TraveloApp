@@ -6,6 +6,8 @@
 // buildUblInvoice jsdoc).
 // Output: UBL 2.1 XML string (bez BOM-a, UTF-8).
 
+const { drzavaIso } = require('../../helpers/drzavaIso');
+
 const xmlEscape = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -177,8 +179,10 @@ const invoiceLineBlock = (l, index) => `
  */
 function buildUblInvoice(data) {
     const inv = data.invoice || {};
-    const sup = data.supplier || {};
-    const cus = data.customer || {};
+    // Država mora biti ISO kod (BR-CL-14, BR-CO-09) — na računima je često
+    // spremljen naziv ("Hrvatska"), pa se ovdje svodi na kod.
+    const sup = { ...(data.supplier || {}), country: drzavaIso(data.supplier?.country) };
+    const cus = { ...(data.customer || {}), country: drzavaIso(data.customer?.country) };
     const pay = data.payment || { means_code: '10' };
     const items = Array.isArray(data.items) ? data.items : [];
     // Privitci (npr. PDF racuna). Bez njih se ne ispisuje nista, pa stariji
