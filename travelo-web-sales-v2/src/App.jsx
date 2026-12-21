@@ -417,7 +417,7 @@ export default function App() {
                 <div className="action">
                   {draft.parentId
                     ? <button className="back" onClick={backReturn}>← {T('Natrag')}</button>
-                    : <span className="quiet">{T('Pronađite putovanje')}<br />{T('u nekoliko koraka.')}</span>}
+                    : <span className="quiet nav-note">{T('Molimo ne koristiti navigaciju u Vašem pregledniku već unutar same stranice.')}</span>}
                   <button className="primary" onClick={proceed}>{T('Odaberi karte')}</button>
                 </div>
               </>

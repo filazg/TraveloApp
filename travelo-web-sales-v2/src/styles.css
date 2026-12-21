@@ -46,3 +46,6 @@ header nav{gap:20px}.header-menu{position:relative}.menu-toggle{display:grid;pla
 @media(max-width:800px){.payment-download-card>a,.payment-download-card>span.payment-secondary{grid-column:1/-1;width:100%}}
 .expired-note{background:#fdf0f0;border:1px solid #f1c9cb;border-radius:10px;padding:13px 15px;margin:0 0 20px;font-size:13px}
 .ticket-type p.anchor-price{font-size:12px;color:#536781;margin-top:2px}
+/* Napomena lijevo od "Odaberi karte": dulji tekst, ne smije se stisnuti uz gumb. */
+.quiet.nav-note{max-width:420px;margin-right:20px;line-height:1.5}
+@media(max-width:800px){.quiet.nav-note{max-width:none;flex:1}}
