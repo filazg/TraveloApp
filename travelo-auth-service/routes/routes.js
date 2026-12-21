@@ -20,6 +20,7 @@ const {
     terminalReportController,
 } = require('../controllers/adminControllers/adminLogsController');
 const { createPartnerApiLogController, getPartnerApiLogsController, getPartnerApiLogController, getPartnerApiLimitsController } = require('../controllers/adminControllers/partnerApiLogsController');
+const { listAppVersionsController, saveAppVersionController, deleteAppVersionController, getDeviceStatesController } = require('../controllers/adminControllers/appVersionsController');
 const { createTerminalLogController, getTerminalLogsController, getTerminalLogController } = require('../controllers/adminControllers/terminalLogsController');
 const router = express.Router();
 
@@ -117,6 +118,21 @@ router
 router
     .route('/admin/device_connections')
     .get(getDeviceConnectionsController)
+
+// Zadnje stanje po uređaju (SN, zadnje spajanje, promjena verzije, pravilo).
+router
+    .route('/admin/device_states')
+    .get(getDeviceStatesController)
+
+// Verzije aplikacija (Sistem → Verzije aplikacija) — zove samo BFF.
+router
+    .route('/admin/app_versions')
+    .get(listAppVersionsController)
+    .post(saveAppVersionController)
+
+router
+    .route('/admin/app_versions/delete')
+    .post(deleteAppVersionController)
 
 // Log spajanja partnera preko API-ja: upis šalje channel-api (server-to-server),
 // čita BFF (samo admin).

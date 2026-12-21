@@ -44,8 +44,9 @@ const ADMIN_MODULE = {
             icon: "AdminPanelSettings",
             items: [
                 { label: "Desktop verzije", subtitle: "Objava verzija desktop aplikacije", icon: "Download", path: "/desk_updater" },
+                { label: "Verzije aplikacija", subtitle: "Aktualna verzija desk/mobile i hitnost nadogradnje", icon: "SystemUpdate", path: "/admin/app_versions" },
                 { label: "Prijave na sustav", subtitle: "Log prijava portal korisnika", icon: "RecentActors", path: "/admin/login_logs" },
-                { label: "Uređaji i verzije", subtitle: "Zadnje stanje po uređaju", icon: "Devices", path: "/admin/devices" },
+                { label: "Uređaji i verzije", subtitle: "Stanje po uređaju — SN, spajanje, ažuriranje", icon: "Devices", path: "/admin/devices" },
                 { label: "API partneri", subtitle: "Log spajanja partnera preko API-ja", icon: "Handshake", path: "/admin/api_logs" },
                 { label: "Prekoračenja limita", subtitle: "Adrese preko dopuštenog pozivanja API-ja", icon: "AccessTime", path: "/admin/api_limits" },
                 { label: "Komunikacija uređaja", subtitle: "Log poziva deska i mobilne prema poslužitelju", icon: "Sync", path: "/admin/terminal_logs" },

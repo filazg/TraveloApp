@@ -51,6 +51,7 @@ import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AnchorIcon from "@mui/icons-material/Anchor";
 import DownloadIcon from "@mui/icons-material/Download";
+import SystemUpdateIcon from "@mui/icons-material/SystemUpdate";
 // Modul KONTROLA
 import VerifiedIcon from "@mui/icons-material/Verified";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
@@ -119,5 +120,6 @@ export const iconsMap = {
   AccountTree: AccountTreeIcon,
   Anchor: AnchorIcon,
   Download: DownloadIcon,
+  SystemUpdate: SystemUpdateIcon,
   Sync: SyncIcon,
 };

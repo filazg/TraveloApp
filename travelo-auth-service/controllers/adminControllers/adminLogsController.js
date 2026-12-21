@@ -3,6 +3,7 @@
 // heartbeata (terminalReport) šalje desk/mobile pri pokretanju preko gatewaya.
 
 const { Op } = require("sequelize");
+const { izracunajPravilo, ucitajAktivne } = require("./appVersionsController");
 
 const klijentIp = (req) => {
     const xff = String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
@@ -52,11 +53,12 @@ const getDeviceConnectionsController = async (req, res) => {
 // (bez greške).
 const terminalReportController = async (req, res) => {
     try {
-        const { TerminalsModel, DeviceConnectionsModel, DeviceLoginLogsModel } = req.app.locals.models;
+        const { TerminalsModel, DeviceConnectionsModel, DeviceLoginLogsModel, AppVersionsModel } = req.app.locals.models;
         // Ide kroz gateway (terminal_auth, is_login) koji radi
         // res.status(resp.data.status).json(resp.data.data) — pa MORAMO vratiti
         // omotač { status, data }, inače gateway padne i klijent čeka do timeouta.
         const { tid, app_version, client, username } = req.body || {};
+        const serial = req.body?.serial_number ? String(req.body.serial_number).trim().slice(0, 100) : null;
         if (!tid) return res.status(200).json({ status: 200, data: { msg: "ignored" } });
 
         const terminal = await TerminalsModel.findOne({ where: { tid } });
@@ -65,19 +67,31 @@ const terminalReportController = async (req, res) => {
         const ip = klijentIp(req);
 
         // Zadnje stanje po uređaju (upsert) — brzi uvid u trenutnu verziju.
+        const sad = new Date();
         const zadnjeStanje = {
             tid,
             terminal_uuid: terminal.uuid,
             client: client || null,
             app_version: app_version || null,
             ip_address: ip,
-            last_seen: new Date(),
+            last_seen: sad,
         };
+        // SN i korisnik se ne brišu javljanjem koje ih ne nosi (npr. periodični
+        // heartbeat bez prijavljenog korisnika).
+        if (serial) zadnjeStanje.serial_number = serial;
+        if (username) zadnjeStanje.last_username = username;
         const postojeci = await DeviceConnectionsModel.findOne({ where: { tid } });
         if (postojeci) {
+            // Promjena verzije = uređaj je nadograđen (ili vraćen) — pamti kad i s koje.
+            if (app_version && postojeci.app_version && postojeci.app_version !== app_version) {
+                zadnjeStanje.version_changed_at = sad;
+                zadnjeStanje.previous_version = postojeci.app_version;
+            } else if (app_version && !postojeci.version_changed_at) {
+                zadnjeStanje.version_changed_at = postojeci.createdAt || sad;
+            }
             await postojeci.update(zadnjeStanje);
         } else {
-            await DeviceConnectionsModel.create(zadnjeStanje);
+            await DeviceConnectionsModel.create({ ...zadnjeStanje, version_changed_at: sad });
         }
 
         // Povijest javljanja (append) — svaki login/heartbeat, uz username.
@@ -88,9 +102,20 @@ const terminalReportController = async (req, res) => {
             app_version: app_version || null,
             username: username || null,
             ip_address: ip,
+            serial_number: serial,
         });
 
-        return res.status(200).json({ status: 200, data: { msg: "ok" } });
+        // Pravilo nadogradnje za ovaj uređaj (null = ažuran). Terminal ga sprema
+        // i po njemu prikazuje traku / blokira prodaju — vidi appVersionsController.
+        let update = null;
+        try {
+            const verzije = await ucitajAktivne(AppVersionsModel);
+            update = izracunajPravilo(verzije, client, app_version, sad);
+        } catch (e) {
+            console.log("terminalReport pravilo nadogradnje:", e?.message || e);
+        }
+
+        return res.status(200).json({ status: 200, data: { msg: "ok", update } });
     } catch (error) {
         console.log("terminalReportController error:", error?.message || error);
         // Ne rušimo klijenta zbog telemetrije.

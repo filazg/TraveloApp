@@ -25,3 +25,4 @@ dist-ssr
 
 # Feed za auto-update deska (veliki .exe) — ne u repo
 desk_updates/
+mobile_updates/

@@ -16,6 +16,13 @@ module.exports = (sequelize) => {
             app_version: { type: DataTypes.STRING, allowNull: true },
             ip_address: { type: DataTypes.STRING, allowNull: true },
             last_seen: { type: DataTypes.DATE, allowNull: true },
+            // Serijski broj koji je uređaj sam javio (Sunmi SN / SN računala).
+            serial_number: { type: DataTypes.STRING, allowNull: true },
+            // Zadnji korisnik koji se prijavio na uređaj.
+            last_username: { type: DataTypes.STRING, allowNull: true },
+            // Kad se verzija zadnji put promijenila i s koje.
+            version_changed_at: { type: DataTypes.DATE, allowNull: true },
+            previous_version: { type: DataTypes.STRING, allowNull: true },
         },
         { freezeTableName: true, tableName: "device_connections", timestamps: true },
     );

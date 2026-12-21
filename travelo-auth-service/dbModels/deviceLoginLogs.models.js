@@ -20,6 +20,7 @@ module.exports = (sequelize) => {
             // za startup heartbeat (tada još nitko nije prijavljen).
             username: { type: DataTypes.STRING, allowNull: true },
             ip_address: { type: DataTypes.STRING, allowNull: true },
+            serial_number: { type: DataTypes.STRING, allowNull: true },
         },
         { freezeTableName: true, tableName: "device_login_logs", timestamps: true },
     );

@@ -63,6 +63,7 @@ const {
 const { handleListVoyagePlansFeature, handleUpsertVoyagePlanFeature, handleSetVoyagePlanActiveFeature } = require('../features/boat/voyagePlanHandlers');
 const { handleGetModulesConfigFeature } = require('../features/system/modulesHandler');
 const { handleGetDownloadsFeature, handleDownloadFileFeature } = require('../features/system/downloadsHandler');
+const { handleListAppVersions, handleSaveAppVersion, handleDeleteAppVersion, handleGetDeviceStates, handleMobileApkUpload, handleMobileApkList, handleMobileApkDelete } = require('../features/system/appVersionsHandlers');
 const { handleDeskUpdaterUpload, handleDeskUpdaterList, handleDeskUpdaterDelete, handleDeskUpdaterActivate } = require('../features/system/deskUpdaterHandlers');
 const { handleGetLoginLogsFeature, handleGetDeviceConnectionsFeature, handleGetAkdLogsFeature, handleGetPartnerApiLogsFeature, handleGetPartnerApiLogFeature, handleGetPartnerApiLimitsFeature, handleGetTerminalLogsFeature, handleGetTerminalLogFeature } = require('../features/system/adminLogsHandlers');
 const { handleGetSeopProtokolFeature, handleSetSeopProtokolFeature } = require('../features/system/seopProtokolHandlers');
@@ -579,6 +580,36 @@ router
 router
     .route('/admin/device_connections')
     .post(handleGetDeviceConnectionsFeature)
+
+// Sistem → Uređaji i verzije: zadnje stanje po uređaju (samo admin).
+router
+    .route('/admin/device_states')
+    .post(handleGetDeviceStates)
+
+// Sistem → Verzije aplikacija: pravila nadogradnje + APK feed (samo admin).
+router
+    .route('/admin/app_versions')
+    .post(handleListAppVersions)
+
+router
+    .route('/admin/app_versions/save')
+    .post(handleSaveAppVersion)
+
+router
+    .route('/admin/app_versions/delete')
+    .post(handleDeleteAppVersion)
+
+router
+    .route('/admin/mobile_apk/upload')
+    .post(handleMobileApkUpload)
+
+router
+    .route('/admin/mobile_apk/list')
+    .post(handleMobileApkList)
+
+router
+    .route('/admin/mobile_apk/delete')
+    .post(handleMobileApkDelete)
 
 router
     .route('/admin/akd_logs')

@@ -7,6 +7,7 @@ import HandshakeIcon from "@mui/icons-material/Handshake";
 import SpeedIcon from "@mui/icons-material/Speed";
 import SyncIcon from "@mui/icons-material/Sync";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
+import SystemUpdateIcon from "@mui/icons-material/SystemUpdate";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { authSliceData } from "../auth/authSlice";
@@ -91,6 +92,12 @@ export default function AdminPage() {
             path: "/desk_updater",
         },
         {
+            title: "Verzije aplikacija",
+            subtitle: "Aktualna verzija desk/mobile i hitnost nadogradnje (obavijest … kritično)",
+            icon: SystemUpdateIcon,
+            path: "/admin/app_versions",
+        },
+        {
             title: "Prijave na sustav",
             subtitle: "Log prijava portal korisnika (uspjeh/neuspjeh)",
             icon: LoginIcon,
@@ -98,7 +105,7 @@ export default function AdminPage() {
         },
         {
             title: "Uređaji i verzije",
-            subtitle: "Zadnje stanje po uređaju — verzija i spajanje",
+            subtitle: "Stanje po uređaju — SN, zadnje spajanje i ažuriranje verzije",
             icon: DevicesOtherIcon,
             path: "/admin/devices",
         },
