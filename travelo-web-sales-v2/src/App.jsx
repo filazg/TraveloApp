@@ -8,7 +8,7 @@ import {
   newDraft, returnDraft, canReturn, total, cartTotal, removeTicket, todayISO, tripTimes, tripDuration, stopsText, disembarkationNote, harborNotes,
   regularPrices, islandPrice, hasPayingTicket, countsForTrip, orderData, validOib, MAX_PER_TYPE, HOLD_SECONDS,
 } from './cart.js';
-import { getHarbors, searchTrips, confirmOrder, sudregLookup, getDisplaySettings } from './api.js';
+import { getHarbors, searchTrips, confirmOrder, sudregLookup, getDisplaySettings, getCountries } from './api.js';
 import { translate } from './translations.js';
 import mastercardLogo from './assets/cards/mastercard.png';
 import maestroLogo from './assets/cards/maestro.png';
@@ -98,6 +98,21 @@ export default function App() {
   // Naziv sidrene cijene zadaje se u portalu; prazno = zadani prijevod.
   const [display, setDisplay] = useState({});
   useEffect(() => { getDisplaySettings().then(setDisplay); }, []);
+
+  // Države za R1 račun: fiksni izbor (Hrvatska prva). Na račun i u adresar ide
+  // hrvatski naziv, kao i iz ostalih kanala; prikaz prati jezik.
+  const [countries, setCountries] = useState([]);
+  useEffect(() => {
+    getCountries().then((list) => setCountries(
+      [...list].sort((a, b) => (b.code === 'HR') - (a.code === 'HR')),
+    ));
+  }, []);
+  // Sudski registar zna vratiti kod (HR) ili naziv — u izboru je uvijek naziv.
+  const countryName = (v) => {
+    const s = String(v || '').trim();
+    const c = countries.find((x) => x.code === s.toUpperCase() || x.name_hr.toLowerCase() === s.toLowerCase() || x.name_en.toLowerCase() === s.toLowerCase());
+    return c ? c.name_hr : s;
+  };
   const anchorLabel = (language === 'en' ? display.anchor_price_label_en : display.anchor_price_label)
     || T('Cijena na');
 
@@ -290,7 +305,7 @@ export default function App() {
           companyName: r.naziv || b.companyName,
           address: r.adresa || b.address,
           town: r.mjesto || b.town,
-          country: r.drzava || 'Hrvatska',
+          country: countryName(r.drzava) || 'Hrvatska',
           email: b.email || r.email || '',
         }));
         setOibNote('Popunjeno iz sudskog registra.');
@@ -523,7 +538,15 @@ export default function App() {
                       {field('address', 'Adresa tvrtke')}
                       {field('postalCode', 'Poštanski broj', 'text', { inputMode: 'numeric', maxLength: 10 })}
                       {field('town', 'Mjesto')}
-                      {field('country', 'Država')}
+                      {countries.length ? (
+                        <div key="country">
+                          <label htmlFor="country">{T('Država')}</label>
+                          <select id="country" required value={buyer.country} onChange={(ev) => setBuyer({ ...buyer, country: ev.target.value })}>
+                            {!countries.some((c) => c.name_hr === buyer.country) && <option value="">{T('Odaberite državu')}</option>}
+                            {countries.map((c) => <option key={c.code} value={c.name_hr}>{language === 'en' ? c.name_en : c.name_hr}</option>)}
+                          </select>
+                        </div>
+                      ) : field('country', 'Država')}
                     </div>
                   )}
                   <div className="fields">

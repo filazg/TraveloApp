@@ -58,6 +58,17 @@ export const getDisplaySettings = async () => {
   }
 };
 
+// Države za R1 račun (portal: šifrarnik država, samo aktivne). Greška nije
+// kobna — tada se država upisuje ručno.
+export const getCountries = async () => {
+  try {
+    const json = await request('countries');
+    return json?.data?.countries || [];
+  } catch {
+    return [];
+  }
+};
+
 export const getHarbors = async () => {
   const json = await request('harbors');
   return (json?.data?.harbors || []).filter((h) => h.is_active !== false);
