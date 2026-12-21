@@ -408,7 +408,7 @@ export default function App() {
                           })}
                         </div>
                         {draft.trip?.stops?.length > 0 && (
-                          <p className="route-disembarkation-note">*{T(disembarkationNote)}<br /><br />{T('Hvala na razumijevanju.')}</p>
+                          <p className="route-disembarkation-note">*{T(disembarkationNote)}</p>
                         )}
                       </fieldset>
                     )}

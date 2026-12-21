@@ -13,7 +13,7 @@
 export const MAX_PER_TYPE = 12;
 export const HOLD_SECONDS = 15 * 60;
 
-export const disembarkationNote = 'Nije dozvoljeno napuštati plovilo u lukama na putu do konačne destinacije. Iskrcaj je dopušten isključivo u konačnoj destinaciji navedenoj na karti.';
+export const disembarkationNote = 'Nije dozvoljeno napuštati plovilo u lukama na putu do konačne destinacije.';
 
 // Polasci stižu kao tekst "DD.MM.YYYY. HH:mm" — new Date() ga ne čita.
 export function parseDeparture(text) {

@@ -12,7 +12,7 @@ export function RouteNotes({ trip, T }) {
   return (
     <>
       <p className="basket-route-stops">{T('Stajanja')}: {stopsText(trip)}</p>
-      <p className="route-disembarkation-note">*{T(disembarkationNote)}<br /><br />{T('Hvala na razumijevanju.')}</p>
+      <p className="route-disembarkation-note">*{T(disembarkationNote)}</p>
     </>
   );
 }
