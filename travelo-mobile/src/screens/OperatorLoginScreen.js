@@ -27,7 +27,7 @@ import { poruka } from '../components/AppDialog';
 
 // Native bcrypt verifier (Kotlin jbcrypt) — ~50-100ms umjesto 0.5-1.5s za pure-JS bcryptjs.
 // Fallback na bcryptjs ako native modul nije dostupan (npr. starije instalacije bez rebuildanog APK-a).
-const { AppAuth } = NativeModules;
+const { AppAuth, Kiosk } = NativeModules;
 
 // Prijava sifrom je zasad sakrivena — operateri se prijavljuju korisnickim
 // imenom i lozinkom. Kod ostaje na mjestu jer je odluka o nacinu prijave, ne o
@@ -139,6 +139,34 @@ export default function OperatorLoginScreen() {
     // Odjava operatera je prirodan trenutak za osvježavanje: sljedeći operater
     // treba važeće šifre i dozvole. Tiho — ako nema veze, radi se sa spremljenom
     // kopijom.
+    // Kiosk način: nadogradnja iz Sunmi storea smije proći samo dok uređaj stoji
+    // na prijavi — izvan nje (prodaja) instaliranje je zabranjeno.
+    // Gumb "Nadogradnja" vidi se samo na uređaju u kiosk načinu.
+    const [kioskUredaj, setKioskUredaj] = useState(false);
+    useEffect(() => {
+        Kiosk?.setInstallAllowed?.(true)
+            .then((st) => setKioskUredaj(!!(st?.vlasnikUredaja && st?.ukljuceno)))
+            .catch(() => {});
+        return () => { Kiosk?.setInstallAllowed?.(false).catch(() => {}); };
+    }, []);
+
+    // Store novu verziju provjerava pri paljenju uređaja i tada je instalira
+    // (uz svoj prozor s odbrojavanjem), pa se uređaj ponovno pokreće.
+    const nadogradnja = () => {
+        poruka(
+            'Nadogradnja',
+            'Uređaj će se ponovno pokrenuti i preuzeti novu verziju aplikacije iz Sunmi storea, ako postoji. Nastaviti?',
+            [
+                { text: 'Odustani', style: 'cancel' },
+                {
+                    text: 'Ponovno pokreni', onPress: () => {
+                        Kiosk.rebootForUpdate().catch((e) => poruka('Nadogradnja', e?.message || 'Ponovno pokretanje nije uspjelo.'));
+                    },
+                },
+            ],
+        );
+    };
+
     const mountRefreshRef = useRef(false);
     useEffect(() => {
         if (mountRefreshRef.current || sync.loading) return;
@@ -255,6 +283,12 @@ export default function OperatorLoginScreen() {
                     >
                         <Text style={styles.btnLinkText}>Osvježi podatke</Text>
                     </TouchableOpacity>
+
+                    {kioskUredaj ? (
+                        <TouchableOpacity style={styles.btnLink} onPress={nadogradnja}>
+                            <Text style={styles.btnLinkText}>Nadogradnja</Text>
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
 
                 {!sync.users.length && (

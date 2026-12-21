@@ -20,6 +20,7 @@ class KioskModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
         putBoolean("ukljuceno", KioskManager.ukljuceno(ctx))
         putBoolean("zakljucano", KioskManager.zakljucano(ctx))
         putBoolean("privremenoOtkljucano", KioskManager.privremenoOtkljucano)
+        putBoolean("instalacijaZabranjena", KioskInstalacije.instalacijaZabranjena(ctx))
     }
 
     // Radnja nad aktivnošću; nakon nje vraća novo stanje. Stanje zaključanosti
@@ -58,6 +59,33 @@ class KioskModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
     fun relock(promise: Promise) = naAktivnosti(promise) { a ->
         KioskManager.privremenoOtkljucano = false
         KioskManager.primijeni(a)
+    }
+
+    // Ekran prijave dopušta nadogradnju (true), izlazak s njega je zabranjuje.
+    @ReactMethod
+    fun setInstallAllowed(da: Boolean, promise: Promise) {
+        try {
+            KioskInstalacije.dopustiInstalaciju(ctx, da)
+            promise.resolve(stanje())
+        } catch (e: Exception) {
+            promise.reject("KIOSK", e.message ?: e.toString())
+        }
+    }
+
+    // Nadogradnja iz Sunmi storea: store novu verziju sigurno provjerava pri
+    // paljenju uređaja, pa se instaliranje dopusti i uređaj ponovno pokrene.
+    @ReactMethod
+    fun rebootForUpdate(promise: Promise) {
+        try {
+            if (!KioskManager.jeVlasnikUredaja(ctx)) throw IllegalStateException("Aplikacija nije vlasnik uređaja")
+            KioskInstalacije.dopustiInstalaciju(ctx, true)
+            android.util.Log.i("Kiosk", "ponovno pokretanje radi nadogradnje")
+            val dpm = ctx.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
+            dpm.reboot(KioskManager.admin(ctx))
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("KIOSK", e.message ?: e.toString())
+        }
     }
 
     @ReactMethod

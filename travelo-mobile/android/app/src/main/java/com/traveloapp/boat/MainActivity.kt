@@ -11,6 +11,7 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.traveloapp.boat.akd.AkdCardModule
 import com.traveloapp.boat.kiosk.KioskManager
+import com.traveloapp.boat.kiosk.KioskInstalacije
 
 class MainActivity : ReactActivity() {
 
@@ -48,6 +49,7 @@ class MainActivity : ReactActivity() {
         AkdCardModule.getInstance()?.resumeIfScanning(this)
         // Kiosk način: pri svakom povratku (i nakon 7pay naplate) uređaj se vraća
         // u zaključano stanje ako je kiosk uključen. Bez vlasnika uređaja ništa.
+        KioskInstalacije.aktivnost = java.lang.ref.WeakReference(this)
         KioskManager.primijeni(this)
         // Zaključavanje sustav uključuje asinkrono — traka se uskladi malo kasnije.
         window.decorView.postDelayed({ sakrijTipke() }, 500)

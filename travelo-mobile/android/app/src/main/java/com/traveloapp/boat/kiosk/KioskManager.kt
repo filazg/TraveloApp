@@ -128,6 +128,7 @@ object KioskManager {
         fun korak(naziv: String, radnja: () -> Unit) =
             try { radnja() } catch (e: Exception) { Log.w(TAG, "$naziv: ${e.message}") }
         korak("stopLockTask") { if (zakljucano(activity)) activity.stopLockTask() }
+        korak("zabranaInstalacije") { dpm.clearUserRestriction(admin, android.os.UserManager.DISALLOW_INSTALL_APPS) }
         korak("lockTaskPackages") { dpm.setLockTaskPackages(admin, arrayOf()) }
         korak("preferredHome") { dpm.clearPackagePersistentPreferredActivities(admin, activity.packageName) }
         @Suppress("DEPRECATION")
