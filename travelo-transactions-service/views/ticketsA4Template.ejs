@@ -291,6 +291,7 @@
                 <td class="code"><%= ti.ticket_code %></td>
                 <td>
                   <%= ti.ticket_type_name || "" %>
+                  <% if (ti.dodatno) { %><div class="muted">+ Dodatno / Extra: <%= ti.dodatno %></div><% } %>
                   <% if (ti.is_island && ti.seop_card_no) { %>
                     <div class="muted"><%= ti.seop_card_no %></div>
                   <% } %>
@@ -349,7 +350,7 @@
               <div class="facts">
                 <div class="cell">
                   <div class="k">Vrsta karte / Fare</div>
-                  <div class="v"><%= ti.ticket_type_name || "" %></div>
+                  <div class="v"><%= ti.ticket_type_name || "" %><% if (ti.dodatno) { %> + Dodatno / Extra: <%= ti.dodatno %><% } %></div>
                 </div>
                 <div class="cell">
                   <div class="k">Linija / Line</div>

@@ -1,6 +1,8 @@
 export const translations = {
   "Cijena na": "Price on",
   "Odaberite državu": "Select a country",
+  "uz kartu": "with ticket",
+  "najviše": "max.",
   "Međuluke": "Stops",
   "Previše upita u kratkom vremenu. Pričekajte minutu pa pokušajte ponovno.": "Too many requests in a short time. Please wait a minute and try again.",
   "Vaša rezervacija": "Your booking",

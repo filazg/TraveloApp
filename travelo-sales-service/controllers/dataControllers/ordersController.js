@@ -89,6 +89,24 @@ const createOrderController = async (req, res) => {
 
         let total = 0;
         const pricedItems = items.map(it => {
+            // Dodatna karta (dojenče uz kartu roditelja, web prodaja): 0 €, ne
+            // mora imati cijenu u cjeniku relacije — kao na desku i mobileu.
+            // Pravila (vrsta roditelja, max po karti) provjerava web-sales.
+            if (it.is_extra === true) {
+                const qty = Math.max(0, parseInt(it.qty, 10) || 0);
+                return {
+                    ticket_type_uuid: it.ticket_type_uuid,
+                    ticket_type_name: priceByTicketType[it.ticket_type_uuid]?.ticket_type_name || it.ticket_type_name || "",
+                    qty,
+                    unit_price: 0,
+                    subtotal: 0,
+                    is_island: false,
+                    is_extra: true,
+                    extra_parent_type: it.extra_parent_type || null,
+                    extra_max_qty: Math.max(1, parseInt(it.extra_max_qty, 10) || 1),
+                    seop_namjena: it.seop_namjena || null,
+                };
+            }
             const price = priceByTicketType[it.ticket_type_uuid];
             if (!price) throw new Error(`Unknown ticket_type_uuid: ${it.ticket_type_uuid}`);
             const qty = Math.max(0, parseInt(it.qty, 10) || 0);

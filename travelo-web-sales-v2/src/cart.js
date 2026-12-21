@@ -8,6 +8,7 @@
 //   trip            — polazak iz /search_trips (uuid, departure, prices, …)
 //   counts          — { [ticket_type_uuid]: količina } za obične karte
 //   island          — otočne karte, svaka za jednu provjerenu iskaznicu
+//   extras          — { 'roditelj|dodatna': količina } dodatne karte (dojenče)
 // }
 
 export const MAX_PER_TYPE = 12;
@@ -81,6 +82,44 @@ export function islandUnitPrice(priceRow, result) {
   return result?.primjeni_popust ? +(base * (1 - pct / 100)).toFixed(2) : +base.toFixed(2);
 }
 
+// Dodatne karte (dojenče) polaska: uz koju vrstu idu i koliko po karti.
+// Pretraga ih šalje uz cijenu roditelja (prices[].extras); 0 €.
+export function extrasOf(trip) {
+  const out = [];
+  for (const p of trip?.prices || []) {
+    for (const e of p.extras || []) {
+      out.push({ key: `${p.ticket_type_uuid}|${e.ticket_type_uuid}`, parent: p, extra: e });
+    }
+  }
+  return out;
+}
+
+// Koliko karata roditelja te vrste ima putovanje (obične + otočne).
+export function parentQty(leg, parentUuid) {
+  return (leg.counts?.[parentUuid] || 0)
+    + (leg.island || []).filter((t) => t.ticket_type_uuid === parentUuid).length;
+}
+
+export function maxExtras(leg, x) {
+  return Math.max(1, Number(x.extra.max_qty) || 1) * parentQty(leg, x.parent.ticket_type_uuid);
+}
+
+// Višak dodatnih nestaje kad se roditelj smanji ili ukloni (kao desk/POS).
+// Vraća isti objekt ako nema promjene.
+export function clampExtras(leg) {
+  const extras = leg.extras || {};
+  const out = {};
+  let changed = false;
+  for (const x of extrasOf(leg.trip)) {
+    const q = Math.min(extras[x.key] || 0, maxExtras(leg, x));
+    if (q > 0) out[x.key] = q;
+  }
+  for (const k of new Set([...Object.keys(extras), ...Object.keys(out)])) {
+    if ((extras[k] || 0) !== (out[k] || 0)) changed = true;
+  }
+  return changed ? { ...leg, extras: out } : leg;
+}
+
 export function ticketLines(leg) {
   const lines = regularPrices(leg.trip)
     .filter((p) => (leg.counts[p.ticket_type_uuid] || 0) > 0)
@@ -90,6 +129,10 @@ export function ticketLines(leg) {
     });
   for (const t of leg.island || []) {
     lines.push({ key: `island-${t.card_no}`, name: t.ticket_type_name, note: t.card_no, qty: 1, price: t.price, amount: t.price });
+  }
+  for (const x of extrasOf(leg.trip)) {
+    const qty = leg.extras?.[x.key] || 0;
+    if (qty > 0) lines.push({ key: `extra-${x.key}`, name: x.extra.ticket_type_name, extra: true, qty, price: 0, amount: 0 });
   }
   return lines;
 }
@@ -118,7 +161,7 @@ export function removeTicket(cart, id) {
 }
 
 export function newDraft() {
-  return { id: null, parentId: null, from: null, to: null, date: '', trip: null, counts: {}, island: [] };
+  return { id: null, parentId: null, from: null, to: null, date: '', trip: null, counts: {}, island: [], extras: {} };
 }
 
 // Povratak: luke obrnute i zaključane, količine kopirane (neovisno se mijenjaju).
@@ -131,6 +174,7 @@ export function returnDraft(parent) {
     to: parent.from,
     date: parent.date,
     counts: { ...parent.counts },
+    extras: { ...(parent.extras || {}) },
   };
 }
 
@@ -174,6 +218,20 @@ export function orderData(cart) {
         seop_otok: t.seop_otok,
         seop_discount_pct: t.seop_discount_pct,
       });
+    }
+    // Dodatne karte (dojenče) — uz kartu roditelja, 0 €; pravila provjerava poslužitelj.
+    for (const x of extrasOf(leg.trip)) {
+      const qty = leg.extras?.[x.key] || 0;
+      if (qty > 0) {
+        ticketsData.push({
+          ticket_type_uuid: x.extra.ticket_type_uuid,
+          ticket_type_name: x.extra.ticket_type_name,
+          quantity: qty,
+          is_island: false,
+          is_extra: true,
+          extra_parent_type: x.parent.ticket_type_uuid,
+        });
+      }
     }
     const trip = leg.trip;
     return {

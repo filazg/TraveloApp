@@ -53,6 +53,8 @@ const toTemplateTicket = async (t) => ({
     ticket_code: brojZaIspis(t.ticket_code, t.ticket_code_suffix),
     ticket_type_uuid: t.ticket_type_uuid,
     ticket_type_name: t.ticket_type_name,
+    dodatno: opisDodatnih(t._dodatne),
+    dodatne: (t._dodatne || []).map((d) => ({ ticket_type_uuid: d.ticket_type_uuid, ticket_type_name: d.ticket_type_name })),
     departure: t.departure,
     departure_harbor_name: t.departure_harbor_name,
     departure_harbor_id: t.departure_harbor_id,
@@ -113,6 +115,31 @@ const podaciTvrtke = async () => {
     }
 };
 
+// Dodatna karta (dojenče uz kartu roditelja) nema svoju kartu ni QR — kao na
+// desku i mobileu ispisuje se kao "+ Dodatno" na karti roditelja. Bez
+// roditelja u istom ispisu (npr. pregled samo te karte) ostaje zasebna.
+const spojiDodatne = (tickets) => {
+    const svi = tickets.map((t) => (t.toJSON ? t.toJSON() : { ...t }));
+    const poUuidu = new Map(svi.map((t) => [t.ticket_uuid, t]));
+    const ostaju = [];
+    for (const t of svi) {
+        const roditelj = t.is_extra && t.extra_of_ticket_uuid ? poUuidu.get(t.extra_of_ticket_uuid) : null;
+        if (roditelj && !roditelj.is_extra) {
+            (roditelj._dodatne = roditelj._dodatne || []).push(t);
+        } else {
+            ostaju.push(t);
+        }
+    }
+    return ostaju;
+};
+
+// "Dojenče (0-1)" ili "2 × Dojenče (0-1)" — po vrsti.
+const opisDodatnih = (dodatne = []) => {
+    const n = new Map();
+    for (const d of dodatne) n.set(d.ticket_type_name, (n.get(d.ticket_type_name) || 0) + 1);
+    return [...n].map(([ime, k]) => (k > 1 ? `${k} × ${ime}` : ime)).join(', ') || null;
+};
+
 const loadTickets = async ({ TicketsModel, order_uuid, order_uuids, ticket_uuid, kopija = null }) => {
     const where = { is_active: true };
     // Jedna karta: pregled iz portala, gdje se trazi bas ta karta, a ne cijela
@@ -120,7 +147,7 @@ const loadTickets = async ({ TicketsModel, order_uuid, order_uuids, ticket_uuid,
     if (ticket_uuid) where.ticket_uuid = ticket_uuid;
     else if (Array.isArray(order_uuids) && order_uuids.length) where.order_uuid = order_uuids;
     else if (order_uuid) where.order_uuid = order_uuid;
-    const tickets = await TicketsModel.findAll({ where, order: [["id", "ASC"]] });
+    const tickets = spojiDodatne(await TicketsModel.findAll({ where, order: [["id", "ASC"]] }));
 
     // Ponovni ispis iz portala je kopija kao i svaka druga: evidentira se i
     // dobiva svoja tri znaka. Bez toga bi s pisaca izasla karta koja izgleda
@@ -183,6 +210,9 @@ const dopuniEngleski = async (ticketsData) => {
     return ticketsData.map((t) => ({
         ...t,
         ticket_type_name_eng: poUuidu.get(t.ticket_type_uuid) || t.ticket_type_name,
+        dodatno_eng: t.dodatne && t.dodatne.length
+            ? opisDodatnih(t.dodatne.map((d) => ({ ticket_type_name: poUuidu.get(d.ticket_type_uuid) || d.ticket_type_name })))
+            : null,
     }));
 };
 

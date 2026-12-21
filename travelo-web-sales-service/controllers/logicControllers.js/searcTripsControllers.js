@@ -1,7 +1,17 @@
 const { Sequelize } = require('sequelize');
 const { Op } = require("sequelize");
 const { isSaleOpen } = require('../../helpers/departureCutoff');
-const { desktopOnlyTicketTypes } = require('../../helpers/webTicketTypes');
+const { desktopOnlyTicketTypes, ticketTypeExtras } = require('../../helpers/webTicketTypes');
+
+// Dodatne karte (dojenče): ne nude se samostalno, nego uz cijenu roditelja kao
+// `extras` (0 €, do max_qty po karti roditelja). Dodatna ne mora imati cijenu
+// na relaciji — kao na desku/mobileu i u portal POS-u.
+const sDodatnima = (prices, extras) => prices
+    .filter((p) => !extras.extraUuids.has(p.ticket_type_uuid))
+    .map((p) => {
+        const uz = extras.byParent.get(p.ticket_type_uuid);
+        return uz && uz.length ? { ...p, extras: uz } : p;
+    });
 
 // Polasci se u bazi vode kao tekst ("DD.MM.YYYY. HH:mm"), pa ih ne može poredati
 // ni baza ni obična usporedba stringova — 9:00 bi došlo iza 17:00 jer se
@@ -41,6 +51,7 @@ const intermediateStops = async (RoutesModel, trip) => {
 const searchTripsController = async(req,res)=>{
     // Vrste samo za desk (web_sale = false) ne izlaze u web pretrazi.
     const samoDesk = await desktopOnlyTicketTypes();
+    const dodatne = await ticketTypeExtras();
     const { RoutesModel, TimetablePricesModel } = req.app.locals.models;  
     console.log('SEARCH', req.body)
     try {
@@ -188,7 +199,7 @@ const searchTripsController = async(req,res)=>{
             line_code: trip.line_code,
             line_name: trip.line_name,
             //capacity:capacityForTrip,
-            prices:pricesForTrip.filter((p) => !samoDesk.has(p.ticket_type_uuid)),
+            prices:sDodatnima(pricesForTrip.filter((p) => !samoDesk.has(p.ticket_type_uuid)), dodatne),
             stops: await intermediateStops(RoutesModel, trip)
           };
           tripsResult = [...tripsResult, newTrip];

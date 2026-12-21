@@ -2,7 +2,37 @@ const axios = require('axios');
 const { getCoreServiceConfigData } = require('../configSyncController');
 const { isSaleOpen, saleClosedMessage, isSailingCanceled, sailingCanceledMessage } = require('../../helpers/departureCutoff');
 const { initMonriPayment } = require('../../helpers/monriPayment');
-const { desktopOnlyTicketTypes } = require('../../helpers/webTicketTypes');
+const { desktopOnlyTicketTypes, ticketTypeExtras } = require('../../helpers/webTicketTypes');
+
+// Dodatne karte (dojenče) u narudžbi: samo uz kartu roditelja svoje vrste, do
+// max_qty po karti roditelja. Vraća poruku greške ili null; stavkama dodatnih
+// upisuje podatke s poslužitelja (namjena, max), ne iz preglednika.
+const provjeriDodatne = (ticketsData, extras, language) => {
+    const hr = language === 'hr';
+    for (const tt of ticketsData) {
+        if (!(tt.quantity > 0)) continue;
+        const jeDodatnaVrsta = extras.extraUuids.has(tt.ticket_type_uuid);
+        if (!tt.is_extra) {
+            if (jeDodatnaVrsta) return hr ? `Karta „${tt.ticket_type_name || ''}" prodaje se samo uz kartu roditelja.` : `Ticket "${tt.ticket_type_name || ''}" is only sold together with an adult ticket.`;
+            continue;
+        }
+        const def = (extras.byParent.get(tt.extra_parent_type) || []).find((d) => d.ticket_type_uuid === tt.ticket_type_uuid);
+        if (!def) return hr ? 'Dodatna karta nije dopuštena uz odabranu kartu.' : 'This additional ticket is not allowed with the selected ticket.';
+        const roditelja = ticketsData
+            .filter((r) => !r.is_extra && r.ticket_type_uuid === tt.extra_parent_type)
+            .reduce((z, r) => z + (Number(r.quantity) || 0), 0);
+        const ukupnoDodatnih = ticketsData
+            .filter((r) => r.is_extra && r.extra_parent_type === tt.extra_parent_type && r.ticket_type_uuid === tt.ticket_type_uuid)
+            .reduce((z, r) => z + (Number(r.quantity) || 0), 0);
+        if (ukupnoDodatnih > def.max_qty * roditelja) {
+            return hr ? `Uz ${roditelja} ${roditelja === 1 ? 'kartu' : 'karte'} moguće je najviše ${def.max_qty * roditelja} dodatnih karata.` : `At most ${def.max_qty * roditelja} additional tickets are allowed with ${roditelja} ticket(s).`;
+        }
+        tt.extra_max_qty = def.max_qty;
+        tt.seop_namjena = def.seop_type;
+        tt.ticket_type_name = def.ticket_type_name;
+    }
+    return null;
+};
 
 // Povratna adresa nakon Monrija za novu web prodaju (v2). Monri traži https,
 // pa se lokalni razvoj (http) vraća na testni poslužitelj — ista baza, pa se
@@ -89,6 +119,12 @@ const createOrderConfirmationController = async (req, res) => {
             });
         }
 
+        const dodatne = await ticketTypeExtras();
+        for (const r of routes) {
+            const greska = provjeriDodatne(r.ticketsData || [], dodatne, language);
+            if (greska) return res.status(409).json({ status: 409, data: { message: greska } });
+        }
+
         const coreConfig = await getCoreServiceConfigData();
         const salesUrl = coreConfig?.services?.sales?.url;
         if (!salesUrl) {
@@ -112,6 +148,14 @@ const createOrderConfirmationController = async (req, res) => {
                     seop_pravo: tt.seop_pravo || null,
                     seop_otok: tt.seop_otok || null,
                     seop_discount_pct: tt.seop_discount_pct ?? null,
+                    // Dodatna karta (dojenče) — 0 €, veže se uz kartu roditelja.
+                    ...(tt.is_extra ? {
+                        is_extra: true,
+                        ticket_type_name: tt.ticket_type_name,
+                        extra_parent_type: tt.extra_parent_type,
+                        extra_max_qty: tt.extra_max_qty,
+                        seop_namjena: tt.seop_namjena || null,
+                    } : {}),
                 }))
                 .filter(i => i.qty > 0);
             if (!items.length) continue;

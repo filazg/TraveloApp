@@ -103,7 +103,7 @@
         </div>
         <div class="t-abs row10" style="left: 57.8pt; top: 437pt; width: 400pt;">
             <% var seop = t.seop_card_no + (t.seop_pravo ? ' · ' + t.seop_pravo : '') + (t.seop_otok ? ' · ' + t.seop_otok : ''); %>
-            <b>Vrsta karte: <%= t.ticket_type_name %></b> / Fare: <%= t.ticket_type_name_eng || t.ticket_type_name %><br/>
+            <b>Vrsta karte: <%= t.ticket_type_name %><% if (t.dodatno) { %> + Dodatno: <%= t.dodatno %><% } %></b> / Fare: <%= t.ticket_type_name_eng || t.ticket_type_name %><% if (t.dodatno) { %> + Extra: <%= t.dodatno_eng || t.dodatno %><% } %><br/>
             <% if (t.line_code) { %><b>Linija: <%= t.line_code %></b> / Line: <%= t.line_code %><% } %>
             <% if (t.is_island && t.seop_card_no) { %><br/><b>Otočna karta: <%= seop %></b> / Island card: <%= seop %><% } %>
         </div>

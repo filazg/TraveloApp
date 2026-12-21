@@ -123,7 +123,7 @@
             <td colspan="1" width=" 20%">Ticket/Karta</td>
             <td colspan="3" width=" 60%">
               <h3>
-                <%= ti.ticket_type_name %><% if (ti.is_island && ti.seop_card_no) { %> &mdash; <strong><%= ti.seop_card_no %></strong><% } %>
+                <%= ti.ticket_type_name %><% if (ti.dodatno) { %> + Dodatno / Extra: <%= ti.dodatno %><% } %><% if (ti.is_island && ti.seop_card_no) { %> &mdash; <strong><%= ti.seop_card_no %></strong><% } %>
               </h3>
             </td>
           </tr>

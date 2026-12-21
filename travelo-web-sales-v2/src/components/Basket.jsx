@@ -34,7 +34,7 @@ export function TicketLeg({ ticket, T, fmt, money, onRemove, language }) {
           <tbody>
             {ticketLines(ticket).map((l) => (
               <tr key={l.key}>
-                <td>{T(l.name)}{l.note ? <small style={{ display: 'block' }}>{l.note}</small> : null}</td>
+                <td>{l.extra ? '+ ' : ''}{T(l.name)}{l.note ? <small style={{ display: 'block' }}>{l.note}</small> : null}</td>
                 <td>{l.qty}</td>
                 <td>{money(l.price)}</td>
                 <td>{money(l.amount)}</td>
@@ -80,7 +80,7 @@ function SideDetails({ ticket, T, money, language }) {
       <HarborNotes leg={ticket} language={language} />
       {ticketLines(ticket).map((l) => (
         <div className="summary-ticket-line" key={l.key}>
-          <span>{l.qty} × {T(String(l.name).replace('Putna karta - ', ''))}</span>
+          <span>{l.extra ? '+ ' : ''}{l.qty} × {T(String(l.name).replace('Putna karta - ', ''))}</span>
           <b>{money(l.amount)}</b>
         </div>
       ))}

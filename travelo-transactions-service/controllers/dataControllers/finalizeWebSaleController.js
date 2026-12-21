@@ -191,6 +191,11 @@ const finalizeWebSaleController = async (req, res) => {
                 item_harbor_fee: itemHarborFee,
             });
 
+            // Dodatne karte (dojenče) vežu se uz karte roditelja iste narudžbe:
+            // prvih max_qty uz prvu kartu roditelja, sljedeće uz drugu… (kao
+            // desk i portal POS). Veza se upisuje kad su sve karte složene.
+            const kartePoVrsti = new Map();
+            const dodatneKarte = [];
             for (const it of items) {
                 const qty = Number(it.qty || 0);
                 const unit = Number(it.unit_price || 0);
@@ -252,8 +257,25 @@ const finalizeWebSaleController = async (req, res) => {
                         // orders → finalize, ispisuje se na karti za vizualnu
                         // provjeru pri ukrcaju i nosi sve za dojavu SEOP-u.
                         ...poljaPovlastice(it),
+                        is_extra: it.is_extra === true,
+                        extra_of_ticket_uuid: null,
                     });
+                    const karta = ticketsToAdd[ticketsToAdd.length - 1];
+                    if (it.is_extra === true) {
+                        dodatneKarte.push({ karta, roditelj: it.extra_parent_type, max: Math.max(1, Number(it.extra_max_qty) || 1) });
+                    } else {
+                        if (!kartePoVrsti.has(it.ticket_type_uuid)) kartePoVrsti.set(it.ticket_type_uuid, []);
+                        kartePoVrsti.get(it.ticket_type_uuid).push(karta);
+                    }
                 }
+            }
+            const brojac = new Map();
+            for (const d of dodatneKarte) {
+                const roditelji = kartePoVrsti.get(d.roditelj) || [];
+                const kljuc = `${d.roditelj}|${d.karta.ticket_type_uuid}`;
+                const k = brojac.get(kljuc) || 0;
+                brojac.set(kljuc, k + 1);
+                d.karta.extra_of_ticket_uuid = (roditelji[Math.floor(k / d.max)] || roditelji[0])?.ticket_uuid || null;
             }
 
             orderLinks.push(order.order_uuid);

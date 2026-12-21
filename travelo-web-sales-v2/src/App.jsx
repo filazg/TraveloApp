@@ -6,8 +6,7 @@ import IslandTicket from './components/IslandTicket.jsx';
 import PaymentResult from './components/PaymentResult.jsx';
 import {
   newDraft, returnDraft, canReturn, total, cartTotal, removeTicket, todayISO, tripTimes, tripDuration, stopsText, disembarkationNote, harborNotes,
-  regularPrices, islandPrice, hasPayingTicket, countsForTrip, orderData, validOib, MAX_PER_TYPE, HOLD_SECONDS,
-} from './cart.js';
+  regularPrices, islandPrice, hasPayingTicket, countsForTrip, orderData, validOib, MAX_PER_TYPE, HOLD_SECONDS, extrasOf, parentQty, maxExtras, clampExtras } from './cart.js';
 import { getHarbors, searchTrips, confirmOrder, sudregLookup, getDisplaySettings, getCountries } from './api.js';
 import { translate } from './translations.js';
 import mastercardLogo from './assets/cards/mastercard.png';
@@ -222,7 +221,7 @@ export default function App() {
   function save() {
     if (!hasPayingTicket(draft)) return setError('Odaberite barem jednu redovnu kartu.');
     if (parent && cart.some((t) => t.parentId === parent.id && t.id !== editingId)) return;
-    const t = { ...draft, id: editingId || crypto.randomUUID(), counts: { ...draft.counts }, island: [...draft.island] };
+    const t = { ...draft, id: editingId || crypto.randomUUID(), counts: { ...draft.counts }, island: [...draft.island], extras: { ...(draft.extras || {}) } };
     setCart((c) => (editingId ? c.map((item) => (item.id === editingId ? t : item)) : [...c, t]));
     setEditingId(null);
     setExpiredNote(false);
@@ -256,7 +255,7 @@ export default function App() {
   function editOutbound() {
     const t = cart.find((x) => x.id === questionId);
     if (!t) return home();
-    setDraft({ ...t, counts: { ...t.counts }, island: [...t.island] });
+    setDraft({ ...t, counts: { ...t.counts }, island: [...t.island], extras: { ...(t.extras || {}) } });
     setEditingId(t.id);
     setStage('tickets');
     setError('');
@@ -266,6 +265,16 @@ export default function App() {
     const n = removeTicket(cart, id);
     setCart(n);
     if (!n.length) { setExpiry(null); home(); }
+  }
+
+  // Dodatne karte (dojenče) ne smiju premašiti max × broj karata roditelja —
+  // višak nestaje čim se roditelj smanji, ukloni ili promijeni polazak.
+  useEffect(() => {
+    setDraft((d) => clampExtras(d));
+  }, [draft.counts, draft.island, draft.trip]);
+
+  function setExtra(key, qty) {
+    setDraft((d) => ({ ...d, extras: { ...(d.extras || {}), [key]: Math.max(0, qty) } }));
   }
 
   function setCount(uuid, qty) {
@@ -466,6 +475,9 @@ export default function App() {
                           <output aria-live="polite">{qty}</output>
                           <button disabled={qty >= MAX_PER_TYPE} aria-label={T('Povećaj') + ' ' + T(p.ticket_type_name)} onClick={() => setCount(p.ticket_type_uuid, qty + 1)}>+</button>
                         </div>
+                        {qty > 0 && extrasOf(draft.trip).filter((x) => x.parent.ticket_type_uuid === p.ticket_type_uuid).map((x) => (
+                          <ExtraRow key={x.key} x={x} leg={draft} onChange={setExtra} T={T} money={money} />
+                        ))}
                       </div>
                     );
                   })}
@@ -482,6 +494,9 @@ export default function App() {
                         <span>{T('Otočna karta')} · {t.card_no} · {money(t.price)}</span>
                         <button className="back" onClick={() => setDraft((d) => ({ ...d, island: d.island.filter((x) => x.card_no !== t.card_no) }))}>{T('Ukloni')}</button>
                       </div>
+                    ))}
+                    {extrasOf(draft.trip).filter((x) => x.parent.is_island && parentQty(draft, x.parent.ticket_type_uuid) > 0).map((x) => (
+                      <ExtraRow key={x.key} x={x} leg={draft} onChange={setExtra} T={T} money={money} />
                     ))}
                   </div>
                 )}
@@ -608,5 +623,25 @@ export default function App() {
         />
       )}
     </>
+  );
+}
+
+// Dodatna karta (dojenče) uz kartu roditelja: 0 €, do max_qty po karti.
+function ExtraRow({ x, leg, onChange, T, money }) {
+  const qty = leg.extras?.[x.key] || 0;
+  const max = maxExtras(leg, x);
+  const name = T(x.extra.ticket_type_name);
+  return (
+    <div className="ticket-extra">
+      <div>
+        <span>+ {name}</span>
+        <small>{money(0)} · {T('uz kartu')} {T(x.parent.ticket_type_name)} · {T('najviše')} {max}</small>
+      </div>
+      <div className="counter-controls">
+        <button disabled={!qty} aria-label={T('Smanji') + ' ' + name} onClick={() => onChange(x.key, qty - 1)}>−</button>
+        <output aria-live="polite">{qty}</output>
+        <button disabled={qty >= max} aria-label={T('Povećaj') + ' ' + name} onClick={() => onChange(x.key, qty + 1)}>+</button>
+      </div>
+    </div>
   );
 }
