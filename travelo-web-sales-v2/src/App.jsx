@@ -459,7 +459,7 @@ export default function App() {
                   <div className="island-ticket-separate">
                     <button className="island-ticket-button" onClick={() => setIsland(true)}>
                       <span>▤</span>
-                      <span><strong>{T('Otočna karta')}</strong><small>{T('Provjera prava na povlašteni prijevoz')}</small></span>
+                      <span><strong>{T('Otočna karta')}</strong></span>
                       <span>＋</span>
                     </button>
                     {draft.island.map((t) => (

@@ -89,7 +89,6 @@ export const translations = {
   "Odaberite valjan datum, vrijeme i najmanje jednu putnu kartu.": "Choose a valid date, time and at least one passenger ticket.",
   "karata": "tickets",
   "Odabrane luke nisu na istoj liniji.": "The selected ports are not on the same route.",
-  "Provjera prava na povlašteni prijevoz": "Check eligibility for discounted travel",
   "Odabrano:": "Selected:",
   "Ukloni jednu": "Remove one",
   "U slučaju nepovoljnih vremenskih uvjeta, moguć je polazak iz luke Sobra.": "In adverse weather conditions, departure may be from the port of Sobra.",
