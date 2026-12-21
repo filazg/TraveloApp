@@ -99,7 +99,7 @@ export default function App() {
   const [display, setDisplay] = useState({});
   useEffect(() => { getDisplaySettings().then(setDisplay); }, []);
   const anchorLabel = (language === 'en' ? display.anchor_price_label_en : display.anchor_price_label)
-    || T('Sidrena cijena');
+    || T('Cijena na');
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -442,8 +442,7 @@ export default function App() {
                           <p>{money(p.price)}</p>
                           {Number(p.anchor_price) > 0 && (
                             <p className="anchor-price">
-                              {anchorLabel}: {money(p.anchor_price)}
-                              {p.anchor_price_date && <> ({fmt(String(p.anchor_price_date).slice(0, 10))})</>}
+                              {anchorLabel}{p.anchor_price_date && <> ({fmt(String(p.anchor_price_date).slice(0, 10))})</>} {money(p.anchor_price)}
                             </p>
                           )}
                         </div>

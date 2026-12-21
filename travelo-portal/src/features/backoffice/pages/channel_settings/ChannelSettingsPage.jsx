@@ -280,8 +280,8 @@ export default function ChannelSettingsPage({ channel, title, subtitle, hint, sh
                                 label="Naziv sidrene cijene"
                                 value={form.anchor_price_label || ""}
                                 onChange={(e) => set({ anchor_price_label: e.target.value })}
-                                placeholder="Sidrena cijena"
-                                helperText="Tekst uz sidrenu cijenu kod odabira karata. Prazno = „Sidrena cijena“"
+                                placeholder="Cijena na"
+                                helperText="Tekst uz sidrenu cijenu kod odabira karata, prije datuma i iznosa. Prazno = „Cijena na“"
                                 inputProps={{ maxLength: 120 }}
                             />
                             <TextField
@@ -289,8 +289,8 @@ export default function ChannelSettingsPage({ channel, title, subtitle, hint, sh
                                 label="Naziv sidrene cijene (engleski)"
                                 value={form.anchor_price_label_en || ""}
                                 onChange={(e) => set({ anchor_price_label_en: e.target.value })}
-                                placeholder="Anchor price"
-                                helperText="Prikazuje se kad kupac odabere engleski. Prazno = „Anchor price“"
+                                placeholder="Price on"
+                                helperText="Prikazuje se kad kupac odabere engleski. Prazno = „Price on“"
                                 inputProps={{ maxLength: 120 }}
                             />
                         </Stack>
