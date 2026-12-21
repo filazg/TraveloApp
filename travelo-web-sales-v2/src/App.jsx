@@ -456,7 +456,7 @@ export default function App() {
             {stage === 'tickets' && draft.trip && (
               <>
                 <div className="checkout-title">
-                  <h2>{T('Odaberi broj karata')}</h2>
+                  <h2>{T('Odaberi karte')}</h2>
                   <button className="cancel-booking" onClick={cancelSelection}>× {T('Odustani')}</button>
                 </div>
                 <p className="sub">{draft.from.name} → {draft.to.name} · {fmt(draft.date)} · {tripTimes(draft.trip)}</p>

@@ -199,7 +199,6 @@ export const translations = {
   "Odabrano": "Selected",
   "Povratak:": "Return:",
   "(primjer). Uključeno u ukupnu cijenu.": "(example). Included in the total.",
-  "Odaberi broj karata": "Select ticket quantities",
   "Odustani": "Cancel",
   "Putna karta - Redovna": "Passenger ticket - Standard",
   "Putna karta - Bicikl": "Ticket - Bicycle",
