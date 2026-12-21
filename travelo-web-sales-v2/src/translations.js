@@ -1,6 +1,6 @@
 export const translations = {
   "Cijena na": "Price on",
-  "Stajanja": "Stops",
+  "Međuluke": "Stops",
   "Previše upita u kratkom vremenu. Pričekajte minutu pa pokušajte ponovno.": "Too many requests in a short time. Please wait a minute and try again.",
   "Vaša rezervacija": "Your booking",
   "Status plaćanja i preuzimanje karata": "Payment status and ticket download",
@@ -96,7 +96,6 @@ export const translations = {
   "U slučaju nepovoljnih vremenskih uvjeta, moguć je pristanak u luku Sobra.": "In adverse weather conditions, the vessel may dock at the port of Sobra.",
   "Linija s međulukama": "Service with intermediate stops",
   "Međuluke": "Intermediate stops",
-  "Stajanja:": "Stops:",
   "Nije dozvoljeno napuštati plovilo u lukama na putu do konačne destinacije.": "Passengers may not leave the vessel at intermediate ports before reaching their final destination.",
   "Izravna linija": "Direct line",
   "Odaberite svoju liniju i rezervirajte kartu.": "Choose your ferry route and book your ticket.",
