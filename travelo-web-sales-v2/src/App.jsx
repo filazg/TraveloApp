@@ -174,7 +174,13 @@ export default function App() {
     let cancelled = false;
     setTrips({ key: searchKey, list: [], loading: true, error: '' });
     searchTrips(draft.from, draft.to, draft.date)
-      .then((list) => { if (!cancelled) setTrips({ key: searchKey, list, loading: false, error: '' }); })
+      .then((list) => {
+        if (cancelled) return;
+        setTrips({ key: searchKey, list, loading: false, error: '' });
+        // Samo jedan polazak koji se može odabrati — odmah je odabran.
+        const mogući = list.filter((t) => !parent || canReturn(parent, t));
+        if (mogući.length === 1) chooseTrip(mogući[0]);
+      })
       .catch((e) => { if (!cancelled) setTrips({ key: searchKey, list: [], loading: false, error: e.message }); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
