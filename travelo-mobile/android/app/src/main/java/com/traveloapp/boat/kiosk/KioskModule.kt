@@ -95,6 +95,6 @@ class KioskModule(private val ctx: ReactApplicationContext) : ReactContextBaseJa
 }
 
 class KioskPackage : ReactPackage {
-    override fun createNativeModules(ctx: ReactApplicationContext): List<NativeModule> = listOf(KioskModule(ctx))
+    override fun createNativeModules(ctx: ReactApplicationContext): List<NativeModule> = listOf(KioskModule(ctx), AppUpdateModule(ctx))
     override fun createViewManagers(ctx: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }

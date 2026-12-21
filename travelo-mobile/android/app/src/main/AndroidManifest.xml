@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- AKD Tessera čitanje otočnih iskaznica preko ugrađenog NFC -->
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Nadogradnja s vlastitog feeda: tiha instalacija kad je TraveloApp vlasnik uređaja (kiosk). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- Sunmi internal printer service + QR scanner activity visibility (Android 11+) -->

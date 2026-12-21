@@ -75,6 +75,7 @@ import { ucitajIzracunOstatka, jeGotovina } from '../services/izracunOstatka';
 import LoadingOverlay from '../components/LoadingOverlay';
 import { poruka } from '../components/AppDialog';
 import { odluciOcitanje, timeOnly, datumSamo } from '../services/scanDecision';
+import { getUpdatePolicy } from '../services/updatePolicy';
 
 const fmtEUR = (n) => `${(Number(n) || 0).toFixed(2)} €`;
 
@@ -993,6 +994,15 @@ export default function SaleScreen() {
 
     // Finalizira sale s odabranim plaćanjem i (opcionalno) podacima kupca iz modala.
     const submitIssue = async ({ pm, buyer }) => {
+        // Kritična nadogradnja (Sistem → Verzije aplikacija): nova prodaja stoji
+        // — provjera PRIJE 7pay naplate, da se kartica ne tereti za račun koji
+        // se neće izdati.
+        const pravilo = await getUpdatePolicy();
+        if (pravilo?.level === 'kriticno') {
+            setIssueModalOpen(false);
+            poruka('Prodaja zaustavljena', `Potrebna je nadogradnja na verziju ${pravilo.latest_version}. Pritisnite "Nadogradi" na traci na vrhu ekrana.`);
+            return;
+        }
         const terminalUuid = sync.basicData?.billing_device_uuid;
         const route = {
             route_uuid: matchingRoute.uuid,

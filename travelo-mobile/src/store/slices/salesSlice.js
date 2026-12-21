@@ -3,6 +3,7 @@ import api from '../../api/client';
 import { ENDPOINTS } from '../../api/config';
 import { saveSale, loadPendingInvoices, countPendingInvoices, markInvoiceSynced, pruneOldSyncedInvoices, loadInvoices, loadTicketsForInvoice, loadTicketsByStornoInvoiceUuid } from '../../db/repo';
 import { buildLocalSale } from '../localSale';
+import { getUpdatePolicy } from '../../services/updatePolicy';
 
 const persistSale = async (saleResp, payload) => {
     const shiftUuid = payload._shift_uuid || saleResp.shift_uuid || null;
@@ -54,6 +55,11 @@ export const finalizeSaleThunk = createAsyncThunk(
             return rejectWithValue({ message: 'Smjena nije otvorena. Otvorite smjenu prije izdavanja računa.' });
         }
         payload._shift_uuid = shifts.currentOpen.shift_uuid;
+        // Kritična nadogradnja — zadnja brana (SaleScreen provjerava prije naplate).
+        const pravilo = await getUpdatePolicy();
+        if (pravilo?.level === 'kriticno') {
+            return rejectWithValue({ message: `Prodaja je zaustavljena: potrebna je nadogradnja na verziju ${pravilo.latest_version}.` });
+        }
 
         // 1) Lokalno generiranje računa — autoritativni izvor brojeva.
         let local;

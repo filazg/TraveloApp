@@ -110,14 +110,27 @@ export async function reportDeviceVersion(username) {
         const tid = await loadTid();
         if (!tid) return;
         const pkg = require('../../package.json');
-        await api.post(
+        const { getDeviceSerialNumber } = require('../device/printer');
+        const serial_number = await getDeviceSerialNumber();
+        const resp = await api.post(
             ENDPOINTS.terminalReport,
-            { tid, app_version: pkg.version, client: 'mobile', username: username || null },
+            { tid, app_version: pkg.version, client: 'mobile', username: username || null, serial_number },
             { headers: { skipAuth: true } },
         );
+        // Pravilo nadogradnje (Sistem → Verzije aplikacija). Gateway zna
+        // odmotati omotač { status, data } — prihvati oba oblika.
+        const d = resp?.data && 'update' in resp.data ? resp.data : resp?.data?.data;
+        const { setUpdatePolicyFromServer } = require('../services/updatePolicy');
+        await setUpdatePolicyFromServer(d && 'update' in d ? d.update : undefined);
     } catch (e) {
         // tiho — telemetrija
     }
+}
+
+// Gateway s kojim aplikacija stvarno radi (u debug buildu fiksni DEV) — za
+// adrese koje ne idu kroz axios (npr. APK nadogradnje na /mobile-updates/).
+export async function getActiveGateway() {
+    return __DEV__ ? DEV_GATEWAY : ((await loadGateway()) || DEFAULT_GATEWAY_URL);
 }
 
 export const storage = {

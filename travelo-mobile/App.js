@@ -11,7 +11,10 @@ export default function App() {
     // inače no-op). Fire-and-forget, s malom odgodom da se app slegne.
     useEffect(() => {
         const t = setTimeout(() => { reportDeviceVersion(); }, 4000);
-        return () => clearTimeout(t);
+        // I periodično: zadnje spajanje u portalu + pravilo nadogradnje (nova,
+        // možda kritična verzija) bez čekanja prijave.
+        const i = setInterval(() => { reportDeviceVersion(); }, 15 * 60 * 1000);
+        return () => { clearTimeout(t); clearInterval(i); };
     }, []);
 
     return (

@@ -5,6 +5,7 @@ import { colors } from '../theme/colors';
 import { authData, autoPairThunk, logoutOperator, restoreTokenThunk, setSessionExpired } from '../store/slices/authSlice';
 import { naIstekSesije } from '../api/sessionEvents';
 import SessionExpiredModal from '../components/SessionExpiredModal';
+import UpdateBanner from '../components/UpdateBanner';
 import { syncBasicDataThunk, syncTransportDataThunk, syncData, hydrateFromDbThunk } from '../store/slices/syncSlice';
 import { startSyncStream, stopSyncStream } from '../api/syncStream';
 import { pokreniLanSync, zaustaviLanSync } from '../services/lanSync';
@@ -282,6 +283,8 @@ export default function AppNavigator() {
     const wrap = (child) => (
         <>
             <StatusBar barStyle="light-content" />
+            {/* Nova verzija (Sistem → Verzije aplikacija) — samo upareni uređaj. */}
+            {!!auth.token && <UpdateBanner />}
             {child}
             {!!auth.token && <SessionExpiredModal onRestored={nakonPonovnePrijave} />}
         </>
