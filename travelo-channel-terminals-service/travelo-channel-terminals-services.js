@@ -18,6 +18,8 @@ const startService = async ()=>{
         // polazak otkaze, memorija slozenog plovidbenog reda mora biti ocistena,
         // inace uredaj koji ga zatrazi dobije sliku od prije promjene.
         require('./handlers/syncSignalWatcher').pokreni();
+        // Validacije s drugih instanci servisa (vise app VM-ova) → uredaji ove.
+        require('./handlers/validacijeBroker').pokreniValidacijeBroker(require('./handlers/syncSignalWatcher').javiLokalno);
         app.listen(config.services.terminals.port, console.log('TERMINALS SERVICE started on port ' + config.services.terminals.port));
     } catch (error) {
         console.log(error)

@@ -83,8 +83,8 @@ const zadnjeStanje = async () => {
 // a razmak od ~10 s bio je dovoljan da ista karta prode na dva ulaza. Uredaj
 // iz poruke samo oznaci kartu validiranom u svojoj memoriji.
 //
-// Pamti se u memoriji procesa — servis radi kao jedna instanca. Kad bi ih bilo
-// vise, poruka bi isla preko zajednickog posrednika (npr. RabbitMQ fanout).
+// Pretplatnici su u memoriji procesa; ostalim instancama servisa (vise app
+// VM-ova) validacija ide preko RabbitMQ fanouta — vidi validacijeBroker.js.
 const pretplatniciValidacija = new Set();
 
 const pretplatiValidacije = (javi) => {
@@ -92,10 +92,18 @@ const pretplatiValidacije = (javi) => {
     return () => pretplatniciValidacija.delete(javi);
 };
 
-const objaviValidaciju = (podaci) => {
+// Uredajima na OVOJ instanci.
+const javiLokalno = (podaci) => {
     for (const javi of pretplatniciValidacija) {
         try { javi(podaci); } catch (e) { console.log("obavijest o validaciji nije poslana:", e?.message || e); }
     }
 };
 
-module.exports = { pretplati, zadnjeStanje, pokreni, pretplatiValidacije, objaviValidaciju };
+// Validacija napravljena na ovoj instanci: odmah svojim uredajima, pa ostalim
+// instancama preko brokera.
+const objaviValidaciju = (podaci) => {
+    javiLokalno(podaci);
+    require("./validacijeBroker").posaljiOstalima(podaci);
+};
+
+module.exports = { pretplati, zadnjeStanje, pokreni, pretplatiValidacije, objaviValidaciju, javiLokalno };
