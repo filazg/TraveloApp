@@ -1,4 +1,14 @@
 const express = require('express');
+
+// Produkcija: tajne ne smiju pasti na rezervne vrijednosti iz koda (one su u
+// repou). Bez njih servis odbija start — bolje glasan ispad nego tiha rupa.
+if (process.env.APP_ENV === 'prod') {
+    const nedostaje = ['JWT_SECRET'].filter((k) => !process.env[k]);
+    if (nedostaje.length) {
+        console.error('[channel-api] APP_ENV=prod, a nisu postavljeni: ' + nedostaje.join(', ') + ' — servis se ne pokreće.');
+        process.exit(1);
+    }
+}
 const bodyParser = require('body-parser');
 const {
     syncChannelServiceConfigData,

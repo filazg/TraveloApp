@@ -4,6 +4,16 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 require('dotenv').config();
 
+// Produkcija: tajne ne smiju pasti na rezervne vrijednosti iz koda (one su u
+// repou). Bez njih servis odbija start — bolje glasan ispad nego tiha rupa.
+if (process.env.APP_ENV === 'prod') {
+    const nedostaje = ['MONRI_MERCHANT_KEY', 'MONRI_AUTHENTICITY_TOKEN'].filter((k) => !process.env[k]);
+    if (nedostaje.length) {
+        console.error('[web-sales] APP_ENV=prod, a nisu postavljeni: ' + nedostaje.join(', ') + ' — servis se ne pokreće.');
+        process.exit(1);
+    }
+}
+
 const { syncDatabaseConfigData, getDatabaseConfigData, syncCoreServiceConfigData, getCoreServiceConfigData, syncChannelServiceConfigData, getChannelServiceConfigData } = require('./controllers/configSyncController');
 const { initSequelize } = require('./config/database');
 const { syncModels, initModels } = require('./dbModels');

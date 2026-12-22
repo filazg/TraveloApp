@@ -28,7 +28,9 @@ const node = (name, entry, extraEnv = {}) => ({
   watch: false,
   env: {
     NODE_ENV: 'production',
-    APP_ENV: 'test_do',
+    // Okolina bira config datoteke controla (<naziv>.<APP_ENV>.json). Produkcijski
+    // VM-ovi imaju APP_ENV=prod u ~/.profile; bez nje vrijedi test.
+    APP_ENV: process.env.APP_ENV || 'test_do',
     CONTROL_URL,
     // Kod racuna s lokalnim vremenom: fiskalni datumi, granice smjena, razdoblja
     // izvjestaja i filtri po datumu svi idu kroz new Date(y, m, d) i .setHours().

@@ -16,7 +16,7 @@ const crypto = require("crypto");
 // smiju srušiti servis (callback_api s `throw` je rušio proces).
 const BROKER_NS = process.env.TRAVELO_BROKER_NS || "boat";
 const EXCHANGE = `travelo_validacije_${BROKER_NS}`;
-const URL = process.env.RABBITMQ_URL || "amqp://kl-admin1:kl-admin123@209.38.200.220";
+const URL = process.env.RABBITMQ_URL || (process.env.APP_ENV === 'prod' ? (console.error('[broker] RABBITMQ_URL nije postavljen — na produkciji nema rezervnog brokera'), '') : "amqp://kl-admin1:kl-admin123@209.38.200.220");
 const PONOVNO_MS = 5 * 1000;
 
 const instanca = crypto.randomUUID();

@@ -8,6 +8,26 @@ const { readConfig } = require("../config/configResolver");
 // Profile support: consumer može poslati { service, profile } u body. `_profiles`
 // blok u config fileu definira `db_name_prefix` koji se prependa na db_name.
 // Bez profila ili s "default" profilom — ponašanje 100% backward kompatibilno.
+// Pristupni podaci iz okoline (produkcija: JSON nema ni domaćina ni korisnika ni
+// lozinke). Redoslijed za svako polje:
+//   1. DB_<SERVIS>_<POLJE>  npr. DB_AUTH_SERVICE_PASS, DB_BOAT_SERVICE_USER
+//      — uvijek vrijedi (zaseban korisnik/lozinka po servisu)
+//   2. vrijednost iz JSON-a
+//   3. DB_<POLJE>           npr. DB_HOST, DB_USER, DB_PASS — samo ako je u
+//      JSON-u prazno (zajednička vrijednost za sve servise; DB_PASS kao dosad)
+// Polja: HOST, PORT, NAME, USER, PASS.
+const POLJA = { HOST: "db_host", PORT: "db_port", NAME: "db_name", USER: "db_username", PASS: "db_pass" };
+const primijeniEnv = (out, servis) => {
+    const pre = `DB_${String(servis || "").toUpperCase()}_`;
+    for (const [env, polje] of Object.entries(POLJA)) {
+        const poServisu = process.env[pre + env];
+        const opce = process.env[`DB_${env}`];
+        if (poServisu) out[polje] = poServisu;
+        else if (!out[polje] && opce) out[polje] = opce;
+    }
+    if (out.db_port) out.db_port = Number(out.db_port) || out.db_port;
+};
+
 const getDatabaseConfigController = async (req, res) => {
     try {
         const data = req.body || {};
@@ -27,9 +47,7 @@ const getDatabaseConfigController = async (req, res) => {
         }
         out.profile = requested;
 
-        if (!out.db_pass && process.env.DB_PASS) {
-            out.db_pass = process.env.DB_PASS;
-        }
+        primijeniEnv(out, data.service);
         res.send(out);
     } catch (error) {
         console.log("getDatabaseConfigController error:", error?.message || error);

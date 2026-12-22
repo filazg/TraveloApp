@@ -5,7 +5,7 @@ const { syncHarborsDataController, syncRoutesDataController, syncLinesDataContro
 // istog imena pa broker poruke dijeli round-robinom — polovica event-a završi u
 // drugom projektu i sinkronizacija ispada nasumična.
 const BROKER_NS = process.env.TRAVELO_BROKER_NS || 'boat';
-const RABBITMQ_URL = process.env.RABBITMQ_URL || 'amqp://kl-admin1:kl-admin123@209.38.200.220';
+const RABBITMQ_URL = process.env.RABBITMQ_URL || (process.env.APP_ENV === 'prod' ? (console.error('[broker] RABBITMQ_URL nije postavljen — na produkciji nema rezervnog brokera'), '') : 'amqp://kl-admin1:kl-admin123@209.38.200.220');
 const RECONNECT_MS = 5000;
 
 // Obrada jedne poruke. Greška u obradi se samo zapiše — poruka se ionako

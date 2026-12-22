@@ -6,7 +6,7 @@ const {
     syncPartnersApiUsersDataController,
 } = require('./syncControllers/syncBackOfficeServiceController');
 
-const RABBITMQ_URL = process.env.RABBITMQ_URL || 'amqp://kl-admin1:kl-admin123@209.38.200.220';
+const RABBITMQ_URL = process.env.RABBITMQ_URL || (process.env.APP_ENV === 'prod' ? (console.error('[broker] RABBITMQ_URL nije postavljen — na produkciji nema rezervnog brokera'), '') : 'amqp://kl-admin1:kl-admin123@209.38.200.220');
 
 // Boat i bus stack dijele isti broker. Bez namespacea oba projekta slušaju queue
 // istog imena pa broker poruke dijeli round-robinom — polovica event-a završi u

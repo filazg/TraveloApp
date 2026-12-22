@@ -1,0 +1,71 @@
+{
+    "_comment": "PRODUKCIJA (APP_ENV=prod). Domaćin, korisnik i lozinka NISU ovdje: env DB_HOST/DB_PORT/DB_USER/DB_PASS (zajedničko) ili DB_<SERVIS>_<POLJE> po servisu, npr. DB_AUTH_SERVICE_PASS — vidi databaseConfigServiceControllers.js.",
+    "auth_service": {
+        "service": "auth-service-db",
+        "db_name": "travelo-auth-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "backoffice_service": {
+        "service": "backoffice-service-db",
+        "db_name": "travelo-backoffice-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "boat_service": {
+        "service": "boat-service-db",
+        "db_name": "travelo-boat-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "transactions_service": {
+        "service": "transactions-service-db",
+        "db_name": "travelo-transactions-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "sales_service": {
+        "service": "sales-service-db",
+        "db_name": "travelo-sales-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "booking_service": {
+        "service": "booking-service-db",
+        "db_name": "travelo-booking-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "web_sales_service": {
+        "service": "web-sales-service-db",
+        "db_name": "travelo-web-sales-db",
+        "db_username": "",
+        "db_pass": "",
+        "db_port": "",
+        "db_host": ""
+    },
+    "fiscalization_service": {
+        "service": "",
+        "db_name": "",
+        "db_username": "",
+        "db_pass": "",
+        "db_host": ""
+    },
+    "_profiles": {
+        "default": {
+            "db_name_prefix": ""
+        }
+    }
+}

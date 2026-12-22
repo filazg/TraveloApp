@@ -7,7 +7,7 @@ const BROKER_NS = process.env.TRAVELO_BROKER_NS || 'boat';
 
 const travelo_publisher = (queueName, message)=>{
     try {
-        amqp.connect(process.env.RABBITMQ_URL || 'amqp://kl-admin1:kl-admin123@209.38.200.220', (err, connection)=>{
+        amqp.connect(process.env.RABBITMQ_URL || (process.env.APP_ENV === 'prod' ? (console.error('[broker] RABBITMQ_URL nije postavljen — na produkciji nema rezervnog brokera'), '') : 'amqp://kl-admin1:kl-admin123@209.38.200.220'), (err, connection)=>{
         // Bez brokera se poruka gubi, ali servis radi dalje — prije je
         // `throw` iz callbacka rušio cijeli proces.
         if(err){

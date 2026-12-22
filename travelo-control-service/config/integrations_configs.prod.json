@@ -1,0 +1,69 @@
+{
+    "_comment": "PRODUKCIJA (APP_ENV=prod). Bez tajni i bez testnih adresa — prazno se popunjava produkcijskim podacima (javni dio ovdje, tajne kroz env). Prazna vrijednost = integracija javlja da nije podešena, umjesto da tiho radi prema testu.",
+    "tenant": {
+        "_comment": "OIB tvrtke na produkciji (pretinac YesCor-a mora biti na isti OIB).",
+        "oib": ""
+    },
+    "yescor": {
+        "_comment": "F2 e-racun (YesCor ExchangeHub). Tajne NISU u repou: postavi YESCOR_CLIENT_SECRET i YESCOR_APP_SECRET u okolini posluzitelja.",
+        "environment": "prod",
+        "token_url": "",
+        "api_url": "",
+        "client_id": "",
+        "client_secret": "",
+        "app_secret": ""
+    },
+    "akd": {
+        "seop": {
+            "environment": "prod",
+            "protokol": "rest",
+            "rest_url_test": "",
+            "rest_url_prod": "",
+            "url_test": "",
+            "url_prod": "https://seop.akd.hr:7444/PlovKarte.svc",
+            "wsdl_test": "",
+            "wsdl_prod": "https://seop.akd.hr:7444/PlovKarte.svc?singleWsdl",
+            "brodarev_oib": "",
+            "lozinka": "",
+            "p12_path": "",
+            "p12_password": "",
+            "akd_ca_cert_path": "",
+            "seop_sign_cert_path": ""
+        }
+    },
+    "sevenpay": {
+        "_comment": "7pay SoftPOS na mobilnim terminalima. Kredencijali NE idu u repo — popuniti na posluzitelju. sender_app_id prazan = terminal se predstavlja vlastitim packageom; popuniti samo ako 7pay trazi tudu oznaku.",
+        "package_name": "",
+        "api_key": "",
+        "email": "",
+        "password": "",
+        "partner_id": "",
+        "sender_app_id": "",
+        "merchant_tax_id": "",
+        "version": "1.2",
+        "ecr_id": 1234
+    },
+    "akd_card_keys": {
+        "_comment": "AKD otocne iskaznice - kljucevi za SEOP iskaznice na DESFire EV3 cipu (32 heks znaka). Mobilni ih koristi kad testni kljuc ne prode. Ne idu u repo - postaviti kroz env AKD_EV3_SEOP_F2 / AKD_EV3_SEOP_F3.",
+        "seop_f2_ev3": "",
+        "seop_f3_ev3": ""
+    },
+    "seyfor": {
+        "_comment": "SAOP (Seyfor iCenter) — knjizenje temeljnica i sifarnici analitike. Lozinka NIJE u repou: postavi SEYFOR_PASSWORD u okolini posluzitelja (isti obrazac kao 7pay).",
+        "base_url": "",
+        "username": "",
+        "password": "",
+        "organisation_id": "",
+        "link_to_book": ""
+    },
+    "sudreg": {
+        "_comment": "Sudski registar. Kljucevi NISU u repou: postavi SUDREG_CLIENT_ID i SUDREG_CLIENT_SECRET u okolini posluzitelja.",
+        "environment": "prod",
+        "token_url_test": "",
+        "api_url_test": "",
+        "token_url_prod": "https://sudreg-data.gov.hr/api/oauth/token",
+        "api_url_prod": "https://sudreg-data.gov.hr/api/javni",
+        "client_id": "",
+        "client_secret": ""
+    }
+}
