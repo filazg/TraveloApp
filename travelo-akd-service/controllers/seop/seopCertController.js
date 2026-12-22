@@ -8,12 +8,14 @@ const { resetP12Cache } = require('./seopCrypto');
 const { dohvatiPostavke, ocistiSpremnik, urlZaOkolinu } = require('./seopSettings');
 const { pozoviSeop } = require('./restClient');
 const { koristiSoap } = require('./seopProtokol');
+const { spremiUBazu } = require('../certSinkronizacija');
 const soapTestVeze = require('./soap/testVeze');
 
 // Certifikati za SEOP. Ured ih učitava iz portala; datoteke ostaju na stroju na
-// kojem radi ovaj servis, jer se privatni ključ ne šalje dalje niti sprema u
-// bazu. U bazi ostaje samo opis (ime datoteke, nositelj, rok) da se u portalu
-// vidi što je postavljeno i dokad vrijedi.
+// kojem radi ovaj servis. Kad radi više VM-ova (AKD_CERT_KEY), uz to ide i
+// KRIPTIRANA kopija u bazu da je dobiju ostali — vidi certSinkronizacija.js;
+// nekriptiran privatni ključ nikad ne ide u bazu. U bazi je i opis (ime
+// datoteke, nositelj, rok) da se u portalu vidi što je postavljeno i dokad vrijedi.
 const MAPA = path.join(__dirname, '..', '..', 'cert');
 
 const VRSTE = {
@@ -99,6 +101,9 @@ const uploadSeopCertController = async (req, res) => {
             resetP12Cache();
         }
 
+        // Više VM-ova: kriptirana kopija za ostale (prije opisa, da drugi VM ne
+        // dobije opis certifikata koji još nema).
+        await spremiUBazu(ime, fs.readFileSync(putanja));
         await javiBoatServisu(izmjene);
         ocistiSpremnik();
 

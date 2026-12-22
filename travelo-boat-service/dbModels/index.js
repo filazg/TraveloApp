@@ -14,6 +14,7 @@ const seopSettingsModelsFactory = require("./seopSettings.models");
 const seopRightDiscountsModelsFactory = require("./seopRightDiscounts.models");
 const akdLogsModelsFactory = require("./akdLogs.models");
 const mosiSettingsModelsFactory = require("./mosiSettings.models");
+const akdCertFilesModelsFactory = require("./akdCertFiles.models");
 const voyagePlansModelsFactory = require("./voyagePlans.models");
 
 let models = null;
@@ -37,6 +38,7 @@ function initModels() {
       ...seopRightDiscountsModelsFactory(sequelize),
       ...akdLogsModelsFactory(sequelize),
       ...mosiSettingsModelsFactory(sequelize),
+      ...akdCertFilesModelsFactory(sequelize),
       ...voyagePlansModelsFactory(sequelize)
     };
   }

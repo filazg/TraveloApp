@@ -14,6 +14,7 @@ const { getSeopSettingsController, getSeopSettingsInternalController, updateSeop
 const { getSeopRightDiscountsController, updateSeopRightDiscountsController } = require('../controllers/dataControllers/seopRightDiscountsControllers');
 const { createAkdLogController, listAkdLogsController } = require('../controllers/dataControllers/akdLogsControllers');
 const { getMosiSettingsController, getMosiSettingsInternalController, updateMosiSettingsController, setMosiCertController } = require('../controllers/dataControllers/mosiSettingsControllers');
+const { listAkdCertFilesController, getAkdCertFileController, saveAkdCertFileController } = require('../controllers/dataControllers/akdCertFilesControllers');
 const router = express.Router();
 
 // Predlozak PDF karte po prodajnom kanalu. Postavku cita transactions servis
@@ -75,6 +76,16 @@ router
 router
     .route('/mosi_settings/cert')
     .post(setMosiCertController)
+
+// Kriptirani AKD certifikati za više app VM-ova — zove samo akd servis.
+router
+    .route('/akd_cert_files')
+    .get(listAkdCertFilesController)
+    .post(saveAkdCertFileController)
+
+router
+    .route('/akd_cert_files/:name')
+    .get(getAkdCertFileController)
 
 module.exports = router
 

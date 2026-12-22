@@ -108,6 +108,9 @@ const uploadMosiCertController = async (req, res) => {
             });
         }
 
+        // Više VM-ova: kriptirana kopija za ostale — vidi certSinkronizacija.js.
+        await require('../certSinkronizacija').spremiUBazu(ime, fs.readFileSync(putanja));
+
         const boatUrl = getCoreServiceConfigData()?.services?.boat?.url;
         const izmjene = {
             p12_file: ime,
