@@ -14,7 +14,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { allowAutoPair, authData, autoPairThunk, clearError, pairTerminalThunk } from '../store/slices/authSlice';
 import { syncBasicDataThunk } from '../store/slices/syncSlice';
 import { DEFAULT_GATEWAY_URL, OKOLINE, okolinaZa } from '../api/config';
-import { storage } from '../api/client';
+import { storage, reportDeviceVersion } from '../api/client';
 import { colors, shadows } from '../theme/colors';
 import LoadingOverlay from '../components/LoadingOverlay';
 import { poruka } from '../components/AppDialog';
@@ -69,6 +69,9 @@ export default function PairingScreen() {
         if (res.meta.requestStatus === 'fulfilled') {
             // Pull master data right after successful pairing.
             await dispatch(syncBasicDataThunk());
+            // Pravilo nadogradnje s NOVOG poslužitelja — zapamćeno je s onog na
+            // koji je uređaj bio uparen prije (druga adresa APK-a, druga verzija).
+            reportDeviceVersion();
         }
     };
 

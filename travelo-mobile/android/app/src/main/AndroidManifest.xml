@@ -90,6 +90,15 @@
           </intent-filter>
       </receiver>
 
+      <!-- Nakon nadogradnje aplikacija se sama ponovno otvori (Android to ne radi). -->
+      <receiver
+          android:name=".kiosk.NadogradnjaGotovaReceiver"
+          android:exported="false">
+          <intent-filter>
+              <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+          </intent-filter>
+      </receiver>
+
       <!-- Tessera AAR isporučuje vlastitu hr.akd.tesserademo.MainActivity s LAUNCHER
            intent-filterom — bez tools:node="replace" Android bi je pokrenuo umjesto
            naše MainActivity. Roko demo radi isto. -->
