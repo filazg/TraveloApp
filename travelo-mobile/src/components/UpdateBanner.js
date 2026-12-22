@@ -18,10 +18,12 @@ import { poruka } from './AppDialog';
 // samo uputu da nadograde kroz store.
 const { AppUpdate } = NativeModules;
 
+// Pune boje: traka stoji i na plavim (prijava) i na svijetlim ekranima, pa
+// prozirna podloga nestane u plavoj pozadini.
 const STIL = {
-    obavijest: { bg: colors.primaryAlpha, fg: colors.primaryDark },
-    preporuceno: { bg: colors.secondaryAlpha, fg: colors.primaryDark },
-    vazno: { bg: colors.warningLight, fg: '#92400E' },
+    obavijest: { bg: colors.secondary, fg: colors.primaryDark },
+    preporuceno: { bg: colors.secondary, fg: colors.primaryDark },
+    vazno: { bg: colors.warning, fg: '#FFFFFF' },
     kriticno: { bg: colors.error, fg: '#FFFFFF' },
 };
 
