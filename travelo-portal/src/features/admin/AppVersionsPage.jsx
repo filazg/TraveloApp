@@ -131,9 +131,14 @@ export default function AppVersionsPage() {
         setUpload({ name: file.name, percent: 0 });
         try {
             const total = Math.max(1, Math.ceil(file.size / CHUNK));
+            // Spaces (produkcija): id uploada iz prvog komada ide uz sve ostale.
+            let uploadId = null;
+            let uploadParts = null;
             for (let index = 0; index < total; index++) {
                 const bytes = new Uint8Array(await file.slice(index * CHUNK, Math.min(file.size, (index + 1) * CHUNK)).arrayBuffer());
-                await api.post("/portal/admin/mobile_apk/upload", { filename: file.name, index, total, dataB64: toBase64(bytes) });
+                const r = await api.post("/portal/admin/mobile_apk/upload", { filename: file.name, index, total, dataB64: toBase64(bytes), upload_id: uploadId, upload_parts: uploadParts });
+                uploadId = iz(r, "upload_id") ?? uploadId;
+                uploadParts = iz(r, "upload_parts") ?? uploadParts;
                 setUpload({ name: file.name, percent: Math.round(((index + 1) / total) * 100) });
             }
             await load();

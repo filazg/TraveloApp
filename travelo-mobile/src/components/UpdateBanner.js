@@ -84,9 +84,13 @@ export default function UpdateBanner() {
                     text: 'Nadogradi', onPress: async () => {
                         try {
                             setRad({ faza: 'preuzimanje', posto: 0 });
+                            // Adresa APK-a dolazi s poslužitelja (Spaces na produkciji);
+                            // putanja bez domene ide na domenu gatewaya (test).
                             const gw = await getActiveGateway();
                             const izvor = (String(gw).match(/^(https?:\/\/[^/]+)/) || [])[1] || gw;
-                            const url = `${izvor}/mobile-updates/${encodeURIComponent(file.name)}`;
+                            const url = /^https?:\/\//i.test(file.url || '')
+                                ? file.url
+                                : `${izvor}${file.url || `/mobile-updates/${encodeURIComponent(file.name)}`}`;
                             const put = await AppUpdate.download(url, file.sha256 || null, file.name);
                             setRad({ faza: 'instalacija', posto: 100 });
                             await AppUpdate.install(put);

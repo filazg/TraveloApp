@@ -34,6 +34,9 @@ module.exports = (sequelize) => {
             file_name: { type: DataTypes.STRING, allowNull: true },
             file_sha256: { type: DataTypes.STRING, allowNull: true },
             file_size: { type: DataTypes.BIGINT, allowNull: true },
+            // Adresa s koje uređaj preuzima APK: puna (Spaces) ili putanja na
+            // domeni gatewaya (/mobile-updates/…, disk na testu).
+            file_url: { type: DataTypes.STRING(1000), allowNull: true },
             is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
             created_by: { type: DataTypes.STRING, allowNull: true },
         },

@@ -5,7 +5,8 @@
 //   - <isti naziv>.exe.blockmap          (za diferencijalni download)
 //   - latest.yml                         (manifest s verzijom)
 // pa se serviraju kao https://bookingtest.krilo.hr/desk-updates/ (nginx alias na
-// DESK_UPDATES_DIR — vidi nginx snippet u komentaru dolje).
+// DESK_UPDATES_DIR — vidi nginx snippet u komentaru dolje). Na produkciji (više
+// VM-ova) feed je na DO Spaces — vidi updateStorage.js (UPDATES_STORAGE).
 //
 // Zašto chunked base64 preko običnog JSON-a, a ne multipart: portal ide kroz
 // gateway koji tijelo pakira u {header, body} i prosljeđuje axiosom kao JSON, uz
@@ -18,17 +19,14 @@
 //       autoindex off;
 //   }
 
-const fs = require('fs');
 const path = require('path');
+const { storage } = require('./updateStorage');
 
 // Tko smije objavljivati verzije. Namjerno uzak popis (zahtjev: samo nfilipec).
 const ALLOWED_USERS = (process.env.DESK_UPDATER_USERS || 'nfilipec')
     .split(',').map((s) => s.trim()).filter(Boolean);
 
-// Mapa iz koje nginx servira /desk-updates/. Override kroz env po potrebi.
-const DESK_UPDATES_DIR = process.env.DESK_UPDATES_DIR
-    || path.join(__dirname, '..', '..', 'desk_updates');
-const TMP_DIR = path.join(DESK_UPDATES_DIR, '.uploading');
+const KIND = 'desk';
 
 // Dozvoljeni nazivi datoteka feeda — sve ostalo se odbija (nema pisanja izvan
 // ovih obrazaca, ni path-traversala: uzima se samo basename).
@@ -56,21 +54,22 @@ function jeAdmin(req) {
     return !!username && ALLOWED_USERS.includes(username);
 }
 
-function osiguran(dir) {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-}
+// latest.yml se sprema kao STAGED (latest.yml.staged) — objava je inicijalno
+// NEAKTIVNA dok se ne uključi prekidačem (aktivacija je preimenuje u latest.yml
+// koju electron-updater onda vidi). exe i blockmap idu pod svojim imenom
+// (serviraju se, ali bez latest.yml nema update-a).
+const ciljniNaziv = (filename) => (filename.toLowerCase() === 'latest.yml' ? 'latest.yml.staged' : filename);
 
 // Prima jedan komad datoteke. Tijelo (req.body.body): { filename, index, total,
-// dataB64, reset }. Prvi komad (index 0 ili reset) kreira temp, ostali dopisuju;
-// zadnji (index === total-1) preseli temp u finalnu mapu.
+// dataB64, upload_id }. upload_id dolazi iz odgovora na prvi komad (Spaces) i
+// vraća se uz ostale; na disku se ne koristi.
 const handleDeskUpdaterUpload = async (req, res) => {
     try {
         if (!jeAdmin(req)) {
             return res.status(403).send({ status: 403, data: { message: 'Pristup ograničen.' } });
         }
         const payload = req.body?.body || req.body || {};
-        const rawName = String(payload.filename || '');
-        const filename = path.basename(rawName);
+        const filename = path.basename(String(payload.filename || ''));
         const index = Number(payload.index);
         const total = Number(payload.total);
         const dataB64 = payload.dataB64;
@@ -85,35 +84,13 @@ const handleDeskUpdaterUpload = async (req, res) => {
             return res.status(400).send({ status: 400, data: { message: 'Nedostaje sadržaj komada.' } });
         }
 
-        osiguran(DESK_UPDATES_DIR);
-        osiguran(TMP_DIR);
-        const tmpPath = path.join(TMP_DIR, filename + '.part');
-        const buf = Buffer.from(dataB64, 'base64');
-
-        if (index === 0 || payload.reset) {
-            fs.writeFileSync(tmpPath, buf);
-        } else {
-            fs.appendFileSync(tmpPath, buf);
-        }
-
-        let finished = false;
-        if (index === total - 1) {
-            let finalPath = path.join(DESK_UPDATES_DIR, filename);
-            // latest.yml se sprema kao STAGED (latest.yml.staged) — objava je
-            // inicijalno NEAKTIVNA dok se ne uključi prekidačem (aktivacija je
-            // preimenuje u latest.yml koju electron-updater onda vidi). exe i
-            // blockmap idu normalno (serviraju se, ali bez latest.yml nema update-a).
-            if (filename.toLowerCase() === 'latest.yml') {
-                finalPath = path.join(DESK_UPDATES_DIR, 'latest.yml.staged');
-            }
-            if (fs.existsSync(finalPath)) fs.rmSync(finalPath, { force: true });
-            fs.renameSync(tmpPath, finalPath);
-            finished = true;
-        }
-
+        const r = await storage().upload(KIND, ciljniNaziv(filename), index, total, Buffer.from(dataB64, 'base64'), payload.upload_id, payload.upload_parts);
         return res.send({
             status: 200,
-            data: { message: finished ? `Spremljeno: ${filename}` : 'ok', filename, received: index + 1, total, finished },
+            data: {
+                message: r.finished ? `Spremljeno: ${filename}` : 'ok',
+                filename, received: index + 1, total, finished: r.finished, upload_id: r.upload_id || null, upload_parts: r.upload_parts || null,
+            },
         });
     } catch (error) {
         console.log('handleDeskUpdaterUpload error:', error?.message || error);
@@ -127,26 +104,18 @@ const handleDeskUpdaterList = async (req, res) => {
         if (!jeAdmin(req)) {
             return res.status(403).send({ status: 403, data: { message: 'Pristup ograničen.' } });
         }
-        if (!fs.existsSync(DESK_UPDATES_DIR)) {
-            return res.send({ status: 200, data: { files: [], version: null } });
-        }
-        const files = fs.readdirSync(DESK_UPDATES_DIR)
-            .filter((f) => !f.startsWith('.') && fs.statSync(path.join(DESK_UPDATES_DIR, f)).isFile())
-            .map((f) => {
-                const st = fs.statSync(path.join(DESK_UPDATES_DIR, f));
-                return { name: f, size: st.size, updated_at: st.mtime };
-            })
+        const st = storage();
+        const files = (await st.list(KIND))
+            .map((f) => ({ ...f, url: st.publicUrl(KIND, f.name) }))
             .sort((a, b) => a.name.localeCompare(b.name));
 
         // Aktivno = servirana latest.yml postoji (electron-updater je vidi).
         // Verziju čitamo iz aktivne, a ako nije aktivna, iz staged kopije.
-        const liveYml = path.join(DESK_UPDATES_DIR, 'latest.yml');
-        const stagedYml = path.join(DESK_UPDATES_DIR, 'latest.yml.staged');
-        const active = fs.existsSync(liveYml);
+        const active = files.some((f) => f.name === 'latest.yml');
         let version = null;
-        const ymlToRead = active ? liveYml : (fs.existsSync(stagedYml) ? stagedYml : null);
-        if (ymlToRead) {
-            const m = fs.readFileSync(ymlToRead, 'utf-8').match(/^version:\s*(.+)$/m);
+        const yml = active ? 'latest.yml' : (files.some((f) => f.name === 'latest.yml.staged') ? 'latest.yml.staged' : null);
+        if (yml) {
+            const m = String(await st.readText(KIND, yml) || '').match(/^version:\s*(.+)$/m);
             if (m) version = m[1].trim();
         }
         return res.send({ status: 200, data: { files, version, active } });
@@ -165,31 +134,25 @@ const handleDeskUpdaterDelete = async (req, res) => {
         if (!jeAdmin(req)) {
             return res.status(403).send({ status: 403, data: { message: 'Pristup ograničen.' } });
         }
-        if (!fs.existsSync(DESK_UPDATES_DIR)) {
-            return res.send({ status: 200, data: { message: 'Feed je već prazan.', removed: [] } });
-        }
+        const st = storage();
         const payload = req.body?.body || req.body || {};
         const removed = [];
 
         if (payload.all) {
-            for (const f of fs.readdirSync(DESK_UPDATES_DIR)) {
-                const p = path.join(DESK_UPDATES_DIR, f);
-                if (!fs.statSync(p).isFile()) continue;
+            for (const f of await st.list(KIND)) {
                 // Certifikat ostaje: on nije verzija nego preduvjet da ijedna
                 // verzija prode. Uklanja se pojedinacno, kad se mijenja cert.
-                if (jeCertifikat(f)) continue;
-                fs.rmSync(p, { force: true });
-                removed.push(f);
+                if (jeCertifikat(f.name)) continue;
+                if (await st.remove(KIND, f.name)) removed.push(f.name);
             }
             return res.send({ status: 200, data: { message: 'Feed je ispražnjen (aplikacija deaktivirana); certifikat je ostao.', removed } });
         }
 
         const filename = path.basename(String(payload.filename || ''));
-        if (!nazivDozvoljen(filename)) {
+        if (!nazivDozvoljen(filename) && filename !== 'latest.yml.staged') {
             return res.status(400).send({ status: 400, data: { message: `Nedozvoljen naziv datoteke: ${filename}` } });
         }
-        const p = path.join(DESK_UPDATES_DIR, filename);
-        if (fs.existsSync(p)) { fs.rmSync(p, { force: true }); removed.push(filename); }
+        if (await st.remove(KIND, filename)) removed.push(filename);
         return res.send({ status: 200, data: { message: removed.length ? `Uklonjeno: ${filename}` : 'Datoteka ne postoji.', removed } });
     } catch (error) {
         console.log('handleDeskUpdaterDelete error:', error?.message || error);
@@ -206,25 +169,21 @@ const handleDeskUpdaterActivate = async (req, res) => {
         if (!jeAdmin(req)) {
             return res.status(403).send({ status: 403, data: { message: 'Pristup ograničen.' } });
         }
-        osiguran(DESK_UPDATES_DIR);
-        const live = path.join(DESK_UPDATES_DIR, 'latest.yml');
-        const staged = path.join(DESK_UPDATES_DIR, 'latest.yml.staged');
+        const st = storage();
         const wantActive = !!(req.body?.body || req.body || {}).active;
+        const live = await st.exists(KIND, 'latest.yml');
+        const staged = await st.exists(KIND, 'latest.yml.staged');
 
         if (wantActive) {
-            if (fs.existsSync(staged)) {
-                if (fs.existsSync(live)) fs.rmSync(live, { force: true });
-                fs.renameSync(staged, live);
-            } else if (!fs.existsSync(live)) {
+            if (staged) {
+                await st.rename(KIND, 'latest.yml.staged', 'latest.yml');
+            } else if (!live) {
                 return res.status(400).send({ status: 400, data: { message: 'Nema objavljene verzije za aktivaciju.' } });
             }
             return res.send({ status: 200, data: { message: 'Aktivirano — blagajne će povući verziju kod prijave.', active: true } });
         }
 
-        if (fs.existsSync(live)) {
-            if (fs.existsSync(staged)) fs.rmSync(staged, { force: true });
-            fs.renameSync(live, staged);
-        }
+        if (live) await st.rename(KIND, 'latest.yml', 'latest.yml.staged');
         return res.send({ status: 200, data: { message: 'Deaktivirano — nadogradnja se više ne nudi.', active: false } });
     } catch (error) {
         console.log('handleDeskUpdaterActivate error:', error?.message || error);

@@ -2,8 +2,9 @@
 //
 //  - pravila nadogradnje (koja je verzija aktualna i koliko je hitna) čuva
 //    auth-service (tablica app_versions); terminal ih dobije uz heartbeat;
-//  - APK mobilne aplikacije stoji na vlastitom feedu: mapa MOBILE_UPDATES_DIR
-//    koju nginx servira kao /mobile-updates/ (isto kao /desk-updates/):
+//  - APK mobilne aplikacije stoji na vlastitom feedu — na testu mapa
+//    MOBILE_UPDATES_DIR koju nginx servira kao /mobile-updates/ (isto kao
+//    /desk-updates/), na produkciji DO Spaces (updateStorage.js):
 //
 //   location /mobile-updates/ {
 //       alias /opt/TraveloApp/travelo-web_portal-service/mobile_updates/;
@@ -13,19 +14,16 @@
 // Upload APK-a ide u komadima (base64 u JSON-u), isto kao desk feed — gateway
 // ne propušta multipart, a JSON limit je 10 MB.
 
-const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const axios = require('axios');
+const { storage } = require('./updateStorage');
 const { getMainServiceConfigData } = require('../../controllers/configServices/configSyncController');
 
 const ALLOWED_USERS = (process.env.DESK_UPDATER_USERS || 'nfilipec')
     .split(',').map((s) => s.trim()).filter(Boolean);
 const AUTH_TIMEOUT_MS = 20000;
 
-const MOBILE_UPDATES_DIR = process.env.MOBILE_UPDATES_DIR
-    || path.join(__dirname, '..', '..', 'mobile_updates');
-const TMP_DIR = path.join(MOBILE_UPDATES_DIR, '.uploading');
+const KIND = 'mobile';
 
 const korisnik = (req) => req.body?.header?.username;
 const jeAdmin = (req) => !!korisnik(req) && ALLOWED_USERS.includes(korisnik(req));
@@ -62,11 +60,14 @@ const handleSaveAppVersion = async (req, res) => {
         // poveznicu koja ne vodi nikamo.
         if (b.client === 'mobile' && b.file_name) {
             const ime = path.basename(String(b.file_name));
-            const p = path.join(MOBILE_UPDATES_DIR, ime);
-            if (!fs.existsSync(p)) return res.status(400).send({ status: 400, data: { message: `APK ${ime} nije na feedu — učitaj ga ponovno.` } });
+            const info = await storage().info(KIND, ime);
+            if (!info) return res.status(400).send({ status: 400, data: { message: `APK ${ime} nije na feedu — učitaj ga ponovno.` } });
             b.file_name = ime;
-            b.file_size = fs.statSync(p).size;
-            b.file_sha256 = await sha256(p);
+            b.file_size = info.size;
+            b.file_sha256 = info.sha256;
+            // Adresa s koje uređaj preuzima (Spaces: puna adresa; disk: putanja
+            // na domeni gatewaya).
+            b.file_url = storage().publicUrl(KIND, ime);
         }
         const r = await axios.post(authUrl() + '/admin/app_versions', { ...b, username: korisnik(req) }, { timeout: AUTH_TIMEOUT_MS });
         return res.send({ status: 200, data: { version: r.data?.version } });
@@ -99,17 +100,9 @@ const handleGetDeviceStates = async (req, res) => {
 // ── APK feed mobilne aplikacije ─────────────────────────────────────────────
 
 const nazivApka = (name) => /^[\w .()-]+\.apk$/i.test(name);
-const osiguran = (dir) => { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); };
 
-function sha256(p) {
-    return new Promise((resolve, reject) => {
-        const h = crypto.createHash('sha256');
-        fs.createReadStream(p).on('data', (d) => h.update(d)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
-    });
-}
-
-// Komad APK-a: { filename, index, total, dataB64 }. Zadnji komad preseli
-// datoteku na feed i vrati njen sha256 i veličinu.
+// Komad APK-a: { filename, index, total, dataB64, upload_id }. Zadnji komad
+// vrati sha256 i veličinu datoteke na feedu.
 const handleMobileApkUpload = async (req, res) => {
     try {
         if (!jeAdmin(req)) return zabranjeno(res);
@@ -123,20 +116,11 @@ const handleMobileApkUpload = async (req, res) => {
         }
         if (typeof b.dataB64 !== 'string') return res.status(400).send({ status: 400, data: { message: 'Nedostaje sadržaj komada.' } });
 
-        osiguran(MOBILE_UPDATES_DIR);
-        osiguran(TMP_DIR);
-        const tmpPath = path.join(TMP_DIR, filename + '.part');
-        const buf = Buffer.from(b.dataB64, 'base64');
-        if (index === 0) fs.writeFileSync(tmpPath, buf);
-        else fs.appendFileSync(tmpPath, buf);
-
-        if (index < total - 1) return res.send({ status: 200, data: { received: index + 1, total, finished: false } });
-
-        const finalPath = path.join(MOBILE_UPDATES_DIR, filename);
-        if (fs.existsSync(finalPath)) fs.rmSync(finalPath, { force: true });
-        fs.renameSync(tmpPath, finalPath);
-        const size = fs.statSync(finalPath).size;
-        return res.send({ status: 200, data: { finished: true, filename, size, sha256: await sha256(finalPath) } });
+        const st = storage();
+        const r = await st.upload(KIND, filename, index, total, Buffer.from(b.dataB64, 'base64'), b.upload_id, b.upload_parts);
+        if (!r.finished) return res.send({ status: 200, data: { received: index + 1, total, finished: false, upload_id: r.upload_id || null, upload_parts: r.upload_parts || null } });
+        const info = await st.info(KIND, filename);
+        return res.send({ status: 200, data: { finished: true, filename, size: info?.size, sha256: info?.sha256 } });
     } catch (error) {
         console.log('handleMobileApkUpload error:', error?.message || error);
         return res.status(500).send({ status: 500, data: { message: error?.message || 'Greška pri uploadu.' } });
@@ -146,13 +130,10 @@ const handleMobileApkUpload = async (req, res) => {
 const handleMobileApkList = async (req, res) => {
     try {
         if (!jeAdmin(req)) return zabranjeno(res);
-        if (!fs.existsSync(MOBILE_UPDATES_DIR)) return res.send({ status: 200, data: { files: [] } });
-        const files = fs.readdirSync(MOBILE_UPDATES_DIR)
-            .filter((f) => nazivApka(f) && fs.statSync(path.join(MOBILE_UPDATES_DIR, f)).isFile())
-            .map((f) => {
-                const st = fs.statSync(path.join(MOBILE_UPDATES_DIR, f));
-                return { name: f, size: st.size, updated_at: st.mtime };
-            })
+        const st = storage();
+        const files = (await st.list(KIND))
+            .filter((f) => nazivApka(f.name))
+            .map((f) => ({ ...f, url: st.publicUrl(KIND, f.name) }))
             .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
         return res.send({ status: 200, data: { files } });
     } catch (error) {
@@ -166,9 +147,7 @@ const handleMobileApkDelete = async (req, res) => {
         if (!jeAdmin(req)) return zabranjeno(res);
         const filename = path.basename(String(tijelo(req).filename || ''));
         if (!nazivApka(filename)) return res.status(400).send({ status: 400, data: { message: `Nedozvoljen naziv datoteke: ${filename}` } });
-        const p = path.join(MOBILE_UPDATES_DIR, filename);
-        const postoji = fs.existsSync(p);
-        if (postoji) fs.rmSync(p, { force: true });
+        const postoji = await storage().remove(KIND, filename);
         return res.send({ status: 200, data: { message: postoji ? `Uklonjeno: ${filename}` : 'Datoteka ne postoji.' } });
     } catch (error) {
         console.log('handleMobileApkDelete error:', error?.message || error);

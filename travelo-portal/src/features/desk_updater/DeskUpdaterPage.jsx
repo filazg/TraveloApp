@@ -102,17 +102,25 @@ export default function DeskUpdaterPage() {
 
     const posaljiDatoteku = async (file) => {
         const total = Math.max(1, Math.ceil(file.size / CHUNK));
+        // Na Spacesu (produkcija) prvi komad otvara upload; njegov id ide uz
+        // sve ostale komade, jer ih load balancer može poslati na drugi VM.
+        let uploadId = null;
+        let uploadParts = null;
         for (let index = 0; index < total; index++) {
             const slice = file.slice(index * CHUNK, Math.min(file.size, (index + 1) * CHUNK));
             const bytes = new Uint8Array(await slice.arrayBuffer());
             const dataB64 = toBase64(bytes);
-            await api.post("/portal/desk_updater/upload", {
+            const r = await api.post("/portal/desk_updater/upload", {
                 filename: file.name,
                 index,
                 total,
                 dataB64,
                 reset: index === 0,
+                upload_id: uploadId,
+                upload_parts: uploadParts,
             });
+            uploadId = r?.data?.upload_id ?? r?.data?.data?.upload_id ?? uploadId;
+            uploadParts = r?.data?.upload_parts ?? r?.data?.data?.upload_parts ?? uploadParts;
             setProgress((p) => ({ ...p, [file.name]: Math.round(((index + 1) / total) * 100) }));
         }
     };
@@ -292,7 +300,7 @@ export default function DeskUpdaterPage() {
                                 <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>{f.name}</Typography>
                                 <Typography variant="caption" color="text.secondary">{formatSize(f.size)}</Typography>
                                 <Tooltip title="Preuzmi s feeda">
-                                    <IconButton size="small" component="a" href={preuzimanje(f.name)} download target="_blank" rel="noreferrer">
+                                    <IconButton size="small" component="a" href={f.url || preuzimanje(f.name)} download target="_blank" rel="noreferrer">
                                         <DownloadIcon fontSize="small" />
                                     </IconButton>
                                 </Tooltip>

@@ -15,6 +15,7 @@ const c = cfg.auth_service;
     `alter table device_connections add column if not exists version_changed_at timestamptz`,
     `alter table device_connections add column if not exists previous_version varchar(255)`,
     `alter table device_login_logs add column if not exists serial_number varchar(255)`,
+    `alter table app_versions add column if not exists file_url varchar(1000)`,
     `create table if not exists app_versions (
         id serial primary key,
         client varchar(255) not null,
@@ -31,7 +32,10 @@ const c = cfg.auth_service;
         "updatedAt" timestamptz not null default now()
     )`,
   ];
-  for (const q of upiti) await cl.query(q);
+  // Tablica prvo (stvara je i sync pri startu), pa tek onda njezini novi stupci.
+  const tablica = upiti.find((q) => q.includes("create table"));
+  await cl.query(tablica);
+  for (const q of upiti) if (q !== tablica) await cl.query(q);
   const kol = await cl.query(`select column_name from information_schema.columns where table_name='device_connections' order by ordinal_position`);
   console.log("device_connections:", kol.rows.map((r) => r.column_name).join(", "));
   await cl.end();

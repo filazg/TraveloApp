@@ -55,7 +55,7 @@ const izracunajPravilo = (zapisi, client, appVersion, sad = new Date()) => {
         message: (izvor.message || najnovija.message || "").trim() || null,
         rok: rokovi.length ? new Date(Math.min(...rokovi)).toISOString() : null,
         file: najnovija.file_name
-            ? { name: najnovija.file_name, sha256: najnovija.file_sha256 || null, size: najnovija.file_size ? Number(najnovija.file_size) : null }
+            ? { name: najnovija.file_name, sha256: najnovija.file_sha256 || null, size: najnovija.file_size ? Number(najnovija.file_size) : null, url: najnovija.file_url || null }
             : null,
     };
 };
@@ -99,6 +99,7 @@ const saveAppVersionController = async (req, res) => {
             file_name: b.file_name || null,
             file_sha256: b.file_sha256 || null,
             file_size: b.file_size || null,
+            file_url: b.file_url || null,
             is_active: b.is_active === undefined ? true : !!b.is_active,
         };
         if (podaci.rok && Number.isNaN(podaci.rok.getTime())) return res.status(400).json({ message: "Neispravan rok." });
