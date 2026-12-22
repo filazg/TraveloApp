@@ -14,10 +14,12 @@ const {
 const CRON_EXPR = "0 3 * * *";
 const CRON_TZ = "Europe/Zagreb";
 
-function startPartnerCommissionReportScheduler() {
+// jeVoda: samo instanca s vodstvom radi prolaz (helpers/vodstvo.js).
+function startPartnerCommissionReportScheduler({ jeVoda = () => true } = {}) {
     const task = cron.schedule(
         CRON_EXPR,
         async () => {
+            if (!jeVoda()) return;
             const startedAt = new Date();
             console.log(`[commission-report-cron] firing at ${startedAt.toISOString()}`);
             try {

@@ -8,10 +8,12 @@ const { generatePartnerInvoices } = require("./dataControllers/partnerInvoiceGen
 const CRON_EXPR = "0 3 * * *";
 const CRON_TZ = "Europe/Zagreb";
 
-function startPartnerInvoiceScheduler() {
+// jeVoda: samo instanca s vodstvom radi prolaz (helpers/vodstvo.js).
+function startPartnerInvoiceScheduler({ jeVoda = () => true } = {}) {
     const task = cron.schedule(
         CRON_EXPR,
         async () => {
+            if (!jeVoda()) return;
             const startedAt = new Date();
             console.log(`[partner-invoice-cron] firing at ${startedAt.toISOString()}`);
             try {

@@ -42,9 +42,13 @@ const startService = async ()=>{
         // siguran je uz dva stacka na istoj bazi, pa ga TRAVELO_SCHEDULERS ne gasi.
         startApiOrderHoldScheduler(models);
         if (SCHEDULERS_ON) {
-            startPartnerInvoiceScheduler();
-            startYescorStatusScheduler();
-            startPartnerCommissionReportScheduler();
+            // Više instanci iza load balancera: poslove radi samo voda.
+            const { pokreniVodstvo } = require('./helpers/vodstvo');
+            const vodstvo = pokreniVodstvo({ dbConfig: databseConfig, kljuc: 'travelo:transactions:scheduleri', naziv: 'transactions' });
+            const jeVoda = vodstvo.jeVoda;
+            startPartnerInvoiceScheduler({ jeVoda });
+            startYescorStatusScheduler({ jeVoda });
+            startPartnerCommissionReportScheduler({ jeVoda });
         } else {
             console.log("[schedulers] iskljuceni (TRAVELO_SCHEDULERS=off) — nocni prolazi se ovdje ne okidaju");
         }

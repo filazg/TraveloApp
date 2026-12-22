@@ -33,8 +33,14 @@ const startService = async ()=>{
         const scheduleriUkljuceni = String(process.env.TRAVELO_SCHEDULERS || 'on').toLowerCase() !== 'off';
         if (sinkMin > 0 && scheduleriUkljuceni) {
             const { uveziIzSaopa } = require('./controllers/dataControllers/addressbookDataControllers');
-            const uvezi = () => uveziIzSaopa(models.AddressbookModel)
-                .catch((e) => console.log('adresar iz SAOP-a nije uvezen:', e?.message || e));
+            // Više instanci iza load balancera: uvoz radi samo voda.
+            const { pokreniVodstvo } = require('./helpers/vodstvo');
+            const vodstvo = pokreniVodstvo({ dbConfig: databseConfig, kljuc: 'travelo:backoffice:scheduleri', naziv: 'backoffice' });
+            const uvezi = () => {
+                if (!vodstvo.jeVoda()) return Promise.resolve();
+                return uveziIzSaopa(models.AddressbookModel)
+                    .catch((e) => console.log('adresar iz SAOP-a nije uvezen:', e?.message || e));
+            };
             setTimeout(uvezi, 60 * 1000);
             setInterval(uvezi, sinkMin * 60 * 1000);
         }

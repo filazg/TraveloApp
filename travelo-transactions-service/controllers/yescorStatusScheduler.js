@@ -6,12 +6,14 @@ const { getModels } = require("../dbModels");
 const CRON_EXPR = "*/30 * * * * *"; // svakih 30s
 const CRON_TZ = "Europe/Zagreb";
 
-function startYescorStatusScheduler() {
+// jeVoda: samo instanca s vodstvom radi prolaz (helpers/vodstvo.js).
+function startYescorStatusScheduler({ jeVoda = () => true } = {}) {
     let running = false;
     const task = cron.schedule(
         CRON_EXPR,
         async () => {
             if (running) return; // preskoči ako prethodni još traje
+            if (!jeVoda()) return;
             running = true;
             try {
                 const models = getModels();
