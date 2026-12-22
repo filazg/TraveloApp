@@ -10,6 +10,8 @@ app.use(express.json({ limit: "10mb" }))
 app.use(bodyParser.json({ limit: "10mb" }))
 app.use(cookieParser());
 // Log komunikacije deska i mobilne (samo /terminals i /terminal_auth).
+// Provjera za load balancer — prije loga i rutera (ne bilježi se kao poziv uređaja).
+app.get('/healthz', require('./middlewares/health').healthz);
 app.use(require('./middlewares/terminalLog').terminalLog);
 
 // Origin je samo shema+host+port — putanje ("…/portal") preglednik nikad ne
