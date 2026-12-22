@@ -232,7 +232,7 @@ export default function OperatorLoginScreen() {
 
                     {mode === 'username' ? (
                         <>
-                            <Text style={styles.label}>Korisničko ime</Text>
+                            <Text style={[styles.label, !PRIJAVA_SIFROM && styles.labelPrvi]}>Korisničko ime</Text>
                             <TextInput
                                 style={styles.input}
                                 value={username}
@@ -333,11 +333,13 @@ export default function OperatorLoginScreen() {
 
 const styles = StyleSheet.create({
     wrap: { flex: 1, backgroundColor: colors.primary },
-    scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+    // Sadržaj je usidren uz vrh, ne centriran: centriran je „plivao" gore-dolje
+    // čim se pojavi ili nestane traka okoline/nadogradnje, tipkovnica ili gumb.
+    scroll: { flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: 24, paddingTop: 20, paddingBottom: 16 },
     // Boju ne postavljamo ovdje — BrandMark sam boja "Travelo" i "APP".
     // Gornja granica na Sunmi V2s (360 dp sirine, 24 dp padding) je 48; 40
     // ostavlja vise zraka izmedu znaka i kartice.
-    logo: { fontSize: 40, fontWeight: '800', textAlign: 'center', marginBottom: 32 },
+    logo: { fontSize: 40, fontWeight: '800', textAlign: 'center', marginBottom: 16 },
     deviceInfo: { marginTop: 24, alignItems: 'center' },
     // Tekst izvan kartice stoji na plavoj podlozi pa ide na bijele neutrale.
     infoLine: { fontSize: 12, color: colors.textOnPrimaryMuted, textAlign: 'center', marginTop: 2 },
@@ -353,6 +355,8 @@ const styles = StyleSheet.create({
         ...shadows.card,
     },
     label: { color: colors.textSecondary, fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 12 },
+    // Prvo polje u kartici — razmak gore daje već padding kartice.
+    labelPrvi: { marginTop: 0 },
     modeRow: { flexDirection: 'row', borderWidth: 1, borderColor: colors.border, borderRadius: 8, overflow: 'hidden' },
     modeBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', backgroundColor: colors.surface },
     modeBtnActive: { backgroundColor: colors.primary },

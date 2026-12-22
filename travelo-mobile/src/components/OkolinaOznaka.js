@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { authData } from '../store/slices/authSlice';
-import { getActiveGateway } from '../api/client';
+import { activeGatewayFromState } from '../api/client';
 import { okolinaZa } from '../api/config';
 
 // Oznaka na vrhu svakog ekrana kad uređaj NIJE na produkciji — da se na testnom
@@ -11,15 +11,9 @@ import { okolinaZa } from '../api/config';
 // nema oznaku.
 export default function OkolinaOznaka() {
     const auth = useSelector(authData);
-    const [gateway, setGateway] = useState(null);
-
-    useEffect(() => {
-        let ziv = true;
-        getActiveGateway().then((g) => { if (ziv) setGateway(g); }).catch(() => {});
-        return () => { ziv = false; };
-    }, [auth.gateway, auth.token]);
-
-    if (!gateway) return null;
+    // Iz stanja, ne asinkrono iz baze: traka je tu već pri prvom crtanju, pa se
+    // ekran ispod nje ne pomiče (prije je „skočio" kad bi se pojavila).
+    const gateway = activeGatewayFromState(auth.gateway);
     if (okolinaZa(gateway)?.key === 'prod') return null;
 
     return (

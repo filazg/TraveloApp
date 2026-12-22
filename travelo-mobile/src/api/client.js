@@ -133,6 +133,12 @@ export async function getActiveGateway() {
     return __DEV__ ? DEV_GATEWAY : ((await loadGateway()) || DEFAULT_GATEWAY_URL);
 }
 
+// Isto, ali odmah (bez čitanja baze) — iz adrese koju aplikacija već drži u
+// stanju (auth.gateway). Za prikaz koji ne smije zakasniti i pomaknuti ekran.
+export function activeGatewayFromState(gatewayIzStanja) {
+    return __DEV__ ? DEV_GATEWAY : (gatewayIzStanja || DEFAULT_GATEWAY_URL);
+}
+
 export const storage = {
     async getGateway() { return (await loadGateway()) || DEFAULT_GATEWAY_URL; },
     async setGateway(url) { if (url) await saveGateway(url); },
