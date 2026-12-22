@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+    Keyboard,
     KeyboardAvoidingView,
     NativeModules,
     Platform,
@@ -59,6 +60,14 @@ export default function OperatorLoginScreen() {
     const [zatvaranje, setZatvaranje] = useState('');
     // Servisni izbornik — otvara ga podrška dugim pritiskom na logo.
     const [servisVidljiv, setServisVidljiv] = useState(false);
+    // Dok je tipkovnica otvorena, potpis na dnu se ne prikazuje — podigne se
+    // iznad tipkovnice i prekrije gumb za prijavu.
+    const [tipkovnica, setTipkovnica] = useState(false);
+    useEffect(() => {
+        const a = Keyboard.addListener('keyboardDidShow', () => setTipkovnica(true));
+        const b = Keyboard.addListener('keyboardDidHide', () => setTipkovnica(false));
+        return () => { a.remove(); b.remove(); };
+    }, []);
 
     // Ulazak u aplikaciju nakon provjerenih podataka za prijavu. Smjena koja
     // je ostala otvorena preko granice od 01:00 prvo se zatvori i ispiše se
@@ -320,7 +329,7 @@ export default function OperatorLoginScreen() {
                 Unutra je visio na marginTop pa je "plesao" gore-dolje kako se
                 forma skracuje ili produljuje (sifra ima jedno polje, korisnicko
                 ime dva). */}
-            <Text style={styles.poweredBy}>powered by Tech4beeZ</Text>
+            {!tipkovnica && <Text style={styles.poweredBy}>powered by Tech4beeZ</Text>}
 
             <ServiceMenu visible={servisVidljiv} onClose={() => setServisVidljiv(false)} />
             {zatvaranje ? <LoadingOverlay title="ZATVARANJE SMJENE" label={zatvaranje} />
