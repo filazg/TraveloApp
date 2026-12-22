@@ -1,6 +1,19 @@
 const axios = require('axios');
 const { getChannalServiceConfigData, getMainServiceConfigData, getCoreServiceConfigData } = require('./configSyncController');
 
+// Adresa klijenta za servise iza gatewaya (log prijava, heartbeat, rate limit).
+// nginx PREPISUJE X-Forwarded-For pravom adresom (na produkciji iz PROXY
+// protocola load balancera), pa se prva adresa smije uzeti; bez nginxa (lokalno)
+// vrijedi adresa veze. Gateway je prosljeđuje nepromijenjenu.
+const adresaKlijenta = (req) => {
+    const xff = String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
+    return xff || req.socket?.remoteAddress || null;
+};
+const zaglavljaKlijenta = (req) => {
+    const ip = adresaKlijenta(req);
+    return ip ? { "x-forwarded-for": ip, "x-real-ip": ip } : {};
+};
+
 const gatewayController = async (req, res) => {
     console.log('TU SMO API')
     console.log(req.params)
@@ -17,7 +30,8 @@ const gatewayController = async (req, res) => {
                 axios({
                     method: req.method,
                     url: registryData.services[req.params.servis].url +'/' + req.params.module +'/'+ req.params.path + (req.params.subpath ? '/' + req.params.subpath : ''),
-                    data: req.body
+                    data: req.body,
+                    headers: zaglavljaKlijenta(req),
                 }).then((response) => {
                     res.status(response.data.status).json(response.data.data)
                 })
@@ -56,6 +70,7 @@ const gatewayController = async (req, res) => {
                             axios({
                                 method: req.method,
                                 url: registryData.services[req.params.servis] + '/' + req.params.path,
+                                headers: zaglavljaKlijenta(req),
                                 data: {
                                     header:response.data.data.data,
                                     body:req.body
@@ -80,6 +95,7 @@ const gatewayController = async (req, res) => {
                                         body: req.body,
                                     },
                                     params: req.query,
+                                    headers: zaglavljaKlijenta(req),
                                     responseType: 'stream',
                                     validateStatus: () => true,
                                 });
@@ -184,7 +200,7 @@ const gatewayController = async (req, res) => {
                     url: targetUrl,
                     data: req.body,
                     params: req.query,
-                    headers: { cookie: req.headers.cookie || "" },
+                    headers: { cookie: req.headers.cookie || "", ...zaglavljaKlijenta(req) },
                     validateStatus: () => true,
                     responseType: 'arraybuffer',
                 });
