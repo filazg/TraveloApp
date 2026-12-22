@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
     KeyboardAvoidingView,
+    Modal,
     Platform,
     ScrollView,
     StyleSheet,
@@ -12,7 +13,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { allowAutoPair, authData, autoPairThunk, clearError, pairTerminalThunk } from '../store/slices/authSlice';
 import { syncBasicDataThunk } from '../store/slices/syncSlice';
-import { DEFAULT_GATEWAY_URL } from '../api/config';
+import { DEFAULT_GATEWAY_URL, OKOLINE, okolinaZa } from '../api/config';
 import { storage } from '../api/client';
 import { colors, shadows } from '../theme/colors';
 import LoadingOverlay from '../components/LoadingOverlay';
@@ -22,6 +23,17 @@ export default function PairingScreen() {
     const dispatch = useDispatch();
     const auth = useSelector(authData);
     const [gateway, setGateway] = useState(auth.gateway || DEFAULT_GATEWAY_URL);
+    // Izbor okoline: test / produkcija, ili ručni unos (lokalni razvoj i sl.).
+    const [izbor, setIzbor] = useState(() => okolinaZa(auth.gateway || DEFAULT_GATEWAY_URL)?.key || 'rucno');
+    const [popisOtvoren, setPopisOtvoren] = useState(false);
+    const odaberi = (key) => {
+        setIzbor(key);
+        const o = OKOLINE.find((x) => x.key === key);
+        if (o) setGateway(o.url);
+        else if (okolinaZa(gateway)) setGateway('');
+        setPopisOtvoren(false);
+    };
+    const nazivIzbora = OKOLINE.find((o) => o.key === izbor)?.label || 'Ručni unos';
     // TID zna doći iz zero-touch provjere: SN je prepoznat, ali uređaj nije
     // označen za automatsko uparivanje pa se traži samo OTP.
     const [tid, setTid] = useState(auth.suggestedTid || '');
@@ -52,7 +64,7 @@ export default function PairingScreen() {
     };
 
     const onSubmit = async () => {
-        if (!tid || !otp) return;
+        if (!tid || !otp || !gateway) return;
         const res = await dispatch(pairTerminalThunk({ tid, otp, gatewayUrl: gateway }));
         if (res.meta.requestStatus === 'fulfilled') {
             // Pull master data right after successful pairing.
@@ -74,14 +86,24 @@ export default function PairingScreen() {
 
                 <View style={styles.form}>
                     <Text style={styles.label}>Poslužitelj</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="http://192.168.0.100:5100"
-                        value={gateway}
-                        onChangeText={setGateway}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
+                    <TouchableOpacity style={[styles.input, styles.izbor]} onPress={() => setPopisOtvoren(true)}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.izborNaziv}>{nazivIzbora}</Text>
+                            {izbor !== 'rucno' && <Text style={styles.izborUrl}>{gateway}</Text>}
+                        </View>
+                        <Text style={styles.izborStrelica}>▾</Text>
+                    </TouchableOpacity>
+                    {izbor === 'rucno' && (
+                        <TextInput
+                            style={[styles.input, { marginTop: 8 }]}
+                            placeholder="http://localhost:5100"
+                            value={gateway}
+                            onChangeText={setGateway}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            keyboardType="url"
+                        />
+                    )}
 
                     <Text style={styles.label}>TID</Text>
                     <TextInput
@@ -104,9 +126,9 @@ export default function PairingScreen() {
                     />
 
                     <TouchableOpacity
-                        style={[styles.btn, (!tid || !otp || auth.pairing) && styles.btnDisabled]}
+                        style={[styles.btn, (!tid || !otp || !gateway || auth.pairing) && styles.btnDisabled]}
                         onPress={onSubmit}
-                        disabled={!tid || !otp || auth.pairing}
+                        disabled={!tid || !otp || !gateway || auth.pairing}
                     >
                         <Text style={styles.btnText}>Upari uređaj</Text>
                     </TouchableOpacity>
@@ -120,6 +142,18 @@ export default function PairingScreen() {
                     </TouchableOpacity>
                 </View>
             </ScrollView>
+            <Modal visible={popisOtvoren} transparent animationType="fade" onRequestClose={() => setPopisOtvoren(false)}>
+                <TouchableOpacity style={styles.popisPozadina} activeOpacity={1} onPress={() => setPopisOtvoren(false)}>
+                    <View style={styles.popis}>
+                        {[...OKOLINE, { key: 'rucno', label: 'Ručni unos', url: 'npr. lokalni poslužitelj' }].map((o) => (
+                            <TouchableOpacity key={o.key} style={[styles.popisStavka, izbor === o.key && styles.popisOdabrano]} onPress={() => odaberi(o.key)}>
+                                <Text style={styles.izborNaziv}>{o.label}</Text>
+                                <Text style={styles.izborUrl}>{o.url}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                </TouchableOpacity>
+            </Modal>
             {(auth.pairing || auth.autoPairing) && (
                 <LoadingOverlay title="UPARIVANJE" label={auth.autoPairing ? 'Automatsko uparivanje' : 'Provjera TID-a i OTP-a'} />
             )}
@@ -139,6 +173,14 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: colors.border,
         ...shadows.card,
     },
+    izbor: { flexDirection: 'row', alignItems: 'center' },
+    izborNaziv: { fontSize: 16, fontWeight: '600', color: colors.textPrimary },
+    izborUrl: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    izborStrelica: { fontSize: 18, color: colors.textSecondary, marginLeft: 8 },
+    popisPozadina: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 24 },
+    popis: { backgroundColor: colors.surface, borderRadius: 12, overflow: 'hidden' },
+    popisStavka: { paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+    popisOdabrano: { backgroundColor: colors.primaryAlpha },
     label: { color: colors.textSecondary, fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 12 },
     input: {
         backgroundColor: colors.surface,

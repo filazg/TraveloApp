@@ -3,6 +3,18 @@
 // PairingScreen for fresh devices.
 export const DEFAULT_GATEWAY_URL = 'https://bookingtest.krilo.hr/app';
 
+// Okoline za izbor na ekranu uparivanja. Lokalni razvoj (localhost, LAN) se
+// NE nudi — upisuje se ručno. Adresa je uvijek gateway s /app.
+export const OKOLINE = [
+    { key: 'test', label: 'Test', url: 'https://bookingtest.krilo.hr/app' },
+    { key: 'prod', label: 'Produkcija', url: 'https://booking.krilo.hr/app' },
+];
+
+const bezKosice = (u) => String(u || '').trim().replace(/\/+$/, '').toLowerCase();
+
+// Okolina za adresu poslužitelja; null = ručno upisana (npr. lokalni razvoj).
+export const okolinaZa = (url) => OKOLINE.find((o) => bezKosice(o.url) === bezKosice(url)) || null;
+
 // Endpoints (paths are concatenated with gateway URL).
 export const ENDPOINTS = {
     // Pairing: returns { token } on success.

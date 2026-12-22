@@ -181,6 +181,7 @@ const authSlice = createSlice({
             .addCase(pairTerminalThunk.fulfilled, (s, a) => {
                 s.pairing = false;
                 s.token = a.payload.token;
+                if (a.meta?.arg?.gatewayUrl) s.gateway = a.meta.arg.gatewayUrl;
                 s.tid = a.payload.tid;
             })
             .addCase(pairTerminalThunk.rejected, (s, a) => {

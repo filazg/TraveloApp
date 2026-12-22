@@ -6,6 +6,7 @@ import { authData, autoPairThunk, logoutOperator, restoreTokenThunk, setSessionE
 import { naIstekSesije } from '../api/sessionEvents';
 import SessionExpiredModal from '../components/SessionExpiredModal';
 import UpdateBanner from '../components/UpdateBanner';
+import OkolinaOznaka from '../components/OkolinaOznaka';
 import { syncBasicDataThunk, syncTransportDataThunk, syncData, hydrateFromDbThunk } from '../store/slices/syncSlice';
 import { startSyncStream, stopSyncStream } from '../api/syncStream';
 import { pokreniLanSync, zaustaviLanSync } from '../services/lanSync';
@@ -283,6 +284,8 @@ export default function AppNavigator() {
     const wrap = (child) => (
         <>
             <StatusBar barStyle="light-content" />
+            {/* Test / ručni poslužitelj — produkcija bez oznake. */}
+            <OkolinaOznaka />
             {/* Nova verzija (Sistem → Verzije aplikacija) — samo upareni uređaj. */}
             {!!auth.token && <UpdateBanner />}
             {child}
