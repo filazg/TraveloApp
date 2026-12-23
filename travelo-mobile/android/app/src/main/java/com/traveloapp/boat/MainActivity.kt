@@ -46,6 +46,8 @@ class MainActivity : ReactActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Obavijest „nadograđen — dodirnite za nastavak" više ne treba.
+        com.traveloapp.boat.kiosk.NadogradnjaGotovaReceiver.ukloniObavijest(this)
         AkdCardModule.getInstance()?.resumeIfScanning(this)
         // Kiosk način: pri svakom povratku (i nakon 7pay naplate) uređaj se vraća
         // u zaključano stanje ako je kiosk uključen. Bez vlasnika uređaja ništa.

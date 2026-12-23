@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.NFC" />
     <!-- Nadogradnja s vlastitog feeda: tiha instalacija kad je TraveloApp vlasnik uređaja (kiosk). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Obavijest nakon nadogradnje iskače preko ekrana (bez kioska se aplikacija
+         ne smije sama otvoriti iz pozadine). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- Sunmi internal printer service + QR scanner activity visibility (Android 11+) -->
