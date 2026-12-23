@@ -24,6 +24,12 @@
         <package android:name="com.sevenpay.nexi.tnp" />
         <package android:name="com.sevenpay.nexice.tnp" />
         <package android:name="com.sevenpay.otp.tnp" />
+        <!-- Sunmi store: ponuda instalacije SoftPOS aplikacije (market://details). -->
+        <package android:name="woyou.market" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
         <intent>
             <action android:name="woyou.aidlservice.jiuiv5.IWoyouService" />
         </intent>

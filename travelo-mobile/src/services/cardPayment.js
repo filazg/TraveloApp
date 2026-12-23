@@ -93,6 +93,9 @@ function softposTimestamp(date) {
     );
 }
 
+/** SoftPOS aplikacija koju uređaj koristi: { paket, naziv? } (izbor ili konfiguracija). */
+export const softPosCilj = (paymentCfg) => softPosTarget(paymentCfg);
+
 /** Je li 7pay aplikacija instalirana na uređaju. */
 export async function isCardPaymentAvailable(paymentCfg) {
     if (!SevenPay?.isAvailable) return false;

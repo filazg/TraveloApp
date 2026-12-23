@@ -55,6 +55,44 @@ class AppUpdateModule(private val ctx: ReactApplicationContext) : ReactContextBa
         promise.resolve(ok)
     }
 
+    // Instaliran li je paket (npr. SoftPOS aplikacija banke).
+    @ReactMethod
+    fun isInstalled(paket: String, promise: Promise) {
+        try {
+            ctx.packageManager.getPackageInfo(paket, 0)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.resolve(false)
+        }
+    }
+
+    // Otvori Sunmi store na aplikaciji `paket` (ako store to podržava), inače
+    // sam store, inače bilo koji „market". Vraća "aplikacija" | "store" | "market".
+    // U kiosku store se na trenutak pusti — povratkom u TraveloApp popis
+    // dopuštenih aplikacija se vraća (KioskManager.primijeni).
+    @ReactMethod
+    fun openStore(paket: String, promise: Promise) {
+        KioskManager.pustiStore(ctx)
+        val uri = android.net.Uri.parse("market://details?id=$paket")
+        val pokusaji = listOf(
+            "aplikacija" to Intent(Intent.ACTION_VIEW, uri).setPackage(KioskManager.SUNMI_STORE),
+            "store" to ctx.packageManager.getLaunchIntentForPackage(KioskManager.SUNMI_STORE),
+            "market" to Intent(Intent.ACTION_VIEW, uri),
+        )
+        for ((kako, i) in pokusaji) {
+            if (i == null) continue
+            try {
+                ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Log.i(TAG, "store otvoren ($kako) za $paket")
+                promise.resolve(kako)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "store ($kako): ${e.message}")
+            }
+        }
+        promise.reject("STORE", "Sunmi store nije pronađen na uređaju.")
+    }
+
     // Otvori postavku „Instaliranje nepoznatih aplikacija" za TraveloApp.
     @ReactMethod
     fun openInstallSettings(promise: Promise) {

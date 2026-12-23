@@ -15,6 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import bcrypt from 'bcryptjs';
 import { authData, setOperator } from '../store/slices/authSlice';
 import { reportDeviceVersion } from '../api/client';
+import SoftposInstalacija from '../components/SoftposInstalacija';
 import { syncBasicDataThunk, syncTransportDataThunk, syncData } from '../store/slices/syncSlice';
 import { closeStaleShiftBeforeLoginThunk } from '../store/slices/shiftsSlice';
 import { printShiftReport } from '../device/printSale';
@@ -305,6 +306,9 @@ export default function OperatorLoginScreen() {
                         Nema operatera. Provjeri sync podataka (Osvježi podatke).
                     </Text>
                 )}
+
+                {/* Kartično plaćanje bez SoftPOS aplikacije → ponuda instalacije. */}
+                <SoftposInstalacija />
 
                 <View style={styles.deviceInfo}>
                     <Text style={styles.infoLine}>

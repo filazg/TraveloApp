@@ -38,6 +38,15 @@ object KioskManager {
     @Volatile
     var privremenoOtkljucano = false
 
+    // Sunmi store — za instalaciju SoftPOS aplikacije iz zaključane TraveloApp.
+    const val SUNMI_STORE = "woyou.market"
+
+    /** Pusti Sunmi store u kiosk dok se ne vratimo (onResume → primijeni vraća popis). */
+    fun pustiStore(ctx: Context) {
+        if (!jeVlasnikUredaja(ctx) || !ukljuceno(ctx)) return
+        dpm(ctx).setLockTaskPackages(admin(ctx), (listOf(ctx.packageName) + SOFTPOS_PAKETI + SUNMI_STORE).toTypedArray())
+    }
+
     fun admin(ctx: Context) = ComponentName(ctx, KioskAdminReceiver::class.java)
 
     private fun dpm(ctx: Context) =
