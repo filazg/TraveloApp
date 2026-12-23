@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, NativeEventEmitter, NativeModules, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, NativeEventEmitter, NativeModules, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { colors } from '../theme/colors';
 import { authData } from '../store/slices/authSlice';
@@ -14,9 +14,11 @@ import { getActiveGateway, reportDeviceVersion } from '../api/client';
 //   preporuceno — X odgađa 1 h, poslije odgode mala traka na vrhu
 //   vazno       — X odgađa 1 h (i nova prijava ga opet otvara), traka; rok → kritično
 //   kriticno    — bez X-a, samo „Nadogradi"
-// Tiha nadogradnja ide samo kad je TraveloApp vlasnik uređaja; uređaji iz Sunmi
-// storea dobiju uputu da nadograde kroz store (tada i kritično ima X — prodaja je
-// ionako blokirana, a smjenu treba moći zatvoriti).
+// Instalacija: tiha kad je TraveloApp vlasnik uređaja (kiosk); inače
+// poluautomatska — Android otvori svoj prozor „Instalirati?" i operater potvrdi
+// (prvi put aplikacija traži dopuštenje „Instaliranje nepoznatih aplikacija").
+// Kad nadogradnja ne uspije ili je operater otkaže, i kritični prozor dobije X
+// — da se smjena može zatvoriti; prodaja ostaje blokirana.
 //
 // Nakon „Nadogradi" cijeli ekran je zaključan (preuzimanje → instalacija) dok
 // se nova verzija ne pokrene; greška ga otključava uz poruku.
@@ -53,6 +55,7 @@ export default function UpdateBanner() {
     const [odgodaDo, setOdgodaDo] = useState(0);
     const [rad, setRad] = useState(null); // null | { faza: 'priprema'|'preuzimanje'|'instalacija', posto }
     const [greska, setGreska] = useState(null);
+    const [trebaDopustenje, setTrebaDopustenje] = useState(false);
     const [, osvjezi] = useState(0);
     const zadnjiOperater = useRef(null);
 
@@ -65,6 +68,8 @@ export default function UpdateBanner() {
         const em = new NativeEventEmitter(AppUpdate);
         const a = em.addListener('AppUpdateProgress', (e) => setRad((r) => (r ? { ...r, faza: 'preuzimanje', posto: e?.percent ?? r.posto } : r)));
         const b = em.addListener('AppUpdateStatus', (e) => {
+            // Bez vlasnika uređaja Android je otvorio prozor za potvrdu.
+            if (e && e.cekaPotvrdu) { setRad({ faza: 'potvrda', posto: 100 }); return; }
             setRad(null);
             if (e && e.ok === false) setGreska(e.message || 'Instalacija nije uspjela.');
         });
@@ -79,6 +84,16 @@ export default function UpdateBanner() {
         zadnjiOperater.current = operater;
     }, [operater]);
 
+    // Povratak iz postavki: je li dopuštenje za instalaciju sad dano?
+    useEffect(() => {
+        if (!trebaDopustenje) return undefined;
+        const sub = AppState.addEventListener('change', (st) => {
+            if (st !== 'active') return;
+            AppUpdate?.canRequestInstall?.().then((ok) => { if (ok) setTrebaDopustenje(false); }).catch(() => {});
+        });
+        return () => sub.remove();
+    }, [trebaDopustenje]);
+
     // Kad odgoda istekne, prozor se vraća.
     useEffect(() => {
         if (!odgodaDo) return undefined;
@@ -90,6 +105,11 @@ export default function UpdateBanner() {
 
     const nadogradi = async () => {
         setGreska(null);
+        // Uređaj bez kioska: prvo dopuštenje za instalaciju (jednom po uređaju).
+        if (!tiho) {
+            const smije = await AppUpdate?.canRequestInstall?.().catch(() => false);
+            if (!smije) { setTrebaDopustenje(true); return; }
+        }
         setRad({ faza: 'priprema', posto: 0 });
         try {
             // Svježe pravilo s poslužitelja na koji je uređaj sad spojen (adresa
@@ -102,7 +122,8 @@ export default function UpdateBanner() {
             const put = await AppUpdate.download(await adresaApka(p.file), p.file.sha256 || null, p.file.name);
             setRad({ faza: 'instalacija', posto: 100 });
             await AppUpdate.install(put);
-            // Dalje gasi sustav: stara verzija se zatvara, nova se sama pokrene.
+            // Dalje gasi sustav: stara verzija se zatvara, nova se sama pokrene
+            // (bez kioska tek kad operater potvrdi u prozoru Androida).
         } catch (e) {
             setRad(null);
             setGreska(e?.message || 'Nadogradnja nije uspjela.');
@@ -113,7 +134,8 @@ export default function UpdateBanner() {
     if (rad) {
         const tekst = rad.faza === 'priprema' ? 'Priprema nadogradnje…'
             : rad.faza === 'preuzimanje' ? `Preuzimanje nove verzije… ${rad.posto}%`
-                : 'Instalacija — aplikacija će se sama ponovno pokrenuti.';
+                : rad.faza === 'potvrda' ? 'Potvrdite instalaciju u prozoru Androida (Instaliraj).'
+                    : 'Instalacija — aplikacija će se sama ponovno pokrenuti.';
         return (
             <Modal visible transparent animationType="fade" onRequestClose={() => {}}>
                 <View style={styles.pozadina}>
@@ -148,7 +170,7 @@ export default function UpdateBanner() {
 
     const { level, latest_version, message, rok } = pravilo;
     const s = STIL[level] || STIL.obavijest;
-    const smijeOdgoditi = level !== 'kriticno' || !tiho;
+    const smijeOdgoditi = level !== 'kriticno' || !!greska;
     const odgodeno = odgodaDo > Date.now() && smijeOdgoditi;
 
     let naslov = `Dostupna je nova verzija ${latest_version}`;
@@ -183,12 +205,22 @@ export default function UpdateBanner() {
                     {rokTekst ? <Text style={[styles.tekst, { color: colors.warning, fontWeight: '700' }]}>{rokTekst}</Text> : null}
                     <Text style={styles.sitno}>Trenutna verzija {pravilo.current_version}.</Text>
                     {greska ? <Text style={[styles.tekst, { color: colors.error }]}>{greska}</Text> : null}
-                    {tiho ? (
-                        <TouchableOpacity style={styles.gumb} onPress={nadogradi}>
-                            <Text style={styles.gumbTekst}>Nadogradi</Text>
-                        </TouchableOpacity>
+                    {trebaDopustenje ? (
+                        <>
+                            <Text style={[styles.tekst, { fontWeight: '700' }]}>
+                                Za nadogradnju TraveloApp treba dopuštenje za instaliranje aplikacija. Uključite ga u postavkama i vratite se.
+                            </Text>
+                            <TouchableOpacity style={styles.gumb} onPress={() => AppUpdate?.openInstallSettings?.().catch(() => {})}>
+                                <Text style={styles.gumbTekst}>Otvori postavke</Text>
+                            </TouchableOpacity>
+                        </>
                     ) : (
-                        <Text style={[styles.tekst, { fontWeight: '700' }]}>Nadogradite aplikaciju kroz Sunmi store.</Text>
+                        <>
+                            <TouchableOpacity style={styles.gumb} onPress={nadogradi}>
+                                <Text style={styles.gumbTekst}>Nadogradi</Text>
+                            </TouchableOpacity>
+                            {!tiho && <Text style={styles.sitno}>Nakon preuzimanja potvrdite instalaciju (Instaliraj).</Text>}
+                        </>
                     )}
                     {smijeOdgoditi && (
                         <TouchableOpacity style={styles.gumbSporedni} onPress={() => setOdgodaDo(Date.now() + ODGODA_MS)}>

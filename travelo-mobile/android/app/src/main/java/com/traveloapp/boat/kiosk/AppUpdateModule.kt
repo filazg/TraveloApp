@@ -21,10 +21,12 @@ import java.security.MessageDigest
 
 // Nadogradnja s vlastitog feeda (portal: Sistem → Verzije aplikacija).
 //
-// Preuzimanje APK-a je za sve uređaje isto; TIHA instalacija ide samo kad je
-// TraveloApp vlasnik uređaja (kiosk instalacija preko adb-a). Uređaji
-// instalirani iz Sunmi storea nemaju automatsku nadogradnju — JS im prikazuje
-// samo obavijest (odluka: inicijalne instalacije iz storea, update iz storea).
+// Preuzimanje APK-a je za sve uređaje isto. Instalacija:
+//  - TIHA kad je TraveloApp vlasnik uređaja (kiosk priprema preko adb-a);
+//  - POLUAUTOMATSKA inače: Android otvori svoj prozor „Instalirati?" i operater
+//    potvrdi (aplikacija bez vlasnika uređaja ne smije instalirati bez pitanja).
+//    Za to TraveloApp jednom po uređaju treba dopuštenje „Instaliranje
+//    nepoznatih aplikacija" — canRequestInstall / openInstallSettings.
 //
 // Tijekom instalacije KioskInstalacije vidi sesiju za naš paket i skida
 // zaključavanje (inače Sunmi sruši sistemski proces); stari proces se gasi, a
@@ -43,6 +45,29 @@ class AppUpdateModule(private val ctx: ReactApplicationContext) : ReactContextBa
 
     @ReactMethod
     fun canSilentInstall(promise: Promise) = promise.resolve(KioskManager.jeVlasnikUredaja(ctx))
+
+    // Smije li aplikacija tražiti instalaciju (dopuštenje „nepoznate aplikacije").
+    @ReactMethod
+    fun canRequestInstall(promise: Promise) {
+        val ok = KioskManager.jeVlasnikUredaja(ctx) ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            ctx.packageManager.canRequestPackageInstalls()
+        promise.resolve(ok)
+    }
+
+    // Otvori postavku „Instaliranje nepoznatih aplikacija" za TraveloApp.
+    @ReactMethod
+    fun openInstallSettings(promise: Promise) {
+        try {
+            val i = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:${ctx.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("SETTINGS", e.message ?: e.toString())
+        }
+    }
 
     // Preuzme APK u cache i provjeri sha256 (ako je zadan). Vraća putanju.
     // Napredak: događaj "AppUpdateProgress" { percent }.
@@ -105,7 +130,10 @@ class AppUpdateModule(private val ctx: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun install(path: String, promise: Promise) {
         try {
-            if (!KioskManager.jeVlasnikUredaja(ctx)) throw IllegalStateException("Aplikacija nije vlasnik uređaja — nadogradnja ide kroz Sunmi store.")
+            val vlasnik = KioskManager.jeVlasnikUredaja(ctx)
+            if (!vlasnik && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+                throw IllegalStateException("Za nadogradnju dopustite TraveloAppu instaliranje aplikacija (Postavke → Instaliranje nepoznatih aplikacija).")
+            }
             val apk = File(path)
             if (!apk.exists()) throw IllegalStateException("APK nije preuzet.")
             // Zabrana instaliranja (dok operater radi) vrijedi i za nas.
@@ -149,11 +177,31 @@ class AppUpdateModule(private val ctx: ReactApplicationContext) : ReactContextBa
                 val poruka = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.i(TAG, "status instalacije $status $poruka")
                 if (status == PackageInstaller.STATUS_SUCCESS) return
-                // Bez vlasnika uređaja sustav bi tražio potvrdu — to ne radimo.
+                // Bez vlasnika uređaja Android traži potvrdu — otvori njegov
+                // prozor „Instalirati?"; ishod (uspjeh / odustajanje) stiže
+                // ovdje još jednom.
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    @Suppress("DEPRECATION")
+                    val potvrda = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                    if (potvrda != null) {
+                        try {
+                            c.startActivity(potvrda.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            javi("AppUpdateStatus", Arguments.createMap().apply {
+                                putBoolean("ok", true)
+                                putBoolean("cekaPotvrdu", true)
+                            })
+                            return
+                        } catch (e: Exception) {
+                            Log.w(TAG, "prozor za potvrdu: ${e.message}")
+                        }
+                    }
+                }
+                val odustao = status == PackageInstaller.STATUS_FAILURE_ABORTED
+                // Instalacija nije prošla ili ju je operater otkazao.
                 javi("AppUpdateStatus", Arguments.createMap().apply {
                     putBoolean("ok", false)
                     putInt("status", status)
-                    putString("message", poruka ?: "Instalacija nije uspjela (status $status).")
+                    putString("message", if (odustao) "Instalacija je otkazana." else (poruka ?: "Instalacija nije uspjela (status $status)."))
                 })
                 // Instalacija nije prošla — zaključavanje se vraća (prodaja
                 // ionako ostaje na staroj verziji).
