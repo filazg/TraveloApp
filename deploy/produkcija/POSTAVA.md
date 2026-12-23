@@ -37,11 +37,53 @@ Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
    - Forwarding: TCP 443 → 443 i TCP 80 → 80 (**passthrough**)
    - **PROXY protocol: uključen**
    - Health check: HTTP, port **8080**, putanja **`/healthz`**
-7. **Cloud Firewall**:
-   - app VM-ovi: 80/443 samo s Load Balancera; 8080 samo iz VPC-a; 22 samo s
-     uredske adrese
-   - `boat-mq`: 5672 samo iz VPC-a; 22 samo s uredske adrese
+7. **Cloud Firewall** (pravila po tagovima):
+   - `jump` (`core-jump`): 22 sa svih adresa (štiti ga ključ + 2FA + fail2ban)
+   - `app`: 80/443 samo s Load Balancera; 8080 samo iz VPC-a; **22 samo s taga `jump`**
+   - `mq`: 5672 samo s tagova klijenata (npr. `krilo`); **22 samo s taga `jump`**
 8. **DNS**: `APP_DOMENA` i `WEB_DOMENA` → adresa Load Balancera.
+
+## 1a. Jump host (`core-jump`)
+
+Ured nema stalnu IP adresu → SSH prema van ima samo jump host; svi ostali
+strojevi primaju SSH samo s njega. Droplet: Basic 1 vCPU / 1 GB, Ubuntu 24.04,
+projekt Core, tagovi `core`, `jump`, SSH ključ `travelo-prod`.
+
+```bash
+# kao root, odmah nakon izrade (skripta je deploy/produkcija/jump-host.sh)
+bash jump-host.sh nfilipec      # na kraju skenirati QR kod u aplikaciji za 2FA
+```
+
+Ne zatvarati root sesiju dok u drugom prozoru ne prođe `ssh core-jump`.
+Rezervni ulaz: DO → Droplet → Recovery Console.
+
+`~/.ssh/config` na računalu administratora (privatni ključ ostaje samo ondje):
+
+```
+Host core-jump
+    HostName <javna adresa core-jump>
+    User nfilipec
+    IdentityFile ~/.ssh/travelo_prod
+    IdentitiesOnly yes
+
+Host krilo-app-1 krilo-app-2 core-mq
+    User root
+    IdentityFile ~/.ssh/travelo_prod
+    IdentitiesOnly yes
+    ProxyJump core-jump
+Host krilo-app-1
+    HostName <privatni IP>
+Host krilo-app-2
+    HostName <privatni IP>
+Host core-mq
+    HostName <privatni IP>
+```
+
+AKD tunel s uredskog računala ide kroz jump host (korisnik `seoptunel`, samo
+ključ, bez ljuske): `ssh -J seoptunel@<core-jump> seoptunel@<app VM> -N -R ...`,
+po jedan tunel za svaki app VM. Na jump hostu u
+`/home/seoptunel/.ssh/authorized_keys`:
+`restrict,port-forwarding,permitopen="<app-1>:22",permitopen="<app-2>:22" ssh-ed25519 ...`
 
 ## 2. RabbitMQ (`boat-mq`)
 

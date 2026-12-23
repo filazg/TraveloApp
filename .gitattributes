@@ -1,0 +1,4 @@
+# Windows skripte moraju imati CRLF (inace goto/oznake zakazu)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
