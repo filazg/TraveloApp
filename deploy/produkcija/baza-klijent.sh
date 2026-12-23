@@ -13,10 +13,10 @@
 # details). Lozinka se ne ispisuje i ne ostaje u povijesti naredbi.
 #
 # Sto radi, za svaku od 7 baza:
-#   - nitko osim <klijent>app (i doadmin) se ne moze spojiti  (REVOKE ... FROM PUBLIC)
-#   - <klijent>app smije se spojiti i stvarati tablice u shemi public
-# Tablice koje servisi stvore pripadaju <klijent>app. Drugi klijenti u istom
-# clusteru ne vide ove baze, a ni ovaj klijent njihove.
+#   - shema public: oduzeta sva prava PUBLIC-u, USAGE+CREATE samo <klijent>app
+# Tablice koje servisi stvore pripadaju <klijent>app i nitko drugi ih ne moze
+# citati ni mijenjati. Drugi klijent se moze spojiti na bazu, ali u njoj ne
+# vidi podatke niti moze stvarati objekte.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
@@ -41,8 +41,9 @@ for s in "${SERVISI[@]}"; do
   DB="${KLIJENT}-${s}-db"
   psql_admin -d defaultdb -tAc "SELECT 1 FROM pg_database WHERE datname='${DB}'" | grep -q 1 \
     || { echo "Baza ${DB} ne postoji — napravite je u DO sucelju."; exit 1; }
-  psql_admin -d defaultdb -c "REVOKE CONNECT, TEMPORARY ON DATABASE \"${DB}\" FROM PUBLIC;" \
-                          -c "GRANT CONNECT, TEMPORARY ON DATABASE \"${DB}\" TO ${KORISNIK};"
+  # Prava SPAJANJA na bazu se NE diraju: DO Advanced pooler se prema bazi spaja
+  # svojim internim korisnikom preko PUBLIC prava; REVOKE CONNECT FROM PUBLIC
+  # rusi sve prijave na tu bazu (server_login_retry). Klijente dijeli shema.
   psql_admin -d "${DB}" -c "REVOKE ALL ON SCHEMA public FROM PUBLIC;" \
                         -c "GRANT USAGE, CREATE ON SCHEMA public TO ${KORISNIK};"
   echo "[OK] ${DB}"
@@ -50,5 +51,5 @@ done
 
 unset PGPASSWORD
 echo
-echo "GOTOVO. ${KORISNIK} vidi samo baze ${KLIJENT}-*-db."
+echo "GOTOVO. Samo ${KORISNIK} moze raditi u shemi public baza ${KLIJENT}-*-db."
 echo "Provjera:  PGSSLMODE=require psql -h ${HOST} -p ${PORT} -U ${KORISNIK} -d ${KLIJENT}-auth-db -c 'select current_user'"

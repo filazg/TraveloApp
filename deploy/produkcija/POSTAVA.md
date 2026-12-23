@@ -29,7 +29,7 @@ Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
      booking, web-sales (npr. `krilo-auth-db`).
    - Trusted sources: **tag klijenta** (npr. `krilo`).
    - Prava: s app VM-a klijenta `bash baza-klijent.sh <klijent> <db_host>`
-     (zabrana spajanja svima osim `<klijent>app`, prava na shemu public).
+     (shema public samo za `<klijent>app`; prava spajanja na bazu NE dirati — DO pooler se spaja preko PUBLIC).
    - Zabilježi **privatni** host i port (→ `DB_HOST`, `DB_PORT`).
    - Backups: uključeni, point-in-time 7 dana.
 4. **Droplets** (Ubuntu 24.04, FRA1, isti VPC, samo SSH ključ):
