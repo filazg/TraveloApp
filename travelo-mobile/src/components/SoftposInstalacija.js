@@ -13,7 +13,7 @@ import { poruka } from './AppDialog';
 // dopušteno, a store se pušta samo za tu priliku (AppUpdate.openStore).
 const { AppUpdate } = NativeModules;
 
-export default function SoftposInstalacija() {
+export default function SoftposInstalacija({ osvjezi = 0 }) {
     const sync = useSelector(syncData);
     const [nedostaje, setNedostaje] = useState(null); // { paket, naziv } | null
 
@@ -36,7 +36,7 @@ export default function SoftposInstalacija() {
         provjeri();
         const sub = AppState.addEventListener('change', (st) => { if (st === 'active') provjeri(); });
         return () => sub.remove();
-    }, [provjeri]);
+    }, [provjeri, osvjezi]);
 
     if (!nedostaje) return null;
 

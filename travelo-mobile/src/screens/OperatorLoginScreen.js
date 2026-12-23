@@ -61,6 +61,9 @@ export default function OperatorLoginScreen() {
     const [zatvaranje, setZatvaranje] = useState('');
     // Servisni izbornik — otvara ga podrška dugim pritiskom na logo.
     const [servisVidljiv, setServisVidljiv] = useState(false);
+    // Zatvaranje servisnog izbornika (npr. promjena SoftPOS aplikacije) ponovno
+    // pokreće provjeru je li ta aplikacija instalirana.
+    const [softposProvjera, setSoftposProvjera] = useState(0);
     // Dok je tipkovnica otvorena, potpis na dnu se ne prikazuje — podigne se
     // iznad tipkovnice i prekrije gumb za prijavu.
     const [tipkovnica, setTipkovnica] = useState(false);
@@ -308,7 +311,7 @@ export default function OperatorLoginScreen() {
                 )}
 
                 {/* Kartično plaćanje bez SoftPOS aplikacije → ponuda instalacije. */}
-                <SoftposInstalacija />
+                <SoftposInstalacija osvjezi={softposProvjera} />
 
                 <View style={styles.deviceInfo}>
                     <Text style={styles.infoLine}>
@@ -335,7 +338,7 @@ export default function OperatorLoginScreen() {
                 ime dva). */}
             {!tipkovnica && <Text style={styles.poweredBy}>powered by Tech4beeZ</Text>}
 
-            <ServiceMenu visible={servisVidljiv} onClose={() => setServisVidljiv(false)} />
+            <ServiceMenu visible={servisVidljiv} onClose={() => { setServisVidljiv(false); setSoftposProvjera((x) => x + 1); }} />
             {zatvaranje ? <LoadingOverlay title="ZATVARANJE SMJENE" label={zatvaranje} />
                 : loggingIn ? <LoadingOverlay title="PRIJAVA" label="Provjera podataka" />
                 : osvjezavanje ? <LoadingOverlay title="OSVJEŽAVANJE" label="Podaci s poslužitelja" />
