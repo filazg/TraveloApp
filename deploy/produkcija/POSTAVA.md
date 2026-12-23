@@ -19,13 +19,17 @@ Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
 1. **Team** „Travelo Boat – produkcija”; 2FA obavezan za sve članove.
    Project „production” za preglednost.
 2. **VPC** u FRA1 (zabilježi `VPC_CIDR`).
-3. **Managed PostgreSQL** (FRA1, isti VPC) sa **standby** čvorom.
-   - Trusted sources: samo app VM-ovi (nakon koraka 4).
-   - Baze (Databases → Users & Databases → Add database):
-     `travelo-auth-db`, `travelo-backoffice-db`, `travelo-boat-db`,
-     `travelo-transactions-db`, `travelo-sales-db`, `travelo-booking-db`,
-     `travelo-web-sales-db`.
-   - Korisnik aplikacije `travelo_app` (lozinka → `DB_PASS`).
+3. **Managed PostgreSQL** (FRA1, isti VPC), projekt Core — **Advanced**
+   edition (Standard od 30.11.2026. nema standby ni >4 GB), PG 18,
+   2 vCPU / 8 GB (197 veza; jedan klijent ≈ 75). Standby čvor po potrebi
+   (klik na istom clusteru).
+   - Više klijenata dijeli cluster. Po klijentu (DO sučelje):
+     korisnik **`<klijent>app`** (bez crtice/podvlake, npr. `kriloapp`) i 7 baza
+     **`<klijent>-<servis>-db`**: auth, backoffice, boat, transactions, sales,
+     booking, web-sales (npr. `krilo-auth-db`).
+   - Trusted sources: **tag klijenta** (npr. `krilo`).
+   - Prava: s app VM-a klijenta `bash baza-klijent.sh <klijent> <db_host>`
+     (zabrana spajanja svima osim `<klijent>app`, prava na shemu public).
    - Zabilježi **privatni** host i port (→ `DB_HOST`, `DB_PORT`).
    - Backups: uključeni, point-in-time 7 dana.
 4. **Droplets** (Ubuntu 24.04, FRA1, isti VPC, samo SSH ključ):
