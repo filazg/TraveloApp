@@ -40,7 +40,7 @@ Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
 6. **Load Balancer** (FRA1, isti VPC), cilj: oba app VM-a.
    - Forwarding: TCP 443 → 443 i TCP 80 → 80 (**passthrough**)
    - **PROXY protocol: uključen**
-   - Health check: HTTP, port **8080**, putanja **`/healthz`** (zadano je 80 `/` — obavezno promijeniti; provjera ide BEZ PROXY zaglavlja)
+   - Health check: HTTP, port **8080**, putanja **`/healthz`** (zadano je 80 `/` — obavezno promijeniti). Forwarding pravila MORAJU biti **TCP** (ne HTTP) — tada i health check nosi PROXY zaglavlje
 7. **Cloud Firewall** (pravila po tagovima):
    - `jump` (`core-jump`): 22 sa svih adresa (štiti ga ključ + 2FA + fail2ban)
    - `app`: 80/443 samo s Load Balancera; 8080 samo iz VPC-a; **22 samo s taga `jump`**
