@@ -28,8 +28,6 @@ h1{font-size:54px;letter-spacing:-2px;margin:22px 0 10px;color:#172d4b;line-heig
 .uvod{color:#748298;line-height:1.65;margin:0 auto;max-width:400px;font-size:16px}
 .brod{margin:28px auto 6px;width:120px;height:auto;display:block;color:#394da6;animation:ljulja 4s ease-in-out infinite}
 @keyframes ljulja{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
-.poveznica{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:#394da6;color:#fff;text-decoration:none;font-weight:700;font-size:13px;border-radius:10px;padding:14px 22px;transition:background .2s}
-.poveznica:hover{background:#2c3e8f}
 .osoblje{margin-top:30px;border-top:1px solid #edf0f5;padding-top:16px}
 .osoblje>button{border:0;background:none;color:#a0aaba;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .osoblje>button:hover{color:#394da6}
@@ -69,7 +67,6 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
       <rect x="38" y="21" width="7" height="5" rx="1" fill="#fff"/><rect x="50" y="21" width="7" height="5" rx="1" fill="#fff"/><rect x="62" y="21" width="7" height="5" rx="1" fill="#fff"/>
       <path d="M2 46c8 0 8-3 16-3s8 3 16 3 8-3 16-3 8 3 16 3 8-3 16-3 8 3 16 3 8-3 16-3" stroke="#96d1f2" stroke-width="2.2" stroke-linecap="round"/>
     </svg>
-    <a class="poveznica" id="krilo" href="https://krilo.hr/hr/"><span data-t="poveznica"></span> <span aria-hidden="true">↗</span></a>
 
     <div class="osoblje">
       <button type="button" id="osobljeGumb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span data-t="osoblje"></span></button>
@@ -94,16 +91,15 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
 (function () {
   var T = {
     hr: { znacka: 'Webshop', naslov: 'Uskoro', uvod: 'Pripremamo novu web prodaju karata. Uskoro ćete karte moći kupiti jednostavno, iz udobnosti doma.',
-          poveznica: 'Posjetite krilo.hr', osoblje: 'Pristup za osoblje', ulaz: 'Ulaz', lozinka: 'Lozinka', greska: 'Pogrešna lozinka.', url: 'https://krilo.hr/hr/' },
+          osoblje: 'Pristup za osoblje', ulaz: 'Ulaz', lozinka: 'Lozinka', greska: 'Pogrešna lozinka.' },
     en: { znacka: 'Webshop', naslov: 'Coming soon', uvod: 'We are preparing our new online ticket shop. Soon you will be able to buy tickets easily, from the comfort of home.',
-          poveznica: 'Visit krilo.hr', osoblje: 'Staff access', ulaz: 'Enter', lozinka: 'Password', greska: 'Wrong password.', url: 'https://krilo.hr/en/' }
+          osoblje: 'Staff access', ulaz: 'Enter', lozinka: 'Password', greska: 'Wrong password.' }
   };
   var jezik = (localStorage.getItem('jezik') || (navigator.language || 'hr')).slice(0, 2) === 'hr' ? 'hr' : 'en';
   function postavi(j) {
     jezik = j; localStorage.setItem('jezik', j); document.documentElement.lang = j;
     document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = T[j][el.getAttribute('data-t')]; });
     document.getElementById('lozinka').placeholder = T[j].lozinka;
-    document.getElementById('krilo').href = T[j].url;
     document.querySelectorAll('.jezik button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-j') === j); });
   }
   document.querySelectorAll('.jezik button').forEach(function (b) { b.onclick = function () { postavi(b.getAttribute('data-j')); }; });
