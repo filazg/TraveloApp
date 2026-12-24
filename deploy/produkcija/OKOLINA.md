@@ -41,7 +41,7 @@ sigurnim kanalom.
 
 | Varijabla | Namjena |
 |---|---|
-| `MONRI_MERCHANT_KEY`, `MONRI_AUTHENTICITY_TOKEN`, `MONRI_FORM_URL`, `MONRI_TRUSTED_IPS` | Monri produkcija — prva dva **obavezna** (web-sales ne starta bez njih) |
+| `MONRI_MERCHANT_KEY`, `MONRI_AUTHENTICITY_TOKEN`, `MONRI_FORM_URL`, `MONRI_TRUSTED_IPS` | Monri produkcija — bez njih web-sales radi, ali je plaćanje karticom isključeno (webhook i povratak se odbijaju; testne rezervne vrijednosti se na prod ne koriste) — #930 |
 | `WEB_SALES_PUBLIC_URL`, `WEB_V2_PATH`, `WEB_V2_FALLBACK_SUCCESS_URL`, `WEB_SALE_PUBLIC_PATH` | adrese webshopa za povratak s plaćanja |
 | `PARTNER_API_KEY`, `PARTNER_ALLOWED_ORIGINS` | ključevi i origini web page API-ja (javna stranica) |
 | `YESCOR_CLIENT_ID`, `YESCOR_CLIENT_SECRET`, `YESCOR_APP_SECRET`, `YESCOR_TOKEN_URL`, `YESCOR_API_URL`, `YESCOR_ENVIRONMENT` | F2 e-račun, produkcijski pretinac |

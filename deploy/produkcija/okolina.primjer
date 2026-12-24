@@ -52,7 +52,7 @@ WEB_V2_PATH=
 WEB_V2_FALLBACK_SUCCESS_URL=
 WEB_SALE_PUBLIC_PATH=
 
-# --- Monri (produkcija) — bez prva dva web-sales ne starta ------------------
+# --- Monri (produkcija) — bez njih webshop radi, ali bez placanja karticom ---
 MONRI_MERCHANT_KEY=
 MONRI_AUTHENTICITY_TOKEN=
 MONRI_FORM_URL=

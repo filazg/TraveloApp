@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const axios = require('axios');
 const { getCoreServiceConfigData } = require('../configSyncController');
 
-const MERCHANT_KEY = process.env.MONRI_MERCHANT_KEY || 'krilo65#$%&amp;3';
+const { MERCHANT_KEY, monriDostupan } = require('../../helpers/monriPayment');
 
 // Monri webhook ne sadrži digest polje u tijelu (digest formula u
 // computeDigest pokriva browser-redirect callback, ne server-to-server POST).
@@ -196,6 +196,8 @@ const runFinalization = async (args) => {
 };
 
 const monriWebhookController = async (req, res) => {
+    // Bez Monri podataka plaćanje ne postoji, pa ni potvrda — odbij sve.
+    if (!monriDostupan()) return res.status(503).send('payments disabled');
     try {
         const payload = req.body || {};
         const sourceIp = (req.ip || '').replace(/^::ffff:/, '');
@@ -319,6 +321,7 @@ const simulatePaymentController = async (req, res) => {
 // razlikuju se samo po stranici na koju se preglednik vraća.
 const WEB_V2_PATH = process.env.WEB_V2_PATH || '/';
 const makeBrowserRedirectController = (target) => async (req, res) => {
+    if (!monriDostupan()) return res.status(503).send('payments disabled');
     try {
         const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
         const q = req.query || {};

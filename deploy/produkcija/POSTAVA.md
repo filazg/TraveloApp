@@ -139,7 +139,7 @@ U `~/.profile` korisnika `travelo` sve iz [`OKOLINA.md`](OKOLINA.md):
 
 - `JWT_SECRET`, `LAN_SYNC_SECRET`, `AKD_CERT_KEY`: generiraj jednom
   (`openssl rand -hex 32`) i postavi **iste** na oba VM-a.
-- Servisi bez `JWT_SECRET` / Monri ključeva **ne startaju** (namjerno).
+- Servisi bez `JWT_SECRET` **ne startaju** (namjerno); bez Monri ključeva webshop radi bez plaćanja.
 
 ### 3.4 nginx
 

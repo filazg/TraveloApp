@@ -5,9 +5,16 @@ const axios = require('axios');
 // pregledniku, pa su merchant key i authenticity token u javnom bundleu, a
 // iznos za digest računa sam kupac. Ovdje iznos dolazi iz narudžbi koje je
 // izradio sales servis, a ključ ne napušta backend.
-const FORM_URL = process.env.MONRI_FORM_URL || 'https://ipgtest.monri.com/v2/form';
-const MERCHANT_KEY = process.env.MONRI_MERCHANT_KEY || 'krilo65#$%&amp;3';
-const AUTHENTICITY_TOKEN = process.env.MONRI_AUTHENTICITY_TOKEN || 'cec50256766ed9ba50fc88d7787326494f3f06fe';
+// Na produkciji NEMA rezervnih (testnih) vrijednosti: bez env-a je plaćanje
+// isključeno (monriDostupan() = false), a ostatak servisa radi normalno.
+const PROD = process.env.APP_ENV === 'prod';
+const FORM_URL = process.env.MONRI_FORM_URL || (PROD ? '' : 'https://ipgtest.monri.com/v2/form');
+const MERCHANT_KEY = process.env.MONRI_MERCHANT_KEY || (PROD ? '' : 'krilo65#$%&amp;3');
+const AUTHENTICITY_TOKEN = process.env.MONRI_AUTHENTICITY_TOKEN || (PROD ? '' : 'cec50256766ed9ba50fc88d7787326494f3f06fe');
+
+// true kad su postavljeni svi podaci za Monri; inače webshop ne nudi plaćanje,
+// a povratni pozivi (webhook, povratak preglednika) se odbijaju.
+const monriDostupan = () => Boolean(FORM_URL && MERCHANT_KEY && AUTHENTICITY_TOKEN);
 
 const sha512 = (input) => crypto.createHash('sha512').update(input).digest('hex');
 
@@ -36,4 +43,4 @@ const initMonriPayment = async ({ order_number, amount_cents, language, success_
     return resp.data.payment_url;
 };
 
-module.exports = { initMonriPayment };
+module.exports = { initMonriPayment, monriDostupan, MERCHANT_KEY };

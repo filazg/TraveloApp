@@ -1,7 +1,7 @@
 const axios = require('axios');
 const { getCoreServiceConfigData } = require('../configSyncController');
 const { isSaleOpen, saleClosedMessage, isSailingCanceled, sailingCanceledMessage } = require('../../helpers/departureCutoff');
-const { initMonriPayment } = require('../../helpers/monriPayment');
+const { initMonriPayment, monriDostupan } = require('../../helpers/monriPayment');
 const { desktopOnlyTicketTypes, ticketTypeExtras } = require('../../helpers/webTicketTypes');
 
 // Dodatne karte (dojenče) u narudžbi: samo uz kartu roditelja svoje vrste, do
@@ -52,6 +52,15 @@ const createOrderConfirmationController = async (req, res) => {
         const order_number = body.order_number;
         const buyer = body.buyer_data || {};
         const language = body.language || 'hr';
+
+        // Plaćanje isključeno (nema Monri podataka): ne izrađuj narudžbe koje se
+        // ne mogu platiti — kupac odmah dobije poruku.
+        if (body.init_payment === true && !monriDostupan()) {
+            return res.status(503).json({
+                status: 503,
+                data: { message: language === 'hr' ? 'Plaćanje karticom trenutno nije dostupno.' : 'Card payment is currently unavailable.' },
+            });
+        }
 
         console.log('order_confirmation received:', {
             order_number,
