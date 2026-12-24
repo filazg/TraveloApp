@@ -21,10 +21,7 @@ header img{width:180px;height:auto;display:block}
 .svjetlo{position:absolute;inset:0;background:radial-gradient(40% 35% at 78% 18%,#ffffff22,transparent 70%),radial-gradient(30% 30% at 15% 30%,#96d1f21f,transparent 70%);pointer-events:none}
 .kartica{position:relative;z-index:2;background:#fff;border-radius:22px;box-shadow:0 30px 80px #0b1a3d55,0 2px 0 #ffffff40 inset;max-width:540px;width:100%;padding:46px 44px 34px;text-align:center;animation:uz .8s ease-out both}
 @keyframes uz{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-.znacka{display:inline-flex;align-items:center;gap:8px;background:#d4e3fc;color:#394da6;border-radius:30px;padding:8px 15px;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
-.znacka i{width:7px;height:7px;border-radius:50%;background:#394da6;animation:puls 1.8s ease-in-out infinite}
-@keyframes puls{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
-h1{font-size:54px;letter-spacing:-2px;margin:22px 0 10px;color:#172d4b;line-height:1}
+h1{font-size:54px;letter-spacing:-2px;margin:0 0 14px;color:#172d4b;line-height:1}
 .uvod{color:#748298;line-height:1.65;margin:0 auto;max-width:400px;font-size:16px}
 .brod{margin:28px auto 6px;width:120px;height:auto;display:block;color:#394da6;animation:ljulja 4s ease-in-out infinite}
 @keyframes ljulja{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
@@ -58,7 +55,6 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
 <section class="more">
   <div class="svjetlo"></div>
   <div class="kartica">
-    <span class="znacka"><i></i><span data-t="znacka"></span></span>
     <h1 data-t="naslov"></h1>
     <p class="uvod" data-t="uvod"></p>
     <svg class="brod" viewBox="0 0 120 50" fill="none" aria-hidden="true">
@@ -90,9 +86,9 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
 <script>
 (function () {
   var T = {
-    hr: { znacka: 'Webshop', naslov: 'Uskoro', uvod: 'Pripremamo novu web prodaju karata. Uskoro ćete karte moći kupiti jednostavno, iz udobnosti doma.',
+    hr: { naslov: 'Uskoro', uvod: 'Pripremamo novu web prodaju karata. Uskoro ćete karte moći kupiti jednostavno, iz udobnosti doma.',
           osoblje: 'Pristup za osoblje', ulaz: 'Ulaz', lozinka: 'Lozinka', greska: 'Pogrešna lozinka.' },
-    en: { znacka: 'Webshop', naslov: 'Coming soon', uvod: 'We are preparing our new online ticket shop. Soon you will be able to buy tickets easily, from the comfort of home.',
+    en: { naslov: 'Coming soon', uvod: 'We are preparing our new online ticket shop. Soon you will be able to buy tickets easily, from the comfort of home.',
           osoblje: 'Staff access', ulaz: 'Enter', lozinka: 'Password', greska: 'Wrong password.' }
   };
   var jezik = (localStorage.getItem('jezik') || (navigator.language || 'hr')).slice(0, 2) === 'hr' ? 'hr' : 'en';
