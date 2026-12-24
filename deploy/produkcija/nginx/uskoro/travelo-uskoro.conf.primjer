@@ -2,12 +2,27 @@
 # NA VM-u, NE u gitu (sadrži lozinku). Ista datoteka na oba app VM-a.
 #
 # Zatvara se samo webshop (location /): portal, partnerska prodaja, /app,
-# /api i /web_sale rade normalno. Lozinku stranica sprema u kolačić
-# travelo_uskoro (samo dok je preglednik otvoren); nginx ga uspoređuje s ovim popisom.
-# Lozinka: samo slova i brojke (npr. openssl rand -hex 8).
+# /api i /web_sale rade normalno.
 #
-# Otvaranje webshopa svima: default 0, pa `nginx -t && systemctl reload nginx`.
-map $cookie_travelo_uskoro $uskoro_zatvoreno {
-    default 1;          # 1 = zatvoreno („Uskoro"), 0 = otvoreno svima
-    "LOZINKA" 0;        # zamijeniti pravom lozinkom; može ih biti više redaka
+# 1) OTVARANJE PO DATUMU: do zadanog trenutka (sat poslužitelja, Europe/Zagreb)
+#    webshop je zatvoren; od tada otvoren svima, bez ikakve ručne izmjene.
+#    Datum promijeniti i na stranici (/var/www/travelo-uskoro/index.html,
+#    const OTVARANJE) da odbrojavanje bude isto.
+map $time_iso8601 $uskoro_prije_otvaranja {
+    default        0;
+    "~^2026-"      1;          # sve do 2027-01-01T00:00 → zatvoreno
+}
+#
+# 2) LOZINKA ZA OSOBLJE (kolačić travelo_uskoro, vrijedi dok je preglednik
+#    otvoren). Samo slova i brojke; može ih biti više redaka.
+map $cookie_travelo_uskoro $uskoro_lozinka_ok {
+    default     0;
+    "LOZINKA"   1;
+}
+#
+# Zatvoreno = prije otvaranja I bez ispravne lozinke.
+# Odmah otvoriti svima: u prvoj mapi "~^2026-" 1 promijeniti u 0.
+map "$uskoro_prije_otvaranja$uskoro_lozinka_ok" $uskoro_zatvoreno {
+    default 0;
+    "10"    1;
 }

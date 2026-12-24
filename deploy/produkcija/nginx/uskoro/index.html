@@ -23,7 +23,11 @@ header img{width:180px;height:auto;display:block}
 @keyframes uz{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 h1{font-size:54px;letter-spacing:-2px;margin:0 0 14px;color:#172d4b;line-height:1}
 .uvod{color:#748298;line-height:1.65;margin:0 auto;max-width:400px;font-size:16px}
-.brod{margin:28px auto 6px;width:120px;height:auto;display:block;color:#394da6;animation:ljulja 4s ease-in-out infinite}
+.odbrojavanje{display:flex;justify-content:center;gap:12px;margin:28px 0 4px}
+.odbrojavanje div{background:#f2f6fb;border:1px solid #e2e9f5;border-radius:14px;min-width:82px;padding:14px 8px 10px}
+.odbrojavanje b{display:block;font-size:32px;letter-spacing:-1px;color:#394da6;font-variant-numeric:tabular-nums;line-height:1}
+.odbrojavanje span{display:block;margin-top:7px;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8794a5}
+.brod{margin:24px auto 6px;width:120px;height:auto;display:block;color:#394da6;animation:ljulja 4s ease-in-out infinite}
 @keyframes ljulja{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
 .osoblje{margin-top:30px;border-top:1px solid #edf0f5;padding-top:16px}
 .osoblje>button{border:0;background:none;color:#a0aaba;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -41,7 +45,7 @@ form button{background:#172d4b;color:#fff;border:0;border-radius:10px;padding:13
 @keyframes plovi{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f8faff}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-@media(max-width:600px){header{height:78px;padding:0 20px}header img{width:132px}.more{padding:34px 16px 140px}.kartica{padding:34px 22px 26px;border-radius:18px}h1{font-size:40px}.uvod{font-size:15px}form{flex-direction:column}.valovi{height:150px}}
+@media(max-width:600px){.odbrojavanje{gap:7px}.odbrojavanje div{min-width:0;flex:1;padding:12px 4px 9px;border-radius:12px}.odbrojavanje b{font-size:24px}.odbrojavanje span{font-size:9px;letter-spacing:.5px}header{height:78px;padding:0 20px}header img{width:132px}.more{padding:34px 16px 140px}.kartica{padding:34px 22px 26px;border-radius:18px}h1{font-size:40px}.uvod{font-size:15px}form{flex-direction:column}.valovi{height:150px}}
 </style>
 </head>
 <body>
@@ -57,6 +61,12 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
   <div class="kartica">
     <h1 data-t="naslov"></h1>
     <p class="uvod" data-t="uvod"></p>
+    <div class="odbrojavanje" id="odbrojavanje" aria-live="polite">
+      <div><b id="d">–</b><span data-t="dana"></span></div>
+      <div><b id="h">–</b><span data-t="sati"></span></div>
+      <div><b id="m">–</b><span data-t="minuta"></span></div>
+      <div><b id="s">–</b><span data-t="sekundi"></span></div>
+    </div>
     <svg class="brod" viewBox="0 0 120 50" fill="none" aria-hidden="true">
       <path d="M8 30h96l-10 13H20z" fill="currentColor"/>
       <path d="M30 30V18h44l12 12" fill="currentColor" opacity=".75"/>
@@ -86,9 +96,9 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
 <script>
 (function () {
   var T = {
-    hr: { naslov: 'Uskoro', uvod: 'Pripremamo novu web prodaju karata. Uskoro ćete karte moći kupiti jednostavno, iz udobnosti doma.',
+    hr: { naslov: 'Uskoro', uvod: 'Pripremamo novu web prodaju karata. Uskoro ćete karte moći kupiti jednostavno, iz udobnosti doma.', dana: 'dana', sati: 'sati', minuta: 'minuta', sekundi: 'sekundi',
           osoblje: 'Pristup za osoblje', ulaz: 'Ulaz', lozinka: 'Lozinka', greska: 'Pogrešna lozinka.' },
-    en: { naslov: 'Coming soon', uvod: 'We are preparing our new online ticket shop. Soon you will be able to buy tickets easily, from the comfort of home.',
+    en: { naslov: 'Coming soon', uvod: 'We are preparing our new online ticket shop. Soon you will be able to buy tickets easily, from the comfort of home.', dana: 'days', sati: 'hours', minuta: 'minutes', sekundi: 'seconds',
           osoblje: 'Staff access', ulaz: 'Enter', lozinka: 'Password', greska: 'Wrong password.' }
   };
   var jezik = (localStorage.getItem('jezik') || (navigator.language || 'hr')).slice(0, 2) === 'hr' ? 'hr' : 'en';
@@ -100,6 +110,20 @@ footer{text-align:center;color:#95a0af;font-size:11px;padding:16px;background:#f
   }
   document.querySelectorAll('.jezik button').forEach(function (b) { b.onclick = function () { postavi(b.getAttribute('data-j')); }; });
   postavi(jezik);
+
+  // Odbrojavanje do otvaranja — ISTI trenutak kao u /etc/nginx/travelo-uskoro.conf.
+  // U trenutku otvaranja stranica se osvježi i nginx pusti webshop.
+  var OTVARANJE = new Date('2027-01-01T00:00:00+01:00').getTime();
+  function dvije(n) { return (n < 10 ? '0' : '') + n; }
+  function otkucaj() {
+    var ostalo = Math.max(0, OTVARANJE - Date.now()), sek = Math.floor(ostalo / 1000);
+    document.getElementById('d').textContent = Math.floor(sek / 86400);
+    document.getElementById('h').textContent = dvije(Math.floor(sek % 86400 / 3600));
+    document.getElementById('m').textContent = dvije(Math.floor(sek % 3600 / 60));
+    document.getElementById('s').textContent = dvije(sek % 60);
+    if (ostalo <= 0) { clearInterval(sat); setTimeout(function () { location.reload(); }, 3000 + Math.random() * 7000); }
+  }
+  var sat = setInterval(otkucaj, 1000); otkucaj();
 
   var K = 'travelo_uskoro', obrazac = document.getElementById('obrazac');
   function otvori() { obrazac.classList.add('otvoren'); document.getElementById('lozinka').focus(); }
