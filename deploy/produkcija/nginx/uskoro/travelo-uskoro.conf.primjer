@@ -1,0 +1,13 @@
+# /etc/nginx/travelo-uskoro.conf — privremeno zatvoren webshop („Uskoro")
+# NA VM-u, NE u gitu (sadrži lozinku). Ista datoteka na oba app VM-a.
+#
+# Zatvara se samo webshop (location /): portal, partnerska prodaja, /app,
+# /api i /web_sale rade normalno. Lozinku stranica sprema u kolačić
+# travelo_uskoro (samo dok je preglednik otvoren); nginx ga uspoređuje s ovim popisom.
+# Lozinka: samo slova i brojke (npr. openssl rand -hex 8).
+#
+# Otvaranje webshopa svima: default 0, pa `nginx -t && systemctl reload nginx`.
+map $cookie_travelo_uskoro $uskoro_zatvoreno {
+    default 1;          # 1 = zatvoreno („Uskoro"), 0 = otvoreno svima
+    "LOZINKA" 0;        # zamijeniti pravom lozinkom; može ih biti više redaka
+}
