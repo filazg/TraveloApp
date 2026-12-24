@@ -10,7 +10,7 @@ feedove nadogradnji; **TLS passthrough** na LB-u (certifikat u nginxu);
 AKD/SEOP ide kroz **uredsko računalo** (tunel prema oba VM-a).
 
 Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
-`booking.krilo.hr`), `WEB_DOMENA` (webshop), `VPC_CIDR` (mreža VPC-a).
+`booking.krilo.hr`), `VPC_CIDR` (mreža VPC-a).
 
 ---
 
@@ -146,7 +146,7 @@ U `~/.profile` korisnika `travelo` sve iz [`OKOLINA.md`](OKOLINA.md):
 ```bash
 cp deploy/produkcija/nginx/travelo-proxy.conf /etc/nginx/snippets/
 cp deploy/produkcija/nginx/travelo.conf /etc/nginx/sites-available/travelo.conf
-# zamijeni APP_DOMENA, WEB_DOMENA, VPC_CIDR; uskladi location popis s testom
+# zamijeni APP_DOMENA (booking.krilo.hr) i VPC_CIDR (10.20.0.0/20)
 ln -s /etc/nginx/sites-available/travelo.conf /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default
 # certifikat *.krilo.hr s PUNIM lancem (uključujući cross-cert USERTrust)
