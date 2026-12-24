@@ -26,9 +26,18 @@ app.use(express.json({ limit: "10mb" }))
 app.use(bodyParser.json({ limit: "10mb" }))
 app.set('trust proxy', 1);
 
+// Na produkciji (APP_ENV=prod) samo PUBLIC_ORIGINS; lokalne mreže i testne
+// domene samo izvan produkcije.
+const PROD = process.env.APP_ENV === 'prod';
+const JAVNI_ORIGINI = String(process.env.PUBLIC_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean);
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
+    if (JAVNI_ORIGINI.includes(origin)) return callback(null, true);
+    if (PROD) return callback(null, false);
     if (/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)) {
       return callback(null, true);
     }

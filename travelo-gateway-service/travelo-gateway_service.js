@@ -17,7 +17,10 @@ app.use(require('./middlewares/terminalLog').terminalLog);
 // Origin je samo shema+host+port — putanje ("…/portal") preglednik nikad ne
 // šalje, pa takvi unosi ništa ne znače. Dodatni origini se dodaju kroz
 // PUBLIC_ORIGINS (odvojeni zarezom) da se za novu adresu ne dira kod.
-const ALLOWED_ORIGINS = [
+// Na produkciji (APP_ENV=prod) vrijedi SAMO PUBLIC_ORIGINS — bez lokalnih
+// adresa i testnih domena (testna stranica ne smije zvati produkciju s
+// kolačićem prijave).
+const RAZVOJ_I_TEST = [
   "http://localhost:5180",
   "http://localhost:5182",
   "http://localhost:5183",
@@ -29,11 +32,18 @@ const ALLOWED_ORIGINS = [
   "http://192.168.1.100:5182",
   "https://bookingtest.krilo.hr",
   "https://admintest.krilo.hr",
-  ...String(process.env.PUBLIC_ORIGINS || "")
-    .split(",")
-    .map((s) => s.trim().replace(/\/$/, ""))
-    .filter(Boolean),
 ];
+const JAVNI = String(process.env.PUBLIC_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+const ALLOWED_ORIGINS = [
+  ...(process.env.APP_ENV === "prod" ? [] : RAZVOJ_I_TEST),
+  ...JAVNI,
+];
+if (process.env.APP_ENV === "prod" && !JAVNI.length) {
+  console.error("[gateway] UPOZORENJE: APP_ENV=prod, a PUBLIC_ORIGINS nije postavljen — preglednik ne smije zvati gateway ni s jedne adrese.");
+}
 
 app.use(cors({
   origin: (origin, callback) => {
