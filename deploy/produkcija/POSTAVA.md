@@ -45,7 +45,7 @@ Oznake u tekstu: `APP_DOMENA` (portal, uređaji, partnerski API — npr.
    - `jump` (`core-jump`): 22 sa svih adresa (štiti ga ključ + 2FA + fail2ban)
    - `app`: 80/443 samo s Load Balancera; 8080 samo iz VPC-a; **22 samo s taga `jump`**
    - `mq`: 5672 samo s tagova klijenata (npr. `krilo`); **22 samo s taga `jump`**
-8. **DNS**: `APP_DOMENA` i `WEB_DOMENA` → adresa Load Balancera.
+8. **DNS**: `APP_DOMENA` (booking.krilo.hr) → adresa Load Balancera.
 
 ## 1a. Jump host (`core-jump`)
 
