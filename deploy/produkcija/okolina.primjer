@@ -1,0 +1,112 @@
+# ---------------------------------------------------------------------------
+# TraveloApp produkcija — okolina app VM-a (PREDLOZAK, bez vrijednosti)
+#
+# Na VM-u (korisnik travelo):
+#   cp /opt/travelo/deploy/produkcija/okolina.primjer ~/.travelo.env
+#   chmod 600 ~/.travelo.env && nano ~/.travelo.env
+#   echo '[ -f ~/.travelo.env ] && set -a && . ~/.travelo.env && set +a' >> ~/.profile
+#
+# Datoteka mora biti ISTA na oba app VM-a (prenijeti kopiranjem u PuTTY-ju).
+# Vrijednosti nikad u git, na razvojno racunalo ni u chat.
+# Prazno = nije postavljeno. Opis varijabli: OKOLINA.md.
+# Vrijednost s posebnim znakovima ($ & ! razmak ...) stavite u jednostruke
+# navodnike: MONRI_AUTHENTICITY_TOKEN='...'
+# ---------------------------------------------------------------------------
+
+# --- Okolina ---------------------------------------------------------------
+APP_ENV=prod
+TZ=Europe/Zagreb
+TRAVELO_BROKER_NS=boat
+AUTH_COOKIE_DOMAIN=                 # npr. booking.krilo.hr
+
+# --- Baza (privatni host, VPC) ---------------------------------------------
+DB_HOST=private-traveloappboat-pg-nwuce.db1.ondigitalocean.com
+DB_PORT=5432
+DB_USER=kriloapp
+DB_PASS=                            # lozinka korisnika kriloapp (DO)
+# nazivi baza klijenta (konfiguracija ima travelo-*-db)
+DB_AUTH_SERVICE_NAME=krilo-auth-db
+DB_BACKOFFICE_SERVICE_NAME=krilo-backoffice-db
+DB_BOAT_SERVICE_NAME=krilo-boat-db
+DB_TRANSACTIONS_SERVICE_NAME=krilo-transactions-db
+DB_SALES_SERVICE_NAME=krilo-sales-db
+DB_BOOKING_SERVICE_NAME=krilo-booking-db
+DB_WEB_SALES_SERVICE_NAME=krilo-web-sales-db
+
+# --- RabbitMQ (core-mq) ----------------------------------------------------
+RABBITMQ_URL=                       # amqp://krilo:<lozinka>@10.20.0.7:5672/krilo
+
+# --- Tajne aplikacije: generirati JEDNOM (openssl rand -hex 32), iste na oba VM-a
+JWT_SECRET=
+LAN_SYNC_SECRET=
+AKD_CERT_KEY=
+TERMINAL_ACCESS_TTL=30d
+DESK_UPDATER_USERS=nfilipec
+
+# --- Javne adrese ----------------------------------------------------------
+PUBLIC_APP_URL=                     # npr. https://booking.krilo.hr/app
+PUBLIC_WEB_SALES_URL=               # adresa web-sales servisa za webshop
+PUBLIC_ORIGINS=                     # dopusteni origini, odvojeni zarezom
+WEB_SALES_PUBLIC_URL=
+WEB_V2_PATH=
+WEB_V2_FALLBACK_SUCCESS_URL=
+WEB_SALE_PUBLIC_PATH=
+
+# --- Monri (produkcija) — bez prva dva web-sales ne starta ------------------
+MONRI_MERCHANT_KEY=
+MONRI_AUTHENTICITY_TOKEN=
+MONRI_FORM_URL=
+MONRI_TRUSTED_IPS=
+
+# --- YesCor (F2, produkcijski pretinac) -------------------------------------
+YESCOR_CLIENT_ID=
+YESCOR_CLIENT_SECRET=
+YESCOR_APP_SECRET=
+YESCOR_TOKEN_URL=
+YESCOR_API_URL=
+YESCOR_ENVIRONMENT=
+
+# --- SAOP (Seyfor) ----------------------------------------------------------
+SEYFOR_BASE_URL=
+SEYFOR_USERNAME=
+SEYFOR_PASSWORD=
+SEYFOR_ORGANISATION_ID=
+SEYFOR_LINK_TO_BOOK=
+
+# --- Sudski registar ---------------------------------------------------------
+SUDREG_CLIENT_ID=
+SUDREG_CLIENT_SECRET=
+
+# --- AKD / SEOP ---------------------------------------------------------------
+AKD_EV3_SEOP_F2=
+AKD_EV3_SEOP_F3=
+
+# --- E-mail (Resend, NOVI kljuc) -----------------------------------------------
+RESEND_API_KEY=
+RESEND_FROM=
+
+# --- Web page API (javna stranica) ----------------------------------------------
+PARTNER_API_KEY=
+PARTNER_ALLOWED_ORIGINS=
+
+# --- Feed nadogradnji (DO Spaces) -----------------------------------------------
+UPDATES_STORAGE=spaces
+SPACES_ENDPOINT=https://fra1.digitaloceanspaces.com
+SPACES_REGION=fra1
+SPACES_BUCKET=
+SPACES_KEY=
+SPACES_SECRET=
+SPACES_PUBLIC_URL=
+SPACES_PREFIX=
+
+# --- 7pay (produkcija) ------------------------------------------------------------
+SEVENPAY_ENV=
+SEVENPAY_PACKAGE_NAME=
+SEVENPAY_API_KEY=
+SEVENPAY_EMAIL=
+SEVENPAY_PASSWORD=
+SEVENPAY_PARTNER_ID=
+SEVENPAY_SENDER_APP_ID=
+SEVENPAY_MERCHANT_TAX_ID=
+SEVENPAY_ECR_ID=
+SEVENPAY_VERSION=
