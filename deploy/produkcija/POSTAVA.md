@@ -130,6 +130,15 @@ for d in travelo-*-service travelo-portal travelo-partner-sales travelo-web-sale
 done
 ```
 
+**Preglednik za PDF (puppeteer 26, #934):** treba sistemski `unzip` (u app-vm.sh)
+i jednom po nadogradnji puppeteera, kao korisnik koji pokreće pm2:
+
+```bash
+cd /opt/travelo/travelo-transactions-service && npx puppeteer browsers install chrome
+```
+
+Bez toga izrada karata i računa (PDF) javlja „Could not find Chrome".
+
 ### 3.3 Okolina
 
 U `~/.profile` korisnika `travelo` sve iz [`OKOLINA.md`](OKOLINA.md):

@@ -22,7 +22,7 @@ echo "== 1/6 Sustav"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get -y -q upgrade
-apt-get -y -q install nginx git fail2ban unattended-upgrades ca-certificates curl
+apt-get -y -q install nginx git fail2ban unattended-upgrades ca-certificates curl unzip
 timedatectl set-timezone Europe/Zagreb
 timedatectl set-ntp true
 dpkg-reconfigure -f noninteractive unattended-upgrades
