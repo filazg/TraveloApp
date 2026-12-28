@@ -15,7 +15,7 @@ if (process.env.APP_ENV === 'prod') {
     }
 }
 
-const { syncDatabaseConfigData, getDatabaseConfigData, syncCoreServiceConfigData, getCoreServiceConfigData, syncChannelServiceConfigData, getChannelServiceConfigData } = require('./controllers/configSyncController');
+const { syncDatabaseConfigData, getDatabaseConfigData, syncCoreServiceConfigData, getCoreServiceConfigData, syncChannelServiceConfigData, getChannelServiceConfigData, syncMainServiceConfigData } = require('./controllers/configSyncController');
 const { initSequelize } = require('./config/database');
 const { syncModels, initModels } = require('./dbModels');
 const { travelo_subscriber } = require('./controllers/subscriberController');
@@ -59,6 +59,7 @@ const syncData = ()=>{
 const startService = async ()=>{
     try {
         await syncChannelServiceConfigData()
+        await syncMainServiceConfigData()
         await syncCoreServiceConfigData()
         await syncDatabaseConfigData()
         const config = await getChannelServiceConfigData()
@@ -69,6 +70,8 @@ const startService = async ()=>{
         await syncModels({ alter: false });
         const router = require('./routes/routes');
         app.use('/', router);
+        // Ključevi Web Page API-ja iz portala (Sistem → Web Page API) — osvježavanje svake minute.
+        require('./helpers/webPageKljucevi').pokreni()
         travelo_subscriber('travelo_web_sales_service')
         syncData()
         app.listen(config.services.web_sales.port, console.log('WEB SALES SERVICE started on port ' + config.services.web_sales.port));

@@ -17,34 +17,19 @@ const { checkIslandCardController } = require('../controllers/logicControllers.j
 const { sudregLookupHandler } = require('../controllers/coreServiceControllers/sudregControllers');
 const router = express.Router();
 
-// Kljucevi za web stranicu i partnere. Vise njih se odvaja zarezom, da svaki
-// dobije svoj — zajednicki kljuc se ne moze povuci jednom korisniku bez da se
-// sruse svi ostali.
-const PARTNER_API_KEYS = String(process.env.PARTNER_API_KEY || '')
-  .split(',')
-  .map((k) => k.trim())
-  .filter(Boolean);
-
-if (!PARTNER_API_KEYS.length) {
-  // Bez kljuca su web_page endpointi zatvoreni za sve. Bolje glasno nego da se
-  // otkrije tek kad stranica ostane bez podataka.
-  console.log('UPOZORENJE: PARTNER_API_KEY nije postavljen — /web_page_* endpointi odbijaju svaki zahtjev.');
-}
+// Kljucevi za web stranicu: PARTNER_API_KEY iz okoline (kao dosad) + kljucevi
+// iz portala (Sistem → Web Page API) — vidi helpers/webPageKljucevi.js.
+const webPageKljucevi = require('../helpers/webPageKljucevi');
 
 // Adresa web prodaje na koju se posjetitelj salje s partnerove stranice.
 const WEB_SALES_PUBLIC_URL = process.env.WEB_SALES_PUBLIC_URL || 'https://bookingtest.krilo.hr';
-
-const ALLOWED_ORIGINS = String(process.env.PARTNER_ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
 
 // ===== CORS =====
 const partnerCors = cors({
   origin(origin, callback) {
     if (!origin) return callback(null, true);
 
-    if (ALLOWED_ORIGINS.includes(origin)) {
+    if (webPageKljucevi.dopustenOrigin(origin)) {
       return callback(null, true);
     }
 
@@ -97,11 +82,14 @@ function validatePartnerApiKey(req, res, next) {
     });
   }
 
-  if (!PARTNER_API_KEYS.includes(apiKey)) {
+  const izvor = webPageKljucevi.provjeri(apiKey);
+  if (!izvor) {
     return res.status(403).json({
       error: 'Unauthorized partner'
     });
   }
+  // 'env' ili id kljuca iz portala — za oznaku posiljatelja (ne sam kljuc).
+  req.webPageIzvor = izvor;
 
   next();
 }
@@ -263,10 +251,14 @@ router
       url.searchParams.set('from', travel_from_code);
       url.searchParams.set('to', travel_to_code);
       url.searchParams.set('date', travel_date);
-      // Oznaka posiljatelja je predmetak kljuca kojim je pozvano ("web_..." ->
-      // "web"), da se u prodaji vidi odakle je posjetitelj dosao bez zasebnog
-      // sifarnika.
-      const oznaka = String(req.headers['x-api-key'] || '').split('_')[0];
+      // Oznaka posiljatelja, da se u prodaji vidi odakle je posjetitelj dosao.
+      // NIKAD sam kljuc (adresa je javna: traka preglednika, povijest,
+      // analitika): kljuc iz portala -> "web<id>"; kljuc iz okoline -> dio
+      // prije podvlake ("web_..." -> "web"), a bez podvlake nista.
+      const kljuc = String(req.headers['x-api-key'] || '');
+      const oznaka = typeof req.webPageIzvor === 'number'
+        ? `web${req.webPageIzvor}`
+        : (kljuc.includes('_') ? kljuc.split('_')[0] : '');
       if (oznaka) url.searchParams.set('partner', oznaka);
 
       return res.json({ redirectUrl: url.toString() });

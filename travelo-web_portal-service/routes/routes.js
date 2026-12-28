@@ -64,6 +64,7 @@ const { handleListVoyagePlansFeature, handleUpsertVoyagePlanFeature, handleSetVo
 const { handleGetModulesConfigFeature } = require('../features/system/modulesHandler');
 const { handleGetDownloadsFeature, handleDownloadFileFeature } = require('../features/system/downloadsHandler');
 const { handleListAppVersions, handleSaveAppVersion, handleDeleteAppVersion, handleGetDeviceStates, handleMobileApkUpload, handleMobileApkList, handleMobileApkDelete } = require('../features/system/appVersionsHandlers');
+const { handleListWebPageApiKeys, handleCreateWebPageApiKey, handleSaveWebPageApiKey, handleDeleteWebPageApiKey } = require('../features/system/webPageApiKeysHandlers');
 const { handleDeskUpdaterUpload, handleDeskUpdaterList, handleDeskUpdaterDelete, handleDeskUpdaterActivate } = require('../features/system/deskUpdaterHandlers');
 const { handleGetLoginLogsFeature, handleGetDeviceConnectionsFeature, handleGetAkdLogsFeature, handleGetPartnerApiLogsFeature, handleGetPartnerApiLogFeature, handleGetPartnerApiLimitsFeature, handleGetTerminalLogsFeature, handleGetTerminalLogFeature } = require('../features/system/adminLogsHandlers');
 const { handleGetSeopProtokolFeature, handleSetSeopProtokolFeature } = require('../features/system/seopProtokolHandlers');
@@ -598,6 +599,23 @@ router
 router
     .route('/admin/app_versions/delete')
     .post(handleDeleteAppVersion)
+
+// Sistem → Web Page API: ključevi javne web stranice (samo admin).
+router
+    .route('/admin/web_page_api_keys')
+    .post(handleListWebPageApiKeys)
+
+router
+    .route('/admin/web_page_api_keys/create')
+    .post(handleCreateWebPageApiKey)
+
+router
+    .route('/admin/web_page_api_keys/save')
+    .post(handleSaveWebPageApiKey)
+
+router
+    .route('/admin/web_page_api_keys/delete')
+    .post(handleDeleteWebPageApiKey)
 
 router
     .route('/admin/mobile_apk/upload')

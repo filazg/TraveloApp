@@ -21,6 +21,7 @@ const {
 } = require('../controllers/adminControllers/adminLogsController');
 const { createPartnerApiLogController, getPartnerApiLogsController, getPartnerApiLogController, getPartnerApiLimitsController } = require('../controllers/adminControllers/partnerApiLogsController');
 const { listAppVersionsController, saveAppVersionController, deleteAppVersionController, getDeviceStatesController } = require('../controllers/adminControllers/appVersionsController');
+const { listWebPageApiKeysController, createWebPageApiKeyController, saveWebPageApiKeyController, deleteWebPageApiKeyController, activeWebPageApiKeysController, usageWebPageApiKeysController } = require('../controllers/adminControllers/webPageApiKeysController');
 const { createTerminalLogController, getTerminalLogsController, getTerminalLogController } = require('../controllers/adminControllers/terminalLogsController');
 const router = express.Router();
 
@@ -133,6 +134,32 @@ router
 router
     .route('/admin/app_versions/delete')
     .post(deleteAppVersionController)
+
+// Ključevi Web Page API-ja (Sistem → Web Page API) — admin zove samo BFF.
+router
+    .route('/admin/web_page_api_keys')
+    .get(listWebPageApiKeysController)
+
+router
+    .route('/admin/web_page_api_keys/create')
+    .post(createWebPageApiKeyController)
+
+router
+    .route('/admin/web_page_api_keys/save')
+    .post(saveWebPageApiKeyController)
+
+router
+    .route('/admin/web_page_api_keys/delete')
+    .post(deleteWebPageApiKeyController)
+
+// web-sales: aktivni ključevi (samo hash + origini) i zbroj poziva.
+router
+    .route('/internal/web_page_api_keys')
+    .get(activeWebPageApiKeysController)
+
+router
+    .route('/internal/web_page_api_keys/usage')
+    .post(usageWebPageApiKeysController)
 
 // Log spajanja partnera preko API-ja: upis šalje channel-api (server-to-server),
 // čita BFF (samo admin).

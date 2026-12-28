@@ -5,6 +5,7 @@ import DevicesOtherIcon from "@mui/icons-material/DevicesOther";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import HandshakeIcon from "@mui/icons-material/Handshake";
 import SpeedIcon from "@mui/icons-material/Speed";
+import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import SyncIcon from "@mui/icons-material/Sync";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import SystemUpdateIcon from "@mui/icons-material/SystemUpdate";
@@ -120,6 +121,12 @@ export default function AdminPage() {
             subtitle: "Log spajanja partnera preko API-ja",
             icon: HandshakeIcon,
             path: "/admin/api_logs",
+        },
+        {
+            title: "Web Page API",
+            subtitle: "Ključevi za javnu web stranicu (x-api-key)",
+            icon: VpnKeyIcon,
+            path: "/admin/web_page_api",
         },
         {
             title: "Prekoračenja limita",

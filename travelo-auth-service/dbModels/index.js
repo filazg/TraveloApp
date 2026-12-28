@@ -10,6 +10,7 @@ const deviceLoginLogsModelsFactory = require("./deviceLoginLogs.models");
 const partnerApiLogsModelsFactory = require("./partnerApiLogs.models");
 const terminalLogsModelsFactory = require("./terminalLogs.models");
 const appVersionsModelsFactory = require("./appVersions.models");
+const webPageApiKeysModelsFactory = require("./webPageApiKeys.models");
 
 let models = null;
 
@@ -29,6 +30,7 @@ function initModels() {
       ...partnerApiLogsModelsFactory(sequelize),
       ...terminalLogsModelsFactory(sequelize),
       ...appVersionsModelsFactory(sequelize),
+      ...webPageApiKeysModelsFactory(sequelize),
     };
   }
 
