@@ -105,7 +105,7 @@ export default function WebPageApiKeysPage() {
         { field: "key_prefix", headerName: "Ključ", width: 120, renderCell: (p) => <code>{p.value}…</code> },
         {
             field: "allowed_origins", headerName: "Dopuštene stranice", flex: 1.4, minWidth: 220,
-            renderCell: (p) => (p.value ? p.value.split(",").join(", ") : <Typography variant="caption" color="text.secondary">samo pozivi s poslužitelja</Typography>),
+            renderCell: (p) => (p.value ? p.value.split(",").join(", ") : <Typography variant="caption" color="text.secondary">— (samo s poslužitelja)</Typography>),
         },
         {
             field: "is_active", headerName: "Stanje", width: 110,
@@ -158,9 +158,9 @@ export default function WebPageApiKeysPage() {
                         <Stack spacing={2} sx={{ mt: 1 }}>
                             <TextField size="small" label="Naziv" placeholder="npr. krilo.hr — izrađivač stranice" value={uredi.naziv}
                                 onChange={(e) => setUredi({ ...uredi, naziv: e.target.value })} autoFocus />
-                            <TextField size="small" label="Dopuštene stranice" placeholder="https://krilo.hr, https://www.krilo.hr" value={uredi.allowed_origins}
+                            <TextField size="small" label="Dopuštene stranice (neobavezno)" placeholder="prazno, ili npr. https://krilo.hr" value={uredi.allowed_origins}
                                 onChange={(e) => setUredi({ ...uredi, allowed_origins: e.target.value })}
-                                helperText="Adrese s kojih preglednik posjetitelja zove API (s https://). Prazno = samo pozivi s poslužitelja stranice." />
+                                helperText="Najčešće prazno. Upisuje se samo ako izrađivač javi da preusmjeravanje u prodaju (/web_page_redirect) zove iz preglednika — tada adresa njegove stranice, npr. https://krilo.hr. Sve ostalo zove sa svog poslužitelja samo s ključem." />
                             {uredi.id && (
                                 <>
                                     <FormControlLabel control={<Switch checked={!!uredi.is_active} onChange={(e) => setUredi({ ...uredi, is_active: e.target.checked })} />}
