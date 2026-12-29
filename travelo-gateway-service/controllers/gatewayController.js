@@ -151,7 +151,6 @@ const gatewayController = async (req, res) => {
             console.log('DOBRO JE DOLJE SMO', req.params.servis)
                 console.log(mainServicesRegistry.services[req.params.servis].url +'/' + req.params.module +'/'+ req.params.path + (req.params.subpath ? '/' + req.params.subpath : ''))
                 console.log(req.method)
-                console.log(req.body)
                 console.log(mainServicesRegistry.services[req.params.servis].is_login)
             if (mainServicesRegistry.services[req.params.servis].is_login) {
                 console.log('IS LOGIN')
