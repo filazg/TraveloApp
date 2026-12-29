@@ -9,7 +9,6 @@ const saltRounds = 10;
 
 const hashedPassword = async(password) =>{
     const pass = await bcrypt.hash(password, saltRounds)
-    console.log('PASS JE ', pass)
     return pass
 }
 
@@ -36,10 +35,6 @@ const getUsersDataController = async(req,res)=>{
             attributes: { exclude: ['createdAt','updatedAt'] },
             order:['id']
         })
-        console.log('usersData')
-        console.log(usersData)
-        console.log('usersData')
-        console.log('usersData')
         for(const user of usersData){
             const permissionsForUser = await UsersPermissionsModel.findAll({
                 where:{
@@ -69,8 +64,6 @@ const getUsersDataController = async(req,res)=>{
             }
             usersDataToSend = [...usersDataToSend, dataToAdd]
         }
-        console.log('tu smo')
-        console.log(usersDataToSend)
         res.send({
             status:200,
             data:{
@@ -95,10 +88,6 @@ const getINTUsersDataController = async(req,res)=>{
         const usersData = await UsersModel.findAll({
             attributes: { exclude: ['createdAt','updatedAt'] },
         })
-        console.log('usersData')
-        console.log(usersData)
-        console.log('usersData')
-        console.log('usersData')
         for(const user of usersData){
             const permissionsForUser = await UsersPermissionsModel.findAll({
                 where:{
@@ -128,8 +117,6 @@ const getINTUsersDataController = async(req,res)=>{
             }
             usersDataToSend = [...usersDataToSend, dataToAdd]
         }
-        console.log('tu smo')
-        console.log(usersDataToSend)
         res.send({
             status:200,
             data:{
@@ -152,7 +139,6 @@ const addUserDataController = async(req,res)=>{
     const {UsersModel} = req.app.locals.models;
     try {
         const data = req.body.body
-        console.log(data)
         
         const result = sequelize.transaction(async (t)=>{
             const userExist = await UsersModel.findOne({
