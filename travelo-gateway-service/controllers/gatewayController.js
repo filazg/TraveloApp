@@ -36,13 +36,10 @@ const gatewayController = async (req, res) => {
                     res.status(response.data.status).json(response.data.data)
                 })
                 .catch(error =>{
-                    console.log(error)
+                    console.log('GATEWAY ERROR:', error?.message || error)
                     res.status(500)
                 })
             } else { 
-                console.log('AUTH') 
-                console.log(req.cookies) 
-                console.log('AUTH') 
                 axios({
                     method: 'post',
                     url: registryData.services[req.params.servis].auth_url,
@@ -54,7 +51,6 @@ const gatewayController = async (req, res) => {
                         headers: req.headers},
                 validateStatus: () => true,           
                 }).then(async (response) => {
-                    console.log(response)
                     // Provjera tokena uredaja odbijenicu vraca s HTTP 200, a pravi
                     // status ({status: 406}) stoji u tijelu. Dosad je gateway gledao
                     // samo HTTP status i pustao uredaj s nevaljanim tokenom dalje —
@@ -184,7 +180,7 @@ const gatewayController = async (req, res) => {
                     //
                 })
                 .catch(error =>{
-                    console.log(error)
+                    console.log('GATEWAY ERROR:', error?.message || error)
                     res.status(500)
                 })
             }
