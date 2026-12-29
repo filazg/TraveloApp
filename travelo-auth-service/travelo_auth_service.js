@@ -48,6 +48,7 @@ const syncData = ()=>{
 const RAZMAK_OSVJEZAVANJA_MS = 5 * 60 * 1000
 const pokreniPeriodicnoOsvjezavanje = () => {
     setInterval(() => {
+        syncUsersDataController()
         syncPartnersWebUsersDataController()
         syncPartnersApiUsersDataController()
     }, RAZMAK_OSVJEZAVANJA_MS).unref()
