@@ -3,7 +3,7 @@ const { handleGetCompanyFeature, handleUpdateCompanyFeature } = require('../feat
 const { handleGetBusinessPremisesFeature, handleAddBusinessPremisesFeature, handleUpdateBusinessPremisesFeature } = require('../features/backoffice/businessPremisesHandlers');
 const { handleGetPaymentMethodsFeature, handleAddPaymentMethodsFeature, handleUpdatePaymentMethodsFeature } = require('../features/backoffice/paymentMethodsHandlers');
 const { handleGetPaymentTypesFeature } = require('../features/backoffice/paymentTypesHandlers');
-const { handleListPaymentTypesAdmin, handleSavePaymentType, handleDeletePaymentType } = require('../features/system/sifarniciHandlers');
+const { handleListPaymentTypesAdmin, handleSavePaymentType, handleDeletePaymentType, handleListDeviceSerialNumbersAdmin, handleSaveDeviceSerialNumber, handleDeleteDeviceSerialNumber } = require('../features/system/sifarniciHandlers');
 const { handleGetUsersFeature, handleAddUsersFeature, handleUpdateUsersFeature } = require('../features/backoffice/usersHandlers');
 const { handleGetBillingDevicesFeature, handleAddBillingDevicesFeature, handleUpdateBillingDevicesFeature, handleGetNextTidFeature, handleGetNextOtpFeature, handleGetDeviceModelsFeature, handleGetDeviceSerialNumbersFeature } = require('../features/backoffice/billingDevicesHandlers');
 const { handleAddTimetablesFeatures, handleGetTimetablesFeature, handleGetTimetableDetailsFeatures } = require('../features/boat/timetablesHandlers');
@@ -630,6 +630,19 @@ router
 router
     .route('/admin/payment_types/delete')
     .post(handleDeletePaymentType)
+
+// Sistem → Serijski brojevi (samo admin).
+router
+    .route('/admin/device_serial_numbers')
+    .post(handleListDeviceSerialNumbersAdmin)
+
+router
+    .route('/admin/device_serial_numbers/save')
+    .post(handleSaveDeviceSerialNumber)
+
+router
+    .route('/admin/device_serial_numbers/delete')
+    .post(handleDeleteDeviceSerialNumber)
 
 router
     .route('/admin/mobile_apk/upload')

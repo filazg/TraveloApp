@@ -2,7 +2,7 @@ const express = require('express');
 const { getCompanyDataController, updateCompanyDataController } = require('../controllers/dataControllers/companyDataControllers');
 const { getBusinessPremisesDataController, addBusinessPremiseDataController, updateBusinessPremiseDataController } = require('../controllers/dataControllers/businessPremisesDataControllers');
 const { getBillingDevicesController, addBillingDeviceController, updateBillingDeviceController, generateBillingDeviceTidController, generateBillingDeviceOtpController } = require('../controllers/dataControllers/billingDevicesDataControllers');
-const { getDeviceModelsDataController, getDeviceSerialNumbersDataController } = require('../controllers/dataControllers/deviceSerialNumbersDataControllers');
+const { getDeviceModelsDataController, getDeviceSerialNumbersDataController, getDeviceSerialNumbersAdminController, saveDeviceSerialNumberController, deleteDeviceSerialNumberController } = require('../controllers/dataControllers/deviceSerialNumbersDataControllers');
 const { getChannelSettingsDataController, getChannelSettingDataController, upsertChannelSettingDataController } = require('../controllers/dataControllers/channelSettingsDataControllers');
 const { getUsersDataController, addUserDataController, updateUserDataController, changeUserPasswordDataController } = require('../controllers/dataControllers/usersDataControllers');
 const { getPartnersDataController, addPartnerDataController, updatePartnerDataController, getPartnersWebUsersDataController, getPartnersAPIUsersDataController } = require('../controllers/dataControllers/partnersDataControllers');
@@ -64,6 +64,19 @@ router
 router
     .route('/device_serial_numbers')
     .get(getDeviceSerialNumbersDataController)
+
+// Sistem → Serijski brojevi (portal propušta samo administratora).
+router
+    .route('/admin/device_serial_numbers')
+    .get(getDeviceSerialNumbersAdminController)
+
+router
+    .route('/admin/device_serial_numbers/save')
+    .post(saveDeviceSerialNumberController)
+
+router
+    .route('/admin/device_serial_numbers/delete')
+    .post(deleteDeviceSerialNumberController)
 
 router
     .route('/channel_settings')

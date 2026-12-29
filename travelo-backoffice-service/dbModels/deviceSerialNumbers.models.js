@@ -1,7 +1,7 @@
 const { DataTypes } = require("sequelize");
 
-// Zaliha serijskih brojeva mobilnih uređaja. Puni se direktno u bazi (INSERT);
-// portal ih samo čita kod kreiranja naplatnog uređaja. Kad se SN dodijeli
+// Zaliha serijskih brojeva mobilnih uređaja. Puni se u portalu (Sistem →
+// Serijski brojevi), a bira se kod kreiranja naplatnog uređaja. Kad se SN dodijeli
 // uređaju, upisuje se billing_device_uuid i SN ispada iz ponude.
 module.exports = (sequelize) => {
     const DeviceSerialNumbersModel = sequelize.define(

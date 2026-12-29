@@ -33,4 +33,7 @@ module.exports = {
     handleListPaymentTypesAdmin: prolaz('get', '/admin/payment_types', 'Greška pri dohvatu tipova plaćanja.'),
     handleSavePaymentType: prolaz('post', '/admin/payment_types/save', 'Greška pri spremanju tipa plaćanja.'),
     handleDeletePaymentType: prolaz('post', '/admin/payment_types/delete', 'Greška pri brisanju tipa plaćanja.'),
+    handleListDeviceSerialNumbersAdmin: prolaz('get', '/admin/device_serial_numbers', 'Greška pri dohvatu serijskih brojeva.'),
+    handleSaveDeviceSerialNumber: prolaz('post', '/admin/device_serial_numbers/save', 'Greška pri spremanju serijskog broja.'),
+    handleDeleteDeviceSerialNumber: prolaz('post', '/admin/device_serial_numbers/delete', 'Greška pri brisanju serijskog broja.'),
 };

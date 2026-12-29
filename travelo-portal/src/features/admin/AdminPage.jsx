@@ -7,6 +7,7 @@ import HandshakeIcon from "@mui/icons-material/Handshake";
 import SpeedIcon from "@mui/icons-material/Speed";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
 import PaymentsIcon from "@mui/icons-material/Payments";
+import QrCode2Icon from "@mui/icons-material/QrCode2";
 import SyncIcon from "@mui/icons-material/Sync";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import SystemUpdateIcon from "@mui/icons-material/SystemUpdate";
@@ -152,6 +153,12 @@ export default function AdminPage() {
             subtitle: "Vrste od kojih se slažu sredstva plaćanja",
             icon: PaymentsIcon,
             path: "/admin/payment_types",
+        },
+        {
+            title: "Serijski brojevi",
+            subtitle: "SN-ovi uređaja koji se biraju na naplatnom uređaju",
+            icon: QrCode2Icon,
+            path: "/admin/device_serial_numbers",
         },
     ];
 
