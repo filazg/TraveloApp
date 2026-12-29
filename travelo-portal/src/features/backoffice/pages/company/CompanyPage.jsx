@@ -17,9 +17,11 @@ export default function CompanyPage (){
     const [form, setForm] = useState({})
     const [greska, setGreska] = useState("")
 
-    // Na novoj bazi tvrtke još nema: tada se upisuju i OIB i oznaka. Nakon prvog
-    // spremanja su zaključani — o OIB-u ovise računi, o oznaci TID-ovi uređaja.
-    const prviUnos = !backofficeData.backofficeData.company?.id
+    // OIB i oznaka upisuju se jednom, dok su prazni (nova baza ili nepotpun
+    // zapis). Nakon spremanja su zaključani — o OIB-u ovise računi, o oznaci
+    // TID-ovi uređaja.
+    const unosOiba = !backofficeData.backofficeData.company?.legal_id
+    const unosOznake = !backofficeData.backofficeData.company?.acr
 
     useEffect(() => {
         const c = backofficeData.backofficeData.company || {}
@@ -149,30 +151,30 @@ export default function CompanyPage (){
                                 type="text"
                                 variant="outlined"
                                 fullWidth
-                                disabled={!prviUnos}
-                                required={prviUnos}
+                                disabled={!unosOznake}
+                                required={unosOznake}
                                 label={t('backoffice.company.acr')}
                                 placeholder={t('backoffice.company.acr')}
                                 value={form.acr || ""}
                                 onChange={handleChange}
                                 name="acr"
                                 slotProps={{ htmlInput: { maxLength: 3 } }}
-                                helperText={prviUnos ? "3 slova ili znamenke — početak TID-a svih uređaja; poslije se ne mijenja" : undefined}
+                                helperText={unosOznake ? "3 slova ili znamenke — početak TID-a svih uređaja; poslije se ne mijenja" : undefined}
                                 sx={{ gridColumn: "span 2" }}
                             />
                             <TextField
                                 type="text"
                                 variant="outlined"
                                 fullWidth
-                                disabled={!prviUnos}
-                                required={prviUnos}
+                                disabled={!unosOiba}
+                                required={unosOiba}
                                 label={t('backoffice.company.id')}
                                 placeholder={t('backoffice.company.id')}
                                 value={form.legal_id || ""}
                                 onChange={handleChange}
                                 name="legal_id"
                                 slotProps={{ htmlInput: { maxLength: 11 } }}
-                                helperText={prviUnos ? "Poslije spremanja se ne mijenja" : undefined}
+                                helperText={unosOiba ? "Poslije spremanja se ne mijenja" : undefined}
                                 sx={{ gridColumn: "span 2" }}
                             />
                             <TextField

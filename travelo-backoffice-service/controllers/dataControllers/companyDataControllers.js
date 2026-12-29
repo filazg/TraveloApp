@@ -68,11 +68,14 @@ const updateCompanyDataController = async(req,res)=>{
             // stvoriti dvije tvrtke.
             await sequelize.query('LOCK TABLE company IN SHARE ROW EXCLUSIVE MODE', { transaction: t })
             const postojeca = await CompanyModel.findOne({ transaction: t })
+            const acr = String(data.acr || '').trim().toUpperCase()
+            const acrIspravan = /^[A-Z0-9]{3}$/.test(acr)
+            const PORUKA_OIB = 'OIB tvrtke nije ispravan.'
+            const PORUKA_ACR = 'Oznaka tvrtke mora imati točno 3 slova ili znamenke.'
             if (!postojeca) {
-                const acr = String(data.acr || '').trim().toUpperCase()
                 if (!String(data.name || '').trim()) return 'Naziv tvrtke je obavezan.'
-                if (!oibIspravan(data.legal_id)) return 'OIB tvrtke nije ispravan.'
-                if (!/^[A-Z0-9]{3}$/.test(acr)) return 'Oznaka tvrtke mora imati točno 3 slova ili znamenke.'
+                if (!oibIspravan(data.legal_id)) return PORUKA_OIB
+                if (!acrIspravan) return PORUKA_ACR
                 await CompanyModel.create({
                     ...polja,
                     additional_name: data.additional_name || '',
@@ -85,6 +88,13 @@ const updateCompanyDataController = async(req,res)=>{
             // Bez id-a je poslan prvi unos, a tvrtka u međuvremenu već postoji.
             const id = data.id || data.uuid
             if (!id) return 'Tvrtka je već upisana — osvježite stranicu.'
+            // OIB i oznaka koji su ostali prazni smiju se naknadno upisati;
+            // već upisana oznaka se ne mijenja.
+            if (!postojeca.legal_id && data.legal_id && !oibIspravan(data.legal_id)) return PORUKA_OIB
+            if (!postojeca.acr && acr) {
+                if (!acrIspravan) return PORUKA_ACR
+                polja.acr = acr
+            }
             await CompanyModel.update(polja, {
                 where: { id },
                 transaction: t,
