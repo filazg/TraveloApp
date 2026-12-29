@@ -47,13 +47,12 @@ export default function SystemSettingsModal() {
     return () => { otkazano = true }
   }, [calculated])
 
-  // Koliko prikaza stane na ovaj ekran — čita se pri otključavanju i nakon
-  // spremanja, da se vidi što se stvarno koristi.
+  // Koliko prikaza stane na ovaj ekran i što se trenutno koristi.
   const [prikaz, setPrikaz] = useState(null)
-  const ucitajPrikaz = async () => {
-    try { setPrikaz(await window.api.app.getDisplayScale()) } catch { setPrikaz(null) }
-  }
-  useEffect(() => { if (calculated) ucitajPrikaz() }, [calculated])
+  useEffect(() => {
+    if (!calculated) return
+    window.api.app.getDisplayScale().then(setPrikaz, () => setPrikaz(null))
+  }, [calculated])
 
   // Spojeni citaci kartica. Naziv se dosad upisivao rukom, tocno onako kako ga
   // vidi sustav — jedno slovo krivo i citanje kartice tiho ne radi, bez ikakve
@@ -86,6 +85,7 @@ export default function SystemSettingsModal() {
   const handleClose = async() => {
       setCode('')
       setCalculated(false)
+      setGreskaSpremanja("")
       dispatch(setStateData({path:'modalsStates/showSystemSettingsModal', value:false}))
   };
 
@@ -235,21 +235,20 @@ export default function SystemSettingsModal() {
       )
     }
 
-     const handleSubmit = async()=>{
-        await window.api.app.setSystemSettingsDataIpc(settingsData);
-        const basicData = await window.api.app.getLocalBasicDataIpc()
-
-        await dispatch(setStateData({path:'basicData', value: basicData.data}));
-        ucitajPrikaz()
-        // Osvježi prikaz brojača — nakon spremanja početka numeracije mora se
-        // vidjeti koji će broj sljedeći račun stvarno dobiti.
-        try {
-          const res = await window.api.app.getNextInvoiceNumbersIPC()
-          if (res?.ok) setBrojevi(res.data)
-        } catch (e) {
-          console.log('getNextInvoiceNumbersIPC nije uspio:', e?.message || e)
-        }
+  // Nakon spremanja postavke se zaključaju i zatvore, pa ostaje ekran prijave.
+  // Ako spremanje ne uspije, ostaju otvorene da se upisano ne izgubi.
+  const [greskaSpremanja, setGreskaSpremanja] = useState("")
+  const handleSubmit = async () => {
+    setGreskaSpremanja("")
+    const res = await window.api.app.setSystemSettingsDataIpc(settingsData);
+    if (!res?.ok || res.data?.ok === false) {
+      setGreskaSpremanja("Postavke nisu spremljene. Pokušaj ponovno.")
+      return
     }
+    const basicData = await window.api.app.getLocalBasicDataIpc()
+    await dispatch(setStateData({path:'basicData', value: basicData.data}));
+    handleClose()
+  }
 
   // Uklanjanje uparivanja: potvrda, pa glavni proces provjeri smjene i neposlano,
   // spremi kopiju i isprazni podatke. Nakon toga se ekran učita ispočetka i
@@ -616,6 +615,7 @@ export default function SystemSettingsModal() {
             <Divider sx={{ mb: 2 }} />
             <Button sx={{ height: 60, mb:2 }} fullWidth variant="contained">POŠALJI NEPOSLANE DOKUMNETE</Button>
             <Button sx={{ height: 60, mb:2 }} onClick={() => setUklanjanje({ otvoreno: true, radi: false, greska: "" })} disabled={!appData.pairingData?.token} fullWidth variant="contained">UKLONI UPARIVANJE</Button>
+            {greskaSpremanja ? <Alert severity="error">{greskaSpremanja}</Alert> : null}
             <Button sx={{ height: 60 }} onClick={handleSubmit} fullWidth variant="contained">SPREMI IZMJENE</Button>   
         
         </Stack>
