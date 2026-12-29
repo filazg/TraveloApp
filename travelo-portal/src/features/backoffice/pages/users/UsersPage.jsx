@@ -14,6 +14,8 @@ import PageTitle from "../../../../helpers/PageTitle";
 
 
 import VisinaTablice from "../../../../helpers/VisinaTablice";
+const partnerovDjelatnik = (d) => String(d?.is_company_employee) === 'false';
+
 export default function UsersPage (){
     const dispatch = useDispatch()
     const backofficeData = useSelector(backofficeSliceData)
@@ -361,7 +363,7 @@ export default function UsersPage (){
                         label={t('backoffice.users.is_company_employee')}
                         placeholder={t('backoffice.users.is_company_employee')}
                         required
-                        value={newData.is_company_employee || ""}
+                        value={newData.is_company_employee ?? ""}
                         onChange={handleChange}
                         name="is_company_employee"
                         sx={{
@@ -404,6 +406,7 @@ export default function UsersPage (){
                     />
                     <SaopSifraPicker
                         kind="clerks"
+                        neobavezno={partnerovDjelatnik(newData)}
                         value={newData.saop_clerk_id || ""}
                         onChange={(v) => handleChange({ target: { name: "saop_clerk_id", value: v } })}
                         sx={{ mt: 1 }}
@@ -418,7 +421,10 @@ export default function UsersPage (){
                             || !newData.username
                             || !newData.password
                             || !newData.mark
-                            || !newData.is_company_employee
+                            // Djelatnik partnera ima vrijednost false, pa se gleda je li
+                            // status odabran, a ne je li istinit.
+                            || (newData.is_company_employee ?? "") === ""
+                            || (partnerovDjelatnik(newData) && !newData.partner_uuid)
                         }
                         sx={{ height: 60, mt: 2, width: "100%" }}
                         variant="contained"
@@ -582,6 +588,7 @@ export default function UsersPage (){
                     />
                     <SaopSifraPicker
                         kind="clerks"
+                        neobavezno={partnerovDjelatnik(editedData)}
                         value={editedData?.saop_clerk_id || ""}
                         onChange={(v) => handleChangeEdit({ target: { name: "saop_clerk_id", value: v } })}
                         sx={{ mt: 1 }}

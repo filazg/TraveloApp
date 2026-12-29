@@ -73,7 +73,9 @@ const istaSifra = (a, b) => {
     return broj(a) !== "" && broj(a) === broj(b);
 };
 
-export default function SaopSifraPicker({ kind, value, onChange, label, disabled, sx }) {
+// `neobavezno`: polje se smije ostaviti prazno (npr. djelatnik partnera), pa
+// nedostupan SAOP nije greška unosa i polje zbog njega ne crveni.
+export default function SaopSifraPicker({ kind, value, onChange, label, disabled, neobavezno = false, sx }) {
     // Zapamćeni popis se prikaže odmah, bez čekanja i bez treptaja.
     const [stavke, setStavke] = useState(() => memorija.get(kind)?.stavke || []);
     const [ucitava, setUcitava] = useState(false);
@@ -128,11 +130,11 @@ export default function SaopSifraPicker({ kind, value, onChange, label, disabled
                 renderInput={(params) => (
                     <TextField
                         {...params}
-                        label={label || NASLOVI[kind] || "SAOP šifra"}
-                        error={!!greska || (!!value && odabrano && !odabrano.is_active)}
+                        label={`${label || NASLOVI[kind] || "SAOP šifra"}${neobavezno ? " — neobavezno" : ""}`}
+                        error={(!!greska && !neobavezno) || (!(greska && neobavezno) && !!value && odabrano && !odabrano.is_active)}
                         helperText={
                             greska
-                                ? `SAOP: ${greska}`
+                                ? (neobavezno ? "SAOP šifarnik trenutno nije dostupan, polje može ostati prazno." : `SAOP: ${greska}`)
                                 : value && odabrano && !odabrano.is_active
                                     ? "Ova šifra ne postoji ili nije aktivna u SAOP-u — knjiženje bi palo."
                                     : " "
