@@ -67,28 +67,60 @@ const zauzet = (sn) => ({
     message: `Serijski broj je dodijeljen uređaju „${sn.billing_device_name || sn.billing_device_uuid}". Prvo ga promijenite na naplatnom uređaju.`,
 });
 
+const ISPRAVAN_SN = /^[A-Z0-9-]{4,50}$/;
+const NAJVISE_ODJEDNOM = 500;
+
+// Novi SN-ovi: jedan ili više odjednom za isti model (npr. pošiljka uređaja).
+// Upisuju se svi ili nijedan, da se zna što je ušlo.
+const dodajSerijskeBrojeve = async (DeviceSerialNumbersModel, b) => {
+    const popis = Array.isArray(b.serial_numbers) ? b.serial_numbers : [b.serial_number];
+    const brojevi = [...new Set(popis.map((s) => String(s || '').replace(/\s+/g, '').toUpperCase()).filter(Boolean))];
+    const model = String(b.model || '');
+    const description = String(b.description || '').trim() || null;
+    const is_active = !(b.is_active === false || b.is_active === 'false');
+
+    if (!modelRequiresSerial(model)) return { status: 400, message: 'Odaberite model uređaja.' };
+    if (!brojevi.length) return { status: 400, message: 'Upišite barem jedan serijski broj.' };
+    if (brojevi.length > NAJVISE_ODJEDNOM) return { status: 400, message: `Odjednom se može upisati najviše ${NAJVISE_ODJEDNOM} serijskih brojeva.` };
+    const neispravni = brojevi.filter((s) => !ISPRAVAN_SN.test(s));
+    if (neispravni.length) {
+        return { status: 400, message: `Neispravno: ${neispravni.join(', ')}. Serijski broj smije imati samo slova, brojke i crticu (najmanje 4 znaka). Ništa nije spremljeno.` };
+    }
+    const vecUpisani = await DeviceSerialNumbersModel.findAll({ where: { serial_number: brojevi }, attributes: ['serial_number'], raw: true });
+    if (vecUpisani.length) {
+        return { status: 409, message: `Već upisano: ${vecUpisani.map((r) => r.serial_number).join(', ')}. Ništa nije spremljeno.` };
+    }
+    await DeviceSerialNumbersModel.sequelize.transaction((transaction) => DeviceSerialNumbersModel.bulkCreate(
+        brojevi.map((serial_number) => ({ uuid: crypto.randomUUID(), serial_number, model, description, is_active })),
+        { transaction }
+    ));
+    return { status: 200, added: brojevi.length };
+};
+
 // Uparivanje traži točno isti SN kakav javlja uređaj, pa se razmaci (npr. iz
 // skenera ili kopiranja) miču, a slova su uvijek velika.
 const saveDeviceSerialNumberController = async (req, res) => {
     const { DeviceSerialNumbersModel } = req.app.locals.models;
     try {
         const b = req.body?.body || {};
+        if (!b.uuid) {
+            const { status, ...odgovor } = await dodajSerijskeBrojeve(DeviceSerialNumbersModel, b);
+            return res.status(status).send(odgovor);
+        }
         const serial_number = String(b.serial_number || '').replace(/\s+/g, '').toUpperCase();
         const model = String(b.model || '');
         const description = String(b.description || '').trim() || null;
         const is_active = !(b.is_active === false || b.is_active === 'false');
         if (!modelRequiresSerial(model)) return res.status(400).send({ message: 'Odaberite model uređaja.' });
-        if (!/^[A-Z0-9-]{4,50}$/.test(serial_number)) {
+        if (!ISPRAVAN_SN.test(serial_number)) {
             return res.status(400).send({ message: 'Serijski broj smije imati samo slova, brojke i crticu (najmanje 4 znaka).' });
         }
 
         const ishod = await DeviceSerialNumbersModel.sequelize.transaction(async (transaction) => {
             // Zaključan redak: SN se u istom trenutku može dodijeliti uređaju.
-            const postojeci = b.uuid
-                ? await DeviceSerialNumbersModel.findOne({ where: { uuid: b.uuid }, transaction, lock: transaction.LOCK.UPDATE })
-                : null;
-            if (b.uuid && !postojeci) return { status: 404, message: 'Serijski broj ne postoji.' };
-            if (postojeci?.billing_device_uuid) {
+            const postojeci = await DeviceSerialNumbersModel.findOne({ where: { uuid: b.uuid }, transaction, lock: transaction.LOCK.UPDATE });
+            if (!postojeci) return { status: 404, message: 'Serijski broj ne postoji.' };
+            if (postojeci.billing_device_uuid) {
                 // Dodijeljenom se smije mijenjati samo opis.
                 const isti = postojeci.serial_number.toUpperCase() === serial_number
                     && postojeci.model === model && postojeci.is_active === is_active;
@@ -96,8 +128,7 @@ const saveDeviceSerialNumberController = async (req, res) => {
                 await postojeci.update({ description }, { transaction });
                 return { status: 200 };
             }
-            if (postojeci) await postojeci.update({ serial_number, model, description, is_active }, { transaction });
-            else await DeviceSerialNumbersModel.create({ uuid: crypto.randomUUID(), serial_number, model, description, is_active }, { transaction });
+            await postojeci.update({ serial_number, model, description, is_active }, { transaction });
             return { status: 200 };
         });
         return res.status(ishod.status).send(ishod.message ? { message: ishod.message } : { ok: true });

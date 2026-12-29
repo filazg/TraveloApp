@@ -19,6 +19,14 @@ const ADMIN_USER = "nfilipec";
 const iz = (r, kljuc) => r?.data?.[kljuc] ?? r?.data?.data?.[kljuc];
 const greska = (e) => e?.response?.data?.message || e?.response?.data?.data?.message || e?.message || "Greška.";
 
+// Popis zalijepljen iz Excela ili skeniran jedan za drugim: svaki razmak, novi
+// red, zarez ili točka-zarez odvaja brojeve, a ponovljeni se broje jednom.
+const rastavi = (tekst) => {
+    const svi = String(tekst || "").toUpperCase().split(/[\s,;]+/).filter(Boolean);
+    const brojevi = [...new Set(svi)];
+    return { brojevi, ponovljenih: svi.length - brojevi.length };
+};
+
 export default function DeviceSerialNumbersPage() {
     const dispatch = useDispatch();
     const authData = useSelector(authSliceData);
@@ -66,7 +74,11 @@ export default function DeviceSerialNumbersPage() {
         setSprema(false);
     };
 
-    const spremi = () => posalji("/portal/admin/device_serial_numbers/save", tijelo(uredi), "Serijski broj je spremljen.", setGreskaForme);
+    const novi = rastavi(uredi?.serial_numbers);
+    const spremi = () => (uredi.uuid
+        ? posalji("/portal/admin/device_serial_numbers/save", tijelo(uredi), "Serijski broj je spremljen.", setGreskaForme)
+        : posalji("/portal/admin/device_serial_numbers/save", { ...tijelo(uredi), serial_numbers: novi.brojevi },
+            novi.brojevi.length === 1 ? "Serijski broj je spremljen." : `Spremljeno serijskih brojeva: ${novi.brojevi.length}.`, setGreskaForme));
 
     const obrisi = () => {
         if (!window.confirm(`Obrisati serijski broj ${uredi.serial_number}?`)) return;
@@ -123,14 +135,14 @@ export default function DeviceSerialNumbersPage() {
             </VisinaTablice>
             <Stack direction="row" spacing={1} sx={{ mt: 1 }} alignItems="center">
                 <Button variant="contained" startIcon={<AddIcon />}
-                    onClick={() => otvori({ uuid: null, model: modeli[0]?.code || "", serial_number: "", description: "", is_active: true })}>
-                    Dodaj serijski broj
+                    onClick={() => otvori({ uuid: null, model: modeli[0]?.code || "", serial_numbers: "", description: "", is_active: true })}>
+                    Dodaj serijske brojeve
                 </Button>
                 <Typography variant="caption" color="text.secondary">Klik = uredi · dupli klik = uključi / ugasi</Typography>
             </Stack>
 
             <Dialog open={!!uredi} onClose={() => !sprema && setUredi(null)} maxWidth="sm" fullWidth>
-                <DialogTitle>{uredi?.uuid ? "Uredi serijski broj" : "Novi serijski broj"}</DialogTitle>
+                <DialogTitle>{uredi?.uuid ? "Uredi serijski broj" : "Novi serijski brojevi"}</DialogTitle>
                 {uredi && (
                     <DialogContent>
                         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -145,10 +157,18 @@ export default function DeviceSerialNumbersPage() {
                                 onChange={(e) => setUredi({ ...uredi, model: e.target.value })}>
                                 {modeli.map((m) => <MenuItem key={m.code} value={m.code}>{m.name}</MenuItem>)}
                             </TextField>
-                            <TextField size="small" label="Serijski broj (SN)" name="serial_number" value={uredi.serial_number} disabled={dodijeljen} autoFocus
-                                onChange={(e) => setUredi({ ...uredi, serial_number: e.target.value.replace(/\s+/g, "").toUpperCase() })}
-                                helperText="Točno kako piše na uređaju (Postavke → O uređaju)." />
-                            <TextField size="small" label="Opis (neobavezno)" name="description" value={uredi.description}
+                            {uredi.uuid ? (
+                                <TextField size="small" label="Serijski broj (SN)" name="serial_number" value={uredi.serial_number} disabled={dodijeljen} autoFocus
+                                    onChange={(e) => setUredi({ ...uredi, serial_number: e.target.value.replace(/\s+/g, "").toUpperCase() })}
+                                    helperText="Točno kako piše na uređaju (Postavke → O uređaju)." />
+                            ) : (
+                                <TextField label="Serijski brojevi (SN)" name="serial_numbers" value={uredi.serial_numbers} autoFocus multiline minRows={6} maxRows={14}
+                                    onChange={(e) => setUredi({ ...uredi, serial_numbers: e.target.value })}
+                                    helperText={novi.brojevi.length
+                                        ? `Prepoznato: ${novi.brojevi.length}${novi.ponovljenih ? ` (ponovljenih: ${novi.ponovljenih}, upisat će se jednom)` : ""}`
+                                        : "Jedan ili više njih — svaki u svoj red ili odvojeni zarezom. Mogu se zalijepiti iz Excela ili skenirati."} />
+                            )}
+                            <TextField size="small" label={uredi.uuid ? "Opis (neobavezno)" : "Opis za sve (neobavezno)"} name="description" value={uredi.description}
                                 onChange={(e) => setUredi({ ...uredi, description: e.target.value })} />
                             <FormControlLabel label="Aktivan (nudi se kod naplatnog uređaja)" disabled={dodijeljen}
                                 control={<Switch checked={!!uredi.is_active} onChange={(e) => setUredi({ ...uredi, is_active: e.target.checked })} />} />
@@ -158,7 +178,9 @@ export default function DeviceSerialNumbersPage() {
                 <DialogActions>
                     {uredi?.uuid && !dodijeljen && <Button color="error" onClick={obrisi} disabled={sprema} sx={{ mr: "auto" }}>Obriši</Button>}
                     <Button onClick={() => setUredi(null)} disabled={sprema}>Odustani</Button>
-                    <Button variant="contained" onClick={spremi} disabled={sprema || !uredi?.model || !uredi?.serial_number}>Spremi</Button>
+                    <Button variant="contained" onClick={spremi} disabled={sprema || !uredi?.model || !(uredi?.uuid ? uredi.serial_number : novi.brojevi.length)}>
+                        {!uredi?.uuid && novi.brojevi.length > 1 ? `Spremi (${novi.brojevi.length})` : "Spremi"}
+                    </Button>
                 </DialogActions>
             </Dialog>
         </Box>
