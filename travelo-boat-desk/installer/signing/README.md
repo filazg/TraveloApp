@@ -74,8 +74,9 @@ Rezultat je u `dist/`:
 
 ## 4. Objava nove verzije (feed na VM-u)
 
-Feed je generic provider: `https://bookingtest.krilo.hr/desk-updates/`
-(vidi `build.publish` u `package.json`).
+Feed je na poslužitelju na koji je blagajna spojena:
+`<poslužitelj>/desk-updates/` (npr. `https://bookingtest.krilo.hr/desk-updates/`).
+Do verzije 1.0.38 vrijedila je adresa iz `build.publish` u `package.json`.
 
 1. Digni `version` u `package.json` (npr. 1.0.26 → 1.0.27) i tek onda buildaj.
 2. Prekopiraj iz `dist/` na VM u mapu koju nginx servira pod `/desk-updates/`:

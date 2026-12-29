@@ -155,7 +155,8 @@ U `~/.profile` korisnika `travelo` sve iz [`OKOLINA.md`](OKOLINA.md):
 ```bash
 cp deploy/produkcija/nginx/travelo-proxy.conf /etc/nginx/snippets/
 cp deploy/produkcija/nginx/travelo.conf /etc/nginx/sites-available/travelo.conf
-# zamijeni APP_DOMENA (booking.krilo.hr) i VPC_CIDR (10.20.0.0/20)
+# zamijeni APP_DOMENA (booking.krilo.hr), VPC_CIDR (10.20.0.0/20) i
+# FEED_ADRESA (<SPACES_PUBLIC_URL>/<SPACES_PREFIX> bez kose crte na kraju)
 ln -s /etc/nginx/sites-available/travelo.conf /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default
 # certifikat *.krilo.hr s PUNIM lancem (uključujući cross-cert USERTrust)
@@ -221,10 +222,12 @@ U portalu (`https://APP_DOMENA/portal/`), redom:
 ### Desk
 ```bash
 cd travelo-boat-desk
-npm run package -- -c.publish.url=<SPACES_PUBLIC_URL>/<SPACES_PREFIX>desk/
+npm run package
 ```
-U postavkama sustava blagajne `backend_url = https://APP_DOMENA/app`. Objava
-nadogradnji: portal → Desktop verzije (ide na Spaces).
+Isti instaler kao za test (od 1.0.39). U postavkama sustava blagajne
+`backend_url = https://APP_DOMENA/app` — nadogradnje traži na istom poslužitelju
+(`/desk-updates/`, nginx preusmjerava na Spaces). Objava nadogradnji: portal →
+Desktop verzije (ide na Spaces).
 
 ### Mobile (Sunmi)
 Isti APK kao na testu (izdanje 1.0.20+). Okolina se bira pri uparivanju.

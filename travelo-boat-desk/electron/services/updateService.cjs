@@ -1,7 +1,9 @@
 // electron/services/updateService.cjs
 //
-// Automatsko ažuriranje deska preko electron-updater (generic feed na VM-u —
-// vidi `publish` u package.json). Pravilo koje čuva rad blagajnika:
+// Automatsko ažuriranje deska preko electron-updater. Feed je uvijek na
+// poslužitelju na koji je blagajna spojena (backend_url iz postavki):
+// <poslužitelj>/desk-updates/ — isti instaler tako vrijedi za test i produkciju.
+// Pravilo koje čuva rad blagajnika:
 //
 //   Preuzimanje ide u pozadini čim se nađe nova verzija, ali INSTALACIJA i
 //   ponovno pokretanje događaju se ISKLJUČIVO dok je aplikacija "idle" — na
@@ -16,7 +18,7 @@
 const { autoUpdater } = require("electron-updater");
 const { app, BrowserWindow, ipcMain } = require("electron");
 
-let deps = { logToFile: () => {} };
+let deps = { logToFile: () => {}, getBackendUrl: async () => null };
 let idle = false;              // true kad app nije u prodaji (login/pairing)
 let pendingDownloaded = false; // nova verzija preuzeta, čeka trenutak za instalaciju
 let installing = false;        // spriječi dvostruki quitAndInstall
@@ -57,6 +59,31 @@ function maybeInstall() {
   }, 1200);
 }
 
+// Adresa feeda iz adrese poslužitelja (https://domena/app → https://domena/desk-updates/).
+// `publish` iz package.json se namjerno NE koristi kao zamjena: blagajna na
+// produkciji ne smije povući verziju s testa.
+function feedZa(backendUrl) {
+  try {
+    const u = new URL(String(backendUrl || "").trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    return `${u.origin}/desk-updates/`;
+  } catch {
+    return null;
+  }
+}
+
+async function provjeriFeed() {
+  // Čita se pri svakoj provjeri — poslužitelj se može promijeniti u postavkama.
+  const url = feedZa(await deps.getBackendUrl());
+  if (!url) {
+    log("preskačem provjeru — adresa poslužitelja nije ispravna");
+    return;
+  }
+  log("provjera nove verzije…", url);
+  autoUpdater.setFeedURL({ provider: "generic", url, channel: "latest" });
+  await autoUpdater.checkForUpdates();
+}
+
 // Provjera nove verzije uz throttle. force preskače throttle (npr. na startu).
 function checkNow(force = false) {
   if (!app.isPackaged) {
@@ -66,8 +93,7 @@ function checkNow(force = false) {
   const now = Date.now();
   if (!force && now - lastCheckAt < MIN_CHECK_INTERVAL_MS) return;
   lastCheckAt = now;
-  log("provjera nove verzije…");
-  autoUpdater.checkForUpdates().catch((e) => {
+  provjeriFeed().catch((e) => {
     // Feed još ne postoji, VM nedostupan, offline blagajna — normalno, samo
     // zabilježi i pokušaj sljedeći put. Nikad ne ruši aplikaciju.
     log("provjera nije uspjela:", e?.message || String(e));
@@ -87,7 +113,10 @@ function setStage(stage) {
 }
 
 function initAutoUpdate(options = {}) {
-  deps = { logToFile: options.logToFile || (() => {}) };
+  deps = {
+    logToFile: options.logToFile || (() => {}),
+    getBackendUrl: options.getBackendUrl || (async () => null),
+  };
 
   // Ne preuzimaj automatski prije nego što svjesno pozovemo — želimo prvo
   // javiti rendereru da nova verzija postoji. (Preuzimanje pokrećemo u
@@ -144,4 +173,4 @@ function initAutoUpdate(options = {}) {
   }, IDLE_POLL_MS);
 }
 
-module.exports = { initAutoUpdate, checkNow, setStage };
+module.exports = { initAutoUpdate, checkNow, setStage, feedZa };

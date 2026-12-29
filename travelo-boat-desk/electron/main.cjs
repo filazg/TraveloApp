@@ -377,7 +377,10 @@ app.whenReady().then(async () => {
 
   // Automatsko ažuriranje: preuzima u pozadini, a instalira/ponovno pokreće tek
   // dok je app na prijavnom ekranu (nikad usred prodaje). Vidi updateService.
-  initAutoUpdate({ logToFile });
+  initAutoUpdate({
+    logToFile,
+    getBackendUrl: async () => (await systemSettingsDataModel.findOne())?.backend_url,
+  });
 
   // Pending-invoice + pending-shift sync. Jednom 5s nakon starta (DB + pairing
   // ready), pa svakih 60s. Backend je idempotentan po uuid-u pa retry je siguran.
