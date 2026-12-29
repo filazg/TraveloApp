@@ -19,7 +19,7 @@ import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Autocomplete, CircularProgress, InputAdornment, IconButton, Tooltip } from "@mui/material";
 import BrandMark from "./BrandMark";
-import { OKOLINE, RUCNO, istaAdresa, okolinaZa } from "./okoline";
+import { OKOLINE, RUCNO, okolinaZa } from "./okoline";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -98,11 +98,10 @@ export default function SystemSettingsModal() {
     setRucniUnos(!o)
     if (o) setNewSettingsData((prev) => ({ ...prev, backend_url: o.url }))
   }
-  // Uparena blagajna nosi podatke jednog poslužitelja; promjena adrese ih ne
-  // briše, pa se na to upozorava prije spremanja.
-  const mijenjaPosluzitelj = Boolean(appData.pairingData?.token)
-    && Boolean(spremljenePostavke?.backend_url)
-    && !istaAdresa(settingsData?.backend_url, spremljenePostavke.backend_url)
+  // Uparena blagajna nosi račune, smjene i numeraciju jednog poslužitelja, a
+  // promjena adrese ih ne briše — neposlani bi računi otišli na krivi. Zato se
+  // okolina bira samo dok uređaj nije uparen, isto kao na mobilnoj.
+  const okolinaZakljucana = Boolean(appData.pairingData?.token) && Boolean(spremljenePostavke?.backend_url)
   useEffect(() => {
     if (!appData.modalsStates.showSystemSettingsModal) return
     // Svježa instalacija još nema zapisa — nudi se Test, isto što bi se i
@@ -258,6 +257,8 @@ export default function SystemSettingsModal() {
                 label="Okolina"
                 value={okolina}
                 onChange={(e) => odaberiOkolinu(e.target.value)}
+                disabled={okolinaZakljucana}
+                helperText={okolinaZakljucana ? "Blagajna je uparena — okolina se ne može mijenjati." : undefined}
                 fullWidth
                 sx={{ mb: 2 }}
                 >
@@ -277,16 +278,10 @@ export default function SystemSettingsModal() {
                 placeholder="http://localhost:5100"
                 value={settingsData?.backend_url || ""}
                 onChange={handleChange}
+                disabled={okolinaZakljucana}
                 fullWidth
                 sx={{ mb: 2 }}
                 />
-           ) : null}
-           {mijenjaPosluzitelj ? (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              Blagajna je uparena s drugim poslužiteljem. Nakon spremanja tražit će novi
-              OTP, a računi, smjene i numeracija s dosadašnjeg poslužitelja ostaju na
-              ovom računalu — neposlani računi otišli bi na novi poslužitelj.
-            </Alert>
            ) : null}
            <TextField
                 name="printer_location"

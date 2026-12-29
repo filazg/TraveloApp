@@ -10,7 +10,5 @@ export const RUCNO = { key: "rucno", label: "Ručni unos", url: "npr. lokalni po
 
 const bezKosice = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
 
-export const istaAdresa = (a, b) => bezKosice(a) === bezKosice(b);
-
 // Okolina za adresu poslužitelja; null = ručno upisana (npr. lokalni razvoj).
-export const okolinaZa = (url) => OKOLINE.find((o) => istaAdresa(o.url, url)) || null;
+export const okolinaZa = (url) => OKOLINE.find((o) => bezKosice(o.url) === bezKosice(url)) || null;
