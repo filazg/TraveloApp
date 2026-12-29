@@ -3,6 +3,7 @@ const { handleGetCompanyFeature, handleUpdateCompanyFeature } = require('../feat
 const { handleGetBusinessPremisesFeature, handleAddBusinessPremisesFeature, handleUpdateBusinessPremisesFeature } = require('../features/backoffice/businessPremisesHandlers');
 const { handleGetPaymentMethodsFeature, handleAddPaymentMethodsFeature, handleUpdatePaymentMethodsFeature } = require('../features/backoffice/paymentMethodsHandlers');
 const { handleGetPaymentTypesFeature } = require('../features/backoffice/paymentTypesHandlers');
+const { handleListPaymentTypesAdmin, handleSavePaymentType, handleDeletePaymentType } = require('../features/system/sifarniciHandlers');
 const { handleGetUsersFeature, handleAddUsersFeature, handleUpdateUsersFeature } = require('../features/backoffice/usersHandlers');
 const { handleGetBillingDevicesFeature, handleAddBillingDevicesFeature, handleUpdateBillingDevicesFeature, handleGetNextTidFeature, handleGetNextOtpFeature, handleGetDeviceModelsFeature, handleGetDeviceSerialNumbersFeature } = require('../features/backoffice/billingDevicesHandlers');
 const { handleAddTimetablesFeatures, handleGetTimetablesFeature, handleGetTimetableDetailsFeatures } = require('../features/boat/timetablesHandlers');
@@ -616,6 +617,19 @@ router
 router
     .route('/admin/web_page_api_keys/delete')
     .post(handleDeleteWebPageApiKey)
+
+// Sistem → Tipovi plaćanja (samo admin).
+router
+    .route('/admin/payment_types')
+    .post(handleListPaymentTypesAdmin)
+
+router
+    .route('/admin/payment_types/save')
+    .post(handleSavePaymentType)
+
+router
+    .route('/admin/payment_types/delete')
+    .post(handleDeletePaymentType)
 
 router
     .route('/admin/mobile_apk/upload')

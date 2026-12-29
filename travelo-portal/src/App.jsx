@@ -57,6 +57,7 @@ import AkdLogsPage from './features/admin/AkdLogsPage';
 import SeopProtokolPage from './features/admin/SeopProtokolPage';
 import AppVersionsPage from './features/admin/AppVersionsPage';
 import WebPageApiKeysPage from './features/admin/WebPageApiKeysPage';
+import PaymentTypesPage from './features/admin/PaymentTypesPage';
 import PartnerApiLogsPage from './features/admin/PartnerApiLogsPage';
 import PartnerApiLimitsPage from './features/admin/PartnerApiLimitsPage';
 import TerminalLogsPage from './features/admin/TerminalLogsPage';
@@ -147,6 +148,7 @@ function App() {
                 <Route path='admin/devices' element={<DevicesPage/>}></Route>
                 <Route path='admin/app_versions' element={<AppVersionsPage/>}></Route>
                 <Route path='admin/web_page_api' element={<WebPageApiKeysPage/>}></Route>
+                <Route path='admin/payment_types' element={<PaymentTypesPage/>}></Route>
                 <Route path='admin/seop_protokol' element={<SeopProtokolPage/>}></Route>
                 <Route path='provjera_stanja' element={<StanjePage/>}></Route>
                 <Route path='kontrola' element={<KontrolaPage/>}></Route>

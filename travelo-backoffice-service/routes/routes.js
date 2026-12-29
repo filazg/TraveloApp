@@ -10,7 +10,7 @@ const { getHolidaysDataController, addHolidayDataController, updateHolidayDataCo
 const { getStornoPercentagesDataController, addStornoPercentageDataController, updateStornoPercentageDataController } = require('../controllers/dataControllers/stornoPercentagesDataControllers');
 const { getWebNoticesDataController, getActiveWebNoticesDataController, addWebNoticeDataController, updateWebNoticeDataController } = require('../controllers/dataControllers/webNoticesDataControllers');
 const { getPaymentMethodsDataController, addPaymentMethodDataController, updatePaymentMethodDataController } = require('../controllers/dataControllers/paymentMethodsDataControllers');
-const { getPaymentTypesDataController } = require('../controllers/dataControllers/paymentTypeDataControllers');
+const { getPaymentTypesDataController, getPaymentTypesAdminController, savePaymentTypeController, deletePaymentTypeController } = require('../controllers/dataControllers/paymentTypeDataControllers');
 const { getAddressbookDataController, addAddressbookDataController, updateAddressbookDataController, upsertAddressbookDataController, syncAddressbookFromSaopController } = require('../controllers/dataControllers/addressbookDataControllers');
 const { getSudregLookupController } = require('../controllers/integrations/sudregController');
 const { getSeyforCodebookController } = require('../controllers/integrations/seyforCodebooksController');
@@ -132,6 +132,19 @@ router
 router
     .route('/payment_types')
     .get(getPaymentTypesDataController)
+
+// Sistem → Tipovi plaćanja (portal propušta samo administratora).
+router
+    .route('/admin/payment_types')
+    .get(getPaymentTypesAdminController)
+
+router
+    .route('/admin/payment_types/save')
+    .post(savePaymentTypeController)
+
+router
+    .route('/admin/payment_types/delete')
+    .post(deletePaymentTypeController)
 
 router
     .route('/addressbook')

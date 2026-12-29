@@ -6,6 +6,7 @@ import CreditCardIcon from "@mui/icons-material/CreditCard";
 import HandshakeIcon from "@mui/icons-material/Handshake";
 import SpeedIcon from "@mui/icons-material/Speed";
 import VpnKeyIcon from "@mui/icons-material/VpnKey";
+import PaymentsIcon from "@mui/icons-material/Payments";
 import SyncIcon from "@mui/icons-material/Sync";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import SystemUpdateIcon from "@mui/icons-material/SystemUpdate";
@@ -145,6 +146,12 @@ export default function AdminPage() {
             subtitle: "Novi (REST) ili stari (SOAP) AKD SEOP",
             icon: SwapHorizIcon,
             path: "/admin/seop_protokol",
+        },
+        {
+            title: "Tipovi plaćanja",
+            subtitle: "Vrste od kojih se slažu sredstva plaćanja",
+            icon: PaymentsIcon,
+            path: "/admin/payment_types",
         },
     ];
 
