@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import InvoicesListModal from "./InvoicesListModal";
 import TicketsListModal from "./TicketsListModal";
 import ShortcutHint from "../common/ShortcutHint";
+import { NIZAK_ZASLON } from "../common/nizakZaslon";
 import CashChangeDialog from "./CashChangeDialog";
 
 export default function BottomBar() {
@@ -404,6 +405,7 @@ export default function BottomBar() {
               gridTemplateRows: "auto",
               gridTemplateAreas: `"one two tree four four four seven seven"
                         "one two tree2 four four four seven seven"`,
+              [NIZAK_ZASLON]: { "& > .MuiButton-root": { minHeight: 46, py: 0.5 } },
             }}
           >
             {/* Isti font na svim gumbima donje trake, kao u stupcu Plaćanje.

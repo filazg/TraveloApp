@@ -17,6 +17,7 @@ import { v4 as uuid } from "uuid";
 import { useDispatch, useSelector } from "react-redux";
 import { allAppData, resetStateData, setStateData } from "../../store/appSlice";
 import ShortcutHint from "../common/ShortcutHint";
+import { NIZAK_ZASLON } from "../common/nizakZaslon";
 
 // Pomaknut polazak: plovidbeni red ostaje u `departure`, stvarno vrijeme je u
 // `actual_departure`. Blagajna prodaje po stvarnom vremenu, pa se ono i
@@ -418,6 +419,11 @@ export default function FilterBar() {
             gridTemplateRows: "auto",
             gridTemplateAreas: `"two two four four reset repeat seven eight"
                         "two2 two2 four1 four1 reset repeat seven eight"`,
+            [NIZAK_ZASLON]: {
+              "& .MuiInputBase-root": { height: 48 },
+              // Natpis praznog polja stoji po sredini nižeg polja.
+              "& .MuiInputLabel-root:not(.MuiInputLabel-shrink)": { transform: "translate(14px, 12px) scale(1)" },
+            },
           }}
         >
             {/* Kontrolirano poljem iz searchData — dok je bilo nekontrolirano,

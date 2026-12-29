@@ -47,6 +47,14 @@ export default function SystemSettingsModal() {
     return () => { otkazano = true }
   }, [calculated])
 
+  // Koliko prikaza stane na ovaj ekran — čita se pri otključavanju i nakon
+  // spremanja, da se vidi što se stvarno koristi.
+  const [prikaz, setPrikaz] = useState(null)
+  const ucitajPrikaz = async () => {
+    try { setPrikaz(await window.api.app.getDisplayScale()) } catch { setPrikaz(null) }
+  }
+  useEffect(() => { if (calculated) ucitajPrikaz() }, [calculated])
+
   // Spojeni citaci kartica. Naziv se dosad upisivao rukom, tocno onako kako ga
   // vidi sustav — jedno slovo krivo i citanje kartice tiho ne radi, bez ikakve
   // poruke. Zato se nudi popis onoga sto je stvarno spojeno.
@@ -232,6 +240,7 @@ export default function SystemSettingsModal() {
         const basicData = await window.api.app.getLocalBasicDataIpc()
 
         await dispatch(setStateData({path:'basicData', value: basicData.data}));
+        ucitajPrikaz()
         // Osvježi prikaz brojača — nakon spremanja početka numeracije mora se
         // vidjeti koji će broj sljedeći račun stvarno dobiti.
         try {
@@ -327,6 +336,20 @@ export default function SystemSettingsModal() {
                 sx={{ mb: 2 }}
                 />
            ) : null}
+           <TextField
+                select
+                label="Veličina prikaza"
+                value={settingsData?.display_scale || 0}
+                onChange={(e) => setNewSettingsData((prev) => ({ ...prev, display_scale: Number(e.target.value) || null }))}
+                helperText={prikaz ? `Trenutno ${prikaz.trenutno} %. Na ovaj zaslon stane najviše ${prikaz.stane} % — veći odabir se smanjuje na to.` : undefined}
+                fullWidth
+                sx={{ mb: 2 }}
+                >
+                <MenuItem value={0}>Automatski (prema zaslonu)</MenuItem>
+                {[120, 110, 100, 90, 80, 70, 60].map((p) => (
+                    <MenuItem key={p} value={p}>{p} %</MenuItem>
+                ))}
+            </TextField>
            <TextField
                 name="printer_location"
                 label="Printer za ispis računa"

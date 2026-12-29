@@ -77,6 +77,11 @@ const systemSettingsDataModel = sequelize.define('system_settings',{
         allowNull:true,
         defaultValue: false
     },
+    // Veličina prikaza u postocima; prazno = automatski, prema širini zaslona.
+    display_scale:{
+        type: Sequelize.INTEGER,
+        allowNull:true
+    },
     // Početak numeracije pri preseljenju blagajne na drugo računalo. Brojevi se
     // inače izvode iz MAX-a u lokalnoj tablici računa, a ta je na novom
     // računalu prazna — numeracija bi krenula od 1 i ponovila već izdane

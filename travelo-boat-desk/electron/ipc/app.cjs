@@ -14,6 +14,7 @@ const { createInvoiceService, getInvoicesDataService, cancelInvoiceService, getI
 const { getBuyersDataService } = require("../services/buyersDataService.cjs");
 const { otpPaymentHandler, cancelCardPaymentHandler, onPosBusyChange } = require("../helpers/paymentHelpers/otpPaymentHelper.cjs");
 const { setSystemSetingsDataService, getSystemSetingsDataService } = require("../services/systemSettingsDataService.cjs");
+const { ucitajPostavku: ucitajVelicinuPrikaza, getDisplayScale } = require("../services/displayScaleService.cjs");
 const { runTesseraCli } = require("../helpers/cardReaderHelpers/subsidisedCardReader.cjs");
 const { getOperatorSettingsService, setOperatorSettingsService } = require("../services/operatorSettingsDataService.cjs");
 
@@ -80,11 +81,13 @@ function registerAppIpc() {
   ipcMain.handle("app:setSystemSettingsDataIpc", async (_event, in_data) => {
     try {
       const data = await setSystemSetingsDataService(in_data);
+      await ucitajVelicinuPrikaza();
       return ok(data);
     } catch (e) {
       return fail("Failed to load initial data", e?.stack || String(e));
     }
   });
+  ipcMain.handle("app:getDisplayScale", () => getDisplayScale());
   ipcMain.handle("app:syncBasicDataBackend", async () => {
     try {
       const data = await syncBasicDataService();

@@ -3,7 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const https = require("https");
 const axios = require("axios");
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, screen } = require("electron");
 const { sequelize } = require("./db/index.cjs");
 const { registerIpcHandlers } = require("./ipc/index.cjs");
 const { pairingDataModel } = require("./db/models/Pairing.cjs");
@@ -14,6 +14,7 @@ const { syncPendingShiftsService, autoCloseShiftsService } = require("./services
 const { syncBasicDataService, syncTransportDataService } = require("./services/backendDataService.cjs");
 const { initAutoUpdate, checkNow } = require("./services/updateService.cjs");
 const updatePolicy = require("./services/updatePolicyService.cjs");
+const { pratiProzor } = require("./services/displayScaleService.cjs");
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5182";
 const DEBUG_PROD = process.env.DEBUG_PROD === "1";
@@ -44,17 +45,6 @@ function getProdIndexHtmlPath() {
   // main.cjs je u /electron, pa idemo jedan folder gore
   return path.join(__dirname, "..", "renderer", "dist", "index.html");
 }
-
-// Najuža širina sadržaja na kojoj prodajni ekran još stane cijel:
-//   stupci 445 + 430 + 430 + 213 = 1518, plus 3 razmaka po 16 = 1566
-//   + padding glavnog dijela 2×16 = 1598
-//   + padding oko cijelog ekrana 2×16 = 1630
-// Stupci imaju fiksne širine i ne skupljaju se, a okvir je overflow:hidden, pa
-// se ispod te širine stupac Plaćanje odreže s desne strane.
-//
-// Dodanih 16px je zaliha: na točno 1630 grid je bio širok koliko i stupci u
-// pikselu, pa je zaokruživanje znalo prelomiti redak.
-const CONTENT_MIN_WIDTH = 1646;
 
 // Od dvoklika do prvog prozora prođe nekoliko sekundi: Electron se digne, pa
 // sequelize.sync({alter:true}) prođe kroz sve tablice. Dotad na ekranu nema
@@ -116,11 +106,14 @@ function closeSplash() {
 
 function createWindow() {
   logToFile("createWindow()");
+  // Ni početna ni najmanja veličina ne smiju prijeći ekran, inače se prozor na
+  // manjim zaslonima (1366×768) raširi izvan ruba i sadržaj se odreže.
+  const { width: ekranW, height: ekranH } = screen.getPrimaryDisplay().workAreaSize;
   const win = new BrowserWindow({
-    width: 1700,
-    height: 1100,
-    minWidth: 1200,
-    minHeight: 1100,
+    width: Math.min(1700, ekranW),
+    height: Math.min(1100, ekranH),
+    minWidth: Math.min(1000, ekranW),
+    minHeight: Math.min(600, ekranH),
     title: "TraveloAPP Boat Desk",
     backgroundColor: "#F5F2EB",
     autoHideMenuBar: true,
@@ -135,14 +128,8 @@ function createWindow() {
     },
   });
 
-  // minWidth iz opcija mjeri cijeli prozor, a nama treba širina SADRŽAJA. Okvir
-  // (naslovna traka, rubovi) razlikuje se po OS-u i skaliranju ekrana, pa se
-  // mjeri umjesto da se pogađa. Visina ostaje kakva je bila.
-  const [winW] = win.getSize();
-  const [contentW] = win.getContentSize();
-  const [, minH] = win.getMinimumSize();
-  win.setMinimumSize(CONTENT_MIN_WIDTH + (winW - contentW), minH);
-  logToFile("minimalna sirina prozora:", CONTENT_MIN_WIDTH + (winW - contentW));
+  // Prikaz se prilagođava širini prozora (i postavci iz postavki sustava).
+  pratiProzor(win);
 
   // Blagajna radi preko cijelog zaslona: cetiri stupca i donja traka trebaju
   // svaki piksel, a blagajnik nema razloga drzati ispod prozora nesto drugo.

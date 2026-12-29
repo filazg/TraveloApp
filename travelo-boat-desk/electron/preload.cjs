@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("api", {
     getPairingData: () => ipcRenderer.invoke("app:getPairingDataIpc"),
     getSystemSetingsDataService: () => ipcRenderer.invoke("app:getSystemSetingsDataService"),
     setSystemSettingsDataIpc: (data) => ipcRenderer.invoke("app:setSystemSettingsDataIpc", data),
+    getDisplayScale: () => ipcRenderer.invoke("app:getDisplayScale"),
     syncBasicBackend: (data) => ipcRenderer.invoke("app:syncBasicDataBackend"),
     syncTransportBackend: (data) => ipcRenderer.invoke("app:syncTransportDataBackend"),
     getShiftsDataIpc: (operaterUsername) => ipcRenderer.invoke("app:getShiftsDataIpc", operaterUsername),

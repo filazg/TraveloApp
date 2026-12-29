@@ -19,6 +19,7 @@ import WifiOffIcon from '@mui/icons-material/WifiOff';
 
 import { logout, resetStateData, setStateData, unpair } from "../store/appSlice";
 import BrandMark from "../components/common/BrandMark";
+import { NIZAK_ZASLON } from "../components/common/nizakZaslon";
 import ThemeToggleButton from "../components/common/ThemeToggleButton";
 import SystemSettingsModal from "../components/common/SystemSettingsModal";
 import OperatorSettingsModal from "../components/common/OperatorSettingsModal";
@@ -128,6 +129,7 @@ export default function SalesScreen() {
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
+          [NIZAK_ZASLON]: { p: 1 },
         }}
       >
         <Paper
@@ -144,6 +146,7 @@ export default function SalesScreen() {
             // Okvir aplikacije je radna ploha, ne kartica — inače bi kartice
             // unutar njega bile bijele na bijelom i ne bi se razlikovale.
             bgcolor: "background.default",
+            [NIZAK_ZASLON]: { height: "calc(100vh - 16px - var(--traka-okoline, 0px))" }, // p:1
           }}
         >
           {/* HEADER */}
@@ -151,7 +154,7 @@ export default function SalesScreen() {
             direction="row"
             alignItems="center"
             justifyContent="space-between"
-            sx={{ px: 2, py: 1.25, minHeight: 64, bgcolor: "background.paper" }}
+            sx={{ px: 2, py: 1.25, minHeight: 64, bgcolor: "background.paper", [NIZAK_ZASLON]: { py: 0.25, minHeight: 44 } }}
           >
             <Stack direction="row" alignItems="center" spacing={2}>
               {/* <HeaderView /> */}
@@ -209,13 +212,14 @@ export default function SalesScreen() {
               px: 2,
               py: 1.5,
               bgcolor: "background.paper",
+              [NIZAK_ZASLON]: { py: 1 },
             }}
           >
             { <FilterBar /> }
           </Box>
 
           {/* MAIN CONTENT */}
-          <Box sx={{ flex: 1, p: 2, overflow: "hidden" }}>
+          <Box sx={{ flex: 1, minHeight: 0, p: 2, overflow: "hidden", [NIZAK_ZASLON]: { py: 1 } }}>
             {/* flexWrap: nowrap — Grid container se inače prelama. Stupci imaju
                 fiksne širine, pa je dovoljan piksel manjka da Plaćanje odleti u
                 drugi red, a taj red se ne vidi jer je ovaj Box overflow:hidden.
@@ -277,6 +281,7 @@ export default function SalesScreen() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              [NIZAK_ZASLON]: { py: 0 },
             }}
           >
             <BottomBar/>
