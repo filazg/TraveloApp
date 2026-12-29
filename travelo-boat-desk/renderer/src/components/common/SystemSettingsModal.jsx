@@ -12,12 +12,14 @@ import {
   Box,
   Divider,
   FormControlLabel,
+  MenuItem,
   Switch,
 } from "@mui/material";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Autocomplete, CircularProgress, InputAdornment, IconButton, Tooltip } from "@mui/material";
 import BrandMark from "./BrandMark";
+import { OKOLINE, RUCNO, istaAdresa, okolinaZa } from "./okoline";
 import { allAppData, setStateData } from "../../store/appSlice";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -87,9 +89,26 @@ export default function SystemSettingsModal() {
   // stoje. Ponovno punjenje pri otvaranju usput odbacuje i nespremljene izmjene
   // iz prethodnog otvaranja.
   const spremljenePostavke = appData.basicData?.settings
+
+  // Izbor okoline: test / produkcija, ili ručni unos adrese (lokalni razvoj).
+  const [rucniUnos, setRucniUnos] = useState(false)
+  const okolina = rucniUnos ? RUCNO.key : (okolinaZa(settingsData?.backend_url)?.key || RUCNO.key)
+  const odaberiOkolinu = (key) => {
+    const o = OKOLINE.find((x) => x.key === key)
+    setRucniUnos(!o)
+    if (o) setNewSettingsData((prev) => ({ ...prev, backend_url: o.url }))
+  }
+  // Uparena blagajna nosi podatke jednog poslužitelja; promjena adrese ih ne
+  // briše, pa se na to upozorava prije spremanja.
+  const mijenjaPosluzitelj = Boolean(appData.pairingData?.token)
+    && Boolean(spremljenePostavke?.backend_url)
+    && !istaAdresa(settingsData?.backend_url, spremljenePostavke.backend_url)
   useEffect(() => {
     if (!appData.modalsStates.showSystemSettingsModal) return
-    setNewSettingsData(spremljenePostavke || {})
+    // Svježa instalacija još nema zapisa — nudi se Test, isto što bi se i
+    // spremilo kao zadana adresa.
+    setNewSettingsData(spremljenePostavke || { backend_url: OKOLINE[0].url })
+    setRucniUnos(false)
   }, [appData.modalsStates.showSystemSettingsModal, spremljenePostavke])
 
   const handleChange = (e) => {
@@ -235,13 +254,40 @@ export default function SystemSettingsModal() {
             Odaberi što želiš otvoriti u postavkama sustava.
           </Typography>
            <TextField
+                select
+                label="Okolina"
+                value={okolina}
+                onChange={(e) => odaberiOkolinu(e.target.value)}
+                fullWidth
+                sx={{ mb: 2 }}
+                >
+                {[...OKOLINE, RUCNO].map((o) => (
+                    <MenuItem key={o.key} value={o.key}>
+                        <Box>
+                            <Typography fontWeight={600}>{o.label}</Typography>
+                            <Typography variant="caption" color="text.secondary">{o.url}</Typography>
+                        </Box>
+                    </MenuItem>
+                ))}
+            </TextField>
+           {okolina === RUCNO.key ? (
+           <TextField
                 name="backend_url"
                 label="Adresa backend sustava"
+                placeholder="http://localhost:5100"
                 value={settingsData?.backend_url || ""}
                 onChange={handleChange}
                 fullWidth
                 sx={{ mb: 2 }}
                 />
+           ) : null}
+           {mijenjaPosluzitelj ? (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Blagajna je uparena s drugim poslužiteljem. Nakon spremanja tražit će novi
+              OTP, a računi, smjene i numeracija s dosadašnjeg poslužitelja ostaju na
+              ovom računalu — neposlani računi otišli bi na novi poslužitelj.
+            </Alert>
+           ) : null}
            <TextField
                 name="printer_location"
                 label="Printer za ispis računa"
