@@ -4,7 +4,6 @@ const jwt = require("jsonwebtoken");
 const JWT_SECRET = process.env.JWT_SECRET || "DEV_SECRET";
 
 const checkWebPortalLoginController = async (req, res, next) => {
-    console.log(req.cookies)
     const {UsersModel, UsersPermissionsModel} = req.app.locals.models;
     try {
         const token = req.cookies?.["travelo_session"];
@@ -41,7 +40,6 @@ async function checkMeController(req, res, next) {
     console.log('GET')
     const {UsersModel, UsersPermissionsModel} = req.app.locals.models;
     const token = req.cookies?.["travelo_session"];
-    console.log(token)
     if (!token) {
         return res.status(401).json({ message: "Not authenticated" });
     }
