@@ -49,7 +49,7 @@ export default function SyncNotifications() {
         <Box
             sx={{
                 position: "fixed",
-                top: 16,
+                top: "calc(16px + var(--traka-okoline, 0px))",
                 right: 16,
                 zIndex: (theme) => theme.zIndex.modal + 600,
                 width: { xs: "90vw", sm: 420 },

@@ -90,7 +90,7 @@ export default function PairingScreen() {
   }
 
   return (
-    <Stack sx={{ height: "100vh" }} alignItems="center" justifyContent="center">
+    <Stack sx={{ height: "calc(100vh - var(--traka-okoline, 0px))" }} alignItems="center" justifyContent="center">
       <Paper sx={{ p: 4, width: 460 }}>
         <Stack spacing={2} component="form" onSubmit={onSubmit}>
           <Typography variant="h5">Uparivanje</Typography>

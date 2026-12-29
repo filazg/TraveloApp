@@ -122,7 +122,7 @@ export default function SalesScreen() {
       <LoadingScreen/>
       <Box
         sx={{
-          minHeight: "100vh",
+          minHeight: "calc(100vh - var(--traka-okoline, 0px))",
           p: 2,
           bgcolor: "background.default",
           display: "flex",
@@ -136,7 +136,7 @@ export default function SalesScreen() {
           sx={{
             width: "100%",
             maxWidth: 1600,
-            height: "calc(100vh - 32px)", // p:2 = 16px gore + dolje
+            height: "calc(100vh - 32px - var(--traka-okoline, 0px))", // p:2 = 16px gore + dolje
             borderRadius: 3,
             overflow: "hidden",
             display: "flex",

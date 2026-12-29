@@ -58,7 +58,7 @@ export default function UpdatePolicyBanner() {
 
   return (
     <>
-      <Box sx={{ position: "fixed", top: 8, left: "50%", transform: "translateX(-50%)", zIndex: (t) => t.zIndex.modal + 500, width: { xs: "94vw", md: 760 } }}>
+      <Box sx={{ position: "fixed", top: "calc(8px + var(--traka-okoline, 0px))", left: "50%", transform: "translateX(-50%)", zIndex: (t) => t.zIndex.modal + 500, width: { xs: "94vw", md: 760 } }}>
         <Alert
           severity={BOJA[level] || "info"}
           variant={level === "kriticno" ? "filled" : "standard"}

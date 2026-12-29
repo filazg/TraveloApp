@@ -133,7 +133,7 @@ export default function LoginScreen() {
   return (
     <>
     <LoadingScreen/>
-    <Stack sx={{ height: "100vh" }} alignItems="center" direction="column">
+    <Stack sx={{ height: "calc(100vh - var(--traka-okoline, 0px))" }} alignItems="center" direction="column">
       <Box
       sx={{
         flexGrow: 1,
@@ -144,7 +144,7 @@ export default function LoginScreen() {
       }}
     >
       <Paper sx={{ p: 4, width: 420 }}>
-         <Stack sx={{ position: "absolute", top: 8, right: 8 }}>
+         <Stack sx={{ position: "absolute", top: "calc(8px + var(--traka-okoline, 0px))", right: 8 }}>
             <ThemeToggleButton />
         </Stack>
         <Stack spacing={2} component="form" onSubmit={onSubmit}>

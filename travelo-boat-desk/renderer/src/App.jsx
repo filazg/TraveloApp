@@ -12,6 +12,7 @@ import SyncNotifications from "./components/common/SyncNotifications";
 import UpdateNotice from "./components/common/UpdateNotice";
 import UpdatePolicyBanner from "./components/common/UpdatePolicyBanner";
 import SessionExpiredDialog from "./components/common/SessionExpiredDialog";
+import OkolinaOznaka from "./components/common/OkolinaOznaka";
 
 
 
@@ -26,8 +27,10 @@ export default function App() {
       const basicData = await window.api.app.getLocalBasicDataIpc()
       if(getpairingData.data.pairing?.token){
         await dispatch(setStateData({path:'pairingData', value: getpairingData.data.pairing}));
-        await dispatch(setStateData({path:'basicData', value: basicData.data}));
       }
+      // I bez uparivanja: postavke sustava (adresa poslužitelja) trebaju već na
+      // ekranu uparivanja, za izbor okoline i traku testnog okruženja.
+      await dispatch(setStateData({path:'basicData', value: basicData.data}));
     console.log("GET PAIRING DATA IZ APP:", getpairingData.data.pairing);
 
     } catch (error) {
@@ -55,6 +58,7 @@ export default function App() {
 
  return (
   <>
+    <OkolinaOznaka />
     <InformationComponent />
     <SyncNotifications />
     <UpdateNotice />
@@ -70,7 +74,7 @@ export default function App() {
           return <SalesScreen />;
         default:
           return (
-            <Box sx={{ height: "100vh", display: "grid", placeItems: "center" }}>
+            <Box sx={{ height: "calc(100vh - var(--traka-okoline, 0px))", display: "grid", placeItems: "center" }}>
               <CircularProgress />
             </Box>
           );
