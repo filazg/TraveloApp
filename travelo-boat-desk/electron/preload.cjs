@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld("api", {
     pairingWithBackend: (data) => ipcRenderer.invoke("app:pairingWithBackend", data),
     // Novi OTP za isti TID kad su kredencijali uređaja istekli.
     reauthWithOtp: (otp) => ipcRenderer.invoke("app:reauthWithOtp", otp),
+    // Kopija baze, pa brisanje podataka uparenog uređaja.
+    unpairDevice: () => ipcRenderer.invoke("app:unpairDevice"),
     getPairingData: () => ipcRenderer.invoke("app:getPairingDataIpc"),
     getSystemSetingsDataService: () => ipcRenderer.invoke("app:getSystemSetingsDataService"),
     setSystemSettingsDataIpc: (data) => ipcRenderer.invoke("app:setSystemSettingsDataIpc", data),

@@ -3,6 +3,7 @@ const { pairingDataModel } = require("../db/models/Pairing.cjs");
 const { usersModel, companyModel, paymentMethodsModel, stornoPercentagesModel, seopRightDiscountsModel, ticketTypeExtrasModel } = require("../db/models/BasicData.cjs");
 const { salesRoutesDataModel, salesRoutePricesDataModel, linesDataModel, harborsDataModel } = require("../db/models/TransportData.cjs");
 const { systemSettingsDataModel } = require("../db/models/Settings.cjs");
+const { deviceNumberingModel } = require("../db/models/DeviceNumbering.cjs");
 const https = require("https");
 
 async function pairingWithBackendService(data) {
@@ -89,6 +90,26 @@ async function reauthWithOtpService(otp) {
   return { tid: pairing.tid, token: payload.token };
 }
 
+// Uređaj koji je na ovom računalu već radio, pa mu je uparivanje uklonjeno,
+// nastavlja numeraciju gdje je stao (vidi unpairingService). Vraća se kao
+// početak numeracije u postavkama, a to je donja granica — brojeve koje su
+// lokalni računi već prešli ne dira.
+async function vratiNumeracijuUredaja(billingDeviceUuid) {
+  if (!billingDeviceUuid) return;
+  const year = new Date().getFullYear();
+  const zapamceno = await deviceNumberingModel.findOne({ where: { billing_device_uuid: billingDeviceUuid, year } });
+  if (!zapamceno) return;
+  const settings = await systemSettingsDataModel.findOne();
+  if (!settings) return;
+  const istaGodina = Number(settings.next_invoice_year) === year;
+  const veci = (polje) => Math.max(zapamceno[polje], istaGodina ? Number(settings[polje]) || 0 : 0);
+  await settings.update({
+    next_invoice_no: veci("next_invoice_no"),
+    next_invoice_fiskal_no: veci("next_invoice_fiskal_no"),
+    next_invoice_year: year,
+  });
+}
+
 async function syncBasicDataService() {
   try {
     const pairingDAta = await pairingDataModel.findOne();
@@ -114,6 +135,7 @@ async function syncBasicDataService() {
       await usersModel.bulkCreate(basicData.data.users);
       await companyModel.truncate();
       await companyModel.create(basicData.data.basic_data);
+      await vratiNumeracijuUredaja(basicData.data.basic_data.billing_device_uuid);
       await paymentMethodsModel.truncate();
       await paymentMethodsModel.bulkCreate(basicData.data.payment_method);
       // Šifarnik postotaka storniranja. Ako ga backend ne pošalje (stariji

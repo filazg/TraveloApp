@@ -3,6 +3,7 @@ const { getPolicy: getUpdatePolicy } = require("../services/updatePolicyService.
 const { getInitialDataService } = require("../services/initialDataService.cjs");
 const { getPairingDataService } = require("../services/pairingDataService.cjs");
 const { pairingWithBackendService, reauthWithOtpService, syncBasicDataService, syncTransportDataService } = require("../services/backendDataService.cjs");
+const { unpairDeviceService } = require("../services/unpairingService.cjs");
 const { getLocalBasicDataService, getLocalTransportDataService } = require("../services/localDataService.cjs");
 const { getBookingDataService } = require("../services/bookingDataService.cjs");
 const { checkIslandCardService } = require("../services/islandCardService.cjs");
@@ -49,6 +50,15 @@ function registerAppIpc() {
       return ok(data);
     } catch (e) {
       return fail(e?.message || "Prijava nije uspjela", e?.stack || String(e));
+    }
+  });
+  // Uklanjanje uparivanja; poruka greške ide operateru takva kakva je.
+  ipcMain.handle("app:unpairDevice", async () => {
+    try {
+      const data = await unpairDeviceService();
+      return ok(data);
+    } catch (e) {
+      return fail(e?.message || "Uparivanje nije uklonjeno.", e?.stack || String(e));
     }
   });
   ipcMain.handle("app:getPairingDataIpc", async () => {

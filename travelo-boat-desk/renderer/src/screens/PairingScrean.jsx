@@ -26,6 +26,15 @@ export default function PairingScreen() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  // Poruka nakon uklonjenog uparivanja (SystemSettingsModal učita ekran ispočetka).
+  const [uklonjeno, setUklonjeno] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("uparivanjeUklonjeno")); } catch { return null; }
+  });
+  const zatvoriPoruku = () => {
+    sessionStorage.removeItem("uparivanjeUklonjeno");
+    setUklonjeno(null);
+  };
+
   const canSubmit = tidClean.length > 0 && otpClean.length > 0 && !submitting;
 
   const onOpenSystemSettings = async () => {
@@ -97,6 +106,12 @@ export default function PairingScreen() {
           <Typography variant="body2" color="text.secondary">
             Unesite TID i OTP za uparivanje uređaja.
           </Typography>
+
+          {uklonjeno ? (
+            <Alert severity="success" onClose={zatvoriPoruku} sx={{ wordBreak: "break-word" }}>
+              Uparivanje uređaja {uklonjeno.tid} je uklonjeno. Kopija podataka: {uklonjeno.kopija}
+            </Alert>
+          ) : null}
 
           {error ? <Alert severity="error">{error}</Alert> : null}
 

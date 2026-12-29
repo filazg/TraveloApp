@@ -242,6 +242,50 @@ export default function SystemSettingsModal() {
         }
     }
 
+  // Uklanjanje uparivanja: potvrda, pa glavni proces provjeri smjene i neposlano,
+  // spremi kopiju i isprazni podatke. Nakon toga se ekran učita ispočetka i
+  // otvori uparivanje, a poruka ga čeka u sessionStorage.
+  const [uklanjanje, setUklanjanje] = useState({ otvoreno: false, radi: false, greska: "" })
+  const uklanjanjeZatvori = () => setUklanjanje({ otvoreno: false, radi: false, greska: "" })
+  const handleUnpair = async () => {
+    setUklanjanje({ otvoreno: true, radi: true, greska: "" })
+    const res = await window.api.app.unpairDevice()
+    if (!res?.ok) {
+      setUklanjanje({ otvoreno: true, radi: false, greska: res?.error?.message || "Uparivanje nije uklonjeno." })
+      return
+    }
+    sessionStorage.setItem("uparivanjeUklonjeno", JSON.stringify(res.data))
+    window.location.reload()
+  }
+
+  function unpairDialog() {
+    return (
+      <Dialog open={uklanjanje.otvoreno} onClose={uklanjanje.radi ? undefined : uklanjanjeZatvori} fullWidth maxWidth="sm">
+        <DialogTitle>Ukloniti uparivanje?</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            {uklanjanje.greska ? <Alert severity="error">{uklanjanje.greska}</Alert> : null}
+            <Typography>
+              Blagajna (TID <strong>{appData.pairingData?.tid || "—"}</strong>) vraća se na ekran uparivanja.
+              Za ponovno uparivanje treba TID i novi OTP iz portala.
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Računi, karte i smjene više se neće vidjeti na ovoj blagajni; njihova kopija ostaje spremljena na
+              računalu. Postavke printera, POS-a i čitača ostaju iste. Kad se isti uređaj ponovno upari na ovom
+              računalu, numeracija računa nastavlja se gdje je stala.
+            </Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={uklanjanjeZatvori} disabled={uklanjanje.radi} variant="outlined">Odustani</Button>
+          <Button onClick={handleUnpair} disabled={uklanjanje.radi} variant="contained" color="error">
+            {uklanjanje.radi ? "Uklanjam…" : "Ukloni uparivanje"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    )
+  }
+
   function settingsForm() {
       return (
         <>
@@ -258,7 +302,7 @@ export default function SystemSettingsModal() {
                 value={okolina}
                 onChange={(e) => odaberiOkolinu(e.target.value)}
                 disabled={okolinaZakljucana}
-                helperText={okolinaZakljucana ? "Blagajna je uparena — okolina se ne može mijenjati." : undefined}
+                helperText={okolinaZakljucana ? "Blagajna je uparena — za promjenu okoline prvo uklonite uparivanje." : undefined}
                 fullWidth
                 sx={{ mb: 2 }}
                 >
@@ -548,7 +592,7 @@ export default function SystemSettingsModal() {
 
             <Divider sx={{ mb: 2 }} />
             <Button sx={{ height: 60, mb:2 }} fullWidth variant="contained">POŠALJI NEPOSLANE DOKUMNETE</Button>
-            <Button sx={{ height: 60, mb:2 }} fullWidth variant="contained">UKLONI UPARIVANJE</Button> 
+            <Button sx={{ height: 60, mb:2 }} onClick={() => setUklanjanje({ otvoreno: true, radi: false, greska: "" })} disabled={!appData.pairingData?.token} fullWidth variant="contained">UKLONI UPARIVANJE</Button>
             <Button sx={{ height: 60 }} onClick={handleSubmit} fullWidth variant="contained">SPREMI IZMJENE</Button>   
         
         </Stack>
@@ -570,6 +614,7 @@ export default function SystemSettingsModal() {
             settingsForm():    
             codeForm()
         }
+        {unpairDialog()}
       </Dialog>
   )
 
