@@ -23,6 +23,11 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get -y -q upgrade
 apt-get -y -q install nginx git fail2ban unattended-upgrades ca-certificates curl unzip
+# Biblioteke za Chrome (puppeteer, PDF karata i racuna) — nazivi za Ubuntu 24.04.
+# Bez njih Chrome ne starta: "error while loading shared libraries: libatk-1.0.so.0".
+apt-get -y -q install libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 \
+  libasound2t64 libgtk-3-0t64 libnss3 libnspr4 libgbm1 libdrm2 libxkbcommon0 libxcomposite1 \
+  libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libdbus-1-3 fonts-liberation
 timedatectl set-timezone Europe/Zagreb
 timedatectl set-ntp true
 dpkg-reconfigure -f noninteractive unattended-upgrades
