@@ -1,7 +1,7 @@
 import { useDispatch, useSelector } from "react-redux"
 import { backofficeSliceData, getBackofficeThunk, patchBackofficeThunk } from "../../backofficeSlice"
 import { useEffect, useState } from "react"
-import { Box, Button, Divider, TextField, Typography, useMediaQuery } from "@mui/material"
+import { Alert, Box, Button, Divider, TextField, Typography, useMediaQuery } from "@mui/material"
 import { useT } from "../../../../i18n/useT"
 import { setAuthData } from "../../../auth/authSlice"
 import { provjeriIban } from "../../../../helpers/iban"
@@ -15,6 +15,11 @@ export default function CompanyPage (){
     const { t } = useT();
 
     const [form, setForm] = useState({})
+    const [greska, setGreska] = useState("")
+
+    // Na novoj bazi tvrtke još nema: tada se upisuju i OIB i oznaka. Nakon prvog
+    // spremanja su zaključani — o OIB-u ovise računi, o oznaci TID-ovi uređaja.
+    const prviUnos = !backofficeData.backofficeData.company?.id
 
     useEffect(() => {
         const c = backofficeData.backofficeData.company || {}
@@ -28,6 +33,7 @@ export default function CompanyPage (){
             town: c.town || "",
             acr: c.acr || "",
             legal_id: c.legal_id || "",
+            vat_id: c.vat_id || "",
             contact_tel: c.contact_tel || "",
             contact_email: c.contact_email || "",
             contact_person: c.contact_person || "",
@@ -47,10 +53,12 @@ export default function CompanyPage (){
 
     const handleSubmit = async (e) => {
         e.preventDefault()
+        setGreska("")
         await dispatch(setAuthData({ path: 'loading', value: true }))
         await dispatch(setAuthData({ path: 'loadingMessage', value: 'Ažuriranje podataka o tvrtki' }))
-        await dispatch(patchBackofficeThunk({ path: 'company', data: form }))
+        const res = await dispatch(patchBackofficeThunk({ path: 'company', data: form }))
         await dispatch(setAuthData({ path: 'loading', value: false }))
+        if (res?.payload?.error) setGreska(res.payload.error)
     }
 
     const syncData = async () =>{
@@ -141,22 +149,30 @@ export default function CompanyPage (){
                                 type="text"
                                 variant="outlined"
                                 fullWidth
-                                disabled
+                                disabled={!prviUnos}
+                                required={prviUnos}
                                 label={t('backoffice.company.acr')}
                                 placeholder={t('backoffice.company.acr')}
                                 value={form.acr || ""}
+                                onChange={handleChange}
                                 name="acr"
+                                slotProps={{ htmlInput: { maxLength: 3 } }}
+                                helperText={prviUnos ? "3 slova ili znamenke — početak TID-a svih uređaja; poslije se ne mijenja" : undefined}
                                 sx={{ gridColumn: "span 2" }}
                             />
                             <TextField
                                 type="text"
                                 variant="outlined"
                                 fullWidth
-                                disabled
+                                disabled={!prviUnos}
+                                required={prviUnos}
                                 label={t('backoffice.company.id')}
                                 placeholder={t('backoffice.company.id')}
-                                value={form.id || ""}
-                                name="id"
+                                value={form.legal_id || ""}
+                                onChange={handleChange}
+                                name="legal_id"
+                                slotProps={{ htmlInput: { maxLength: 11 } }}
+                                helperText={prviUnos ? "Poslije spremanja se ne mijenja" : undefined}
                                 sx={{ gridColumn: "span 2" }}
                             />
                             <TextField
@@ -165,9 +181,9 @@ export default function CompanyPage (){
                                 fullWidth
                                 label={t('backoffice.company.vatid')}
                                 placeholder={t('backoffice.company.vatid')}
-                                value={form.legal_id || ""}
+                                value={form.vat_id || ""}
                                 onChange={handleChange}
-                                name="legal_id"
+                                name="vat_id"
                                 sx={{ gridColumn: "span 2" }}
                             />
                             <TextField
@@ -316,6 +332,7 @@ export default function CompanyPage (){
                             />
                         </Box>
 
+                        {greska && <Alert severity="error" sx={{ mt: 3 }}>{greska}</Alert>}
                         <Button
                             type="submit"
                             sx={{mt:3, height: 60, width: "100%" }}

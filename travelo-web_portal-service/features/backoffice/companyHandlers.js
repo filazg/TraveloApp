@@ -18,7 +18,12 @@ const handleGetCompanyFeature = async(req,res)=>{
 
 const handleUpdateCompanyFeature = async(req,res)=>{
     try {
-        await updateCompanyController(req.body)
+        const result = await updateCompanyController(req.body)
+        // Backoffice odbija neispravan prvi unos (OIB, oznaka) — gateway dalje
+        // šalje samo `data`, pa poruka mora biti unutra.
+        if (!result || result.status >= 400) {
+            return res.send({ status: result?.status || 500, data: { error: result?.data?.message || 'Spremanje podataka o tvrtki nije uspjelo' } })
+        }
         const companyData = await getCompanyController()
         res.send({
             status:200,

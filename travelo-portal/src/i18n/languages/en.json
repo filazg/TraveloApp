@@ -7,6 +7,7 @@
             "address":"Adresa",
             "postal_code":"Poštanski broj",
             "town":"Naselje",
+            "acr":"Oznaka",
             "id":"OIB",
             "vatid":"PDV-ID",
             "contact_tel":"Telefon",
