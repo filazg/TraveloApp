@@ -15,11 +15,14 @@ export const autoPairThunk = createAsyncThunk(
         // uz koji je upisan SN), pa bi ručno uparen uređaj tiho prešao na
         // drugi naplatni uređaj, a njegove otvorene smjene ostale pod starim.
         const postojeci = await storage.getToken();
+        // Poslužitelj na koji provjera ide — ekran uparivanja ga spremi prije
+        // poziva. Vraća se u stanje jer iz njega čita traka „Testno okruženje".
+        const gateway = await storage.getGateway();
         if (postojeci) {
-            return { mode: 'existing', serial: null, token: postojeci, tid: (await storage.getTid()) || null };
+            return { mode: 'existing', serial: null, token: postojeci, tid: (await storage.getTid()) || null, gateway };
         }
         const serial = await getDeviceSerialNumber();
-        if (!serial) return { mode: 'manual', serial: null, tid: null };
+        if (!serial) return { mode: 'manual', serial: null, tid: null, gateway };
         try {
             const resp = await api.post(
                 ENDPOINTS.terminalCheckPairing,
@@ -31,13 +34,13 @@ export const autoPairThunk = createAsyncThunk(
                 await storage.setToken(body.token);
                 if (body.refresh_token) await storage.setRefreshToken(body.refresh_token);
                 await storage.setTid(body.tid);
-                return { mode: 'auto', serial, token: body.token, tid: body.tid || null };
+                return { mode: 'auto', serial, token: body.token, tid: body.tid || null, gateway };
             }
-            return { mode: 'manual', serial, tid: body.tid || null };
+            return { mode: 'manual', serial, tid: body.tid || null, gateway };
         } catch (err) {
             // Offline ili greška poslužitelja — ne blokiramo, idemo na ručno.
             console.log('autoPair:', err?.message || err);
-            return rejectWithValue({ serial });
+            return rejectWithValue({ serial, gateway });
         }
     }
 );
@@ -165,6 +168,7 @@ const authSlice = createSlice({
                 s.autoPairing = false;
                 s.autoPairChecked = true;
                 s.serial = a.payload.serial;
+                s.gateway = a.payload.gateway;
                 if (a.payload.mode === 'auto' || a.payload.mode === 'existing') {
                     s.token = a.payload.token;
                     s.tid = a.payload.tid;
@@ -176,6 +180,7 @@ const authSlice = createSlice({
                 s.autoPairing = false;
                 s.autoPairChecked = true;
                 s.serial = a.payload?.serial || null;
+                if (a.payload?.gateway) s.gateway = a.payload.gateway;
             })
             .addCase(pairTerminalThunk.pending, (s) => { s.pairing = true; s.error = null; })
             .addCase(pairTerminalThunk.fulfilled, (s, a) => {
