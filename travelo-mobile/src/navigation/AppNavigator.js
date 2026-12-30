@@ -13,6 +13,7 @@ import { pokreniLanSync, zaustaviLanSync } from '../services/lanSync';
 import { autoCloseStaleShiftThunk, loadCurrentOpenThunk, loadRecentShiftsThunk, shiftsData, syncPendingShiftsThunk } from '../store/slices/shiftsSlice';
 import { syncPendingSalesThunk } from '../store/slices/salesSlice';
 import { posaljiKopije } from '../services/ticketCopies';
+import { useDohvatDokNema } from '../services/dohvatDokNema';
 import { printShiftReport } from '../device/printSale';
 import { posaljiPokusajeStorna } from '../services/stornoRok';
 import { pruneValidationLog } from '../db/repo';
@@ -102,11 +103,18 @@ export default function AppNavigator() {
 
     // Network-backed refresh of master data when a token is available but
     // either we have nothing or the last sync looks stale.
-    useEffect(() => {
-        if (!sync.hydrated) return;
-        if (auth.token && !sync.basicData && !sync.loading) dispatch(syncBasicDataThunk());
-        if (auth.token && !sync.salesRoutes.length && !sync.transportLoading) dispatch(syncTransportDataThunk());
-    }, [auth.token, sync.hydrated, sync.basicData, sync.loading, sync.salesRoutes.length, sync.transportLoading, dispatch]);
+    useDohvatDokNema({
+        treba: !!(sync.hydrated && auth.token && !sync.basicData),
+        uTijeku: sync.loading,
+        kljuc: auth.token,
+        dohvati: () => dispatch(syncBasicDataThunk()),
+    });
+    useDohvatDokNema({
+        treba: !!(sync.hydrated && auth.token && !sync.salesRoutes.length),
+        uTijeku: sync.transportLoading,
+        kljuc: auth.token,
+        dohvati: () => dispatch(syncTransportDataThunk()),
+    });
 
     // Poslužitelj javlja kad se nešto promijeni — storno karte, otkaz ili pomak
     // polaska — pa uređaj povuče podatke odmah, umjesto da ih čeka do sljedećeg
