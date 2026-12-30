@@ -169,14 +169,14 @@ nginx -t && systemctl reload nginx
 ```bash
 adduser --disabled-password --shell /usr/sbin/nologin seoptunel
 # ~seoptunel/.ssh/authorized_keys — ključ s uredskog računala:
-# restrict,port-forwarding,permitlisten="127.0.0.1:9444",permitlisten="127.0.0.1:8443",permitopen="127.0.0.1:1" ssh-ed25519 AAAA…
+# restrict,port-forwarding,permitlisten="127.0.0.1:7444",permitopen="127.0.0.1:1" ssh-ed25519 AAAA…
 echo "127.0.0.1 seop.akd.hr demo-seop.akd.hr" >> /etc/hosts
 printf 'ClientAliveInterval 30\nClientAliveCountMax 3\n' >> /etc/ssh/sshd_config && systemctl restart ssh
 ```
 
-Na **uredskom računalu** zadatak tunela mora otvoriti vezu prema **oba** VM-a
-(dva `ssh -R` u petlji — vidi `deploy/seop-tunnel/`). Inače akd na drugom VM-u
-nema SEOP.
+Na **uredskom računalu** tunel prema **oba** VM-a postavlja
+`deploy/seop-tunnel/tunel-prod.ps1` (ispiše i gotove retke za `authorized_keys`);
+koraci su u `deploy/seop-tunnel/README.md`, dio Produkcija.
 
 ### 3.6 SPA build i pokretanje
 

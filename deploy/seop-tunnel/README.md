@@ -68,3 +68,36 @@ curl -s -X POST localhost:7070/seop/test-veze -d '{}' -H 'Content-Type: applicat
 | u logu `Permission denied (publickey)` bez `bad permissions` | na VM-u nije ovaj kljuc |
 | mapa "ne postoji", zadatak se ne vidi | PowerShell nije pokrenut kao administrator |
 | tunel radi, SEOP i dalje mock | okolina u `integrations_configs.test_do.json` (`akd.seop.environment`) |
+
+## Produkcija (krilo-app-1 i krilo-app-2)
+
+Radi `tunel-prod.ps1`: dva zadatka (po jedan za svaki VM), oba kroz jump host.
+Moze stajati na istom racunalu kao testni tunel - ima svoju mapu
+(`C:\ProgramData\Travelo\seop-tunnel-prod\`), svoj kljuc i svoje zadatke.
+Prosljeduje se `seop.akd.hr:7444` (produkcijski SOAP) na `127.0.0.1:7444` VM-a.
+
+1. **Uredsko racunalo**, PowerShell kao administrator, u mapi sa skriptom:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tunel-prod.ps1 -Postavi -Jump <javna adresa core-jump> -App1 <privatna adresa krilo-app-1> -App2 <privatna adresa krilo-app-2>
+   ```
+
+   Na kraju ispise dva retka za `authorized_keys` (javni kljuc, nije tajna).
+2. **core-jump**: redak 1) dodati u `/home/seoptunel/.ssh/authorized_keys`.
+3. **Oba app VM-a**, kao root: redak 2) dodati u `/home/seoptunel/.ssh/authorized_keys`;
+   `grep akd /etc/hosts` mora pokazati `127.0.0.1 seop.akd.hr` (upisuje ga `app-vm.sh`).
+4. Provjera na oba app VM-a:
+
+   ```bash
+   ss -ltn | grep 7444        # 127.0.0.1:7444
+   echo | openssl s_client -connect seop.akd.hr:7444 2>/dev/null | grep subject   # CN=*.akd.hr
+   ```
+
+Dnevnici na uredskom racunalu: `krilo-app-1.log`, `krilo-app-2.log` (spajanje na VM) i
+`krilo-app-*-jump.log` (spajanje na jump host).
+
+Kad AKD da produkcijsku REST adresu: ponoviti postavu uz
+`-Proslijedi "7444:seop.akd.hr:7444,8443:<REST posluzitelj>:443"`, novi redak 2) upisati
+umjesto starog, ime dodati u `/etc/hosts` na oba VM-a, a u `rest_url_prod` upisati port 8443.
+
+Racunalo mora stalno raditi: iskljuciti spavanje i na laptopu radnju pri zatvaranju poklopca.
