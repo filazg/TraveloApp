@@ -156,6 +156,7 @@ async function provjeriPPP({
 // Kodovi dolaze iz `SeopGreska.Kod`; popis raste kako ih susrećemo. Nepoznat kod
 // ostaje tehnička greška — bolje nego tumačiti ga napamet.
 const POSLOVNE_GRESKE = {
+    50403: 'Ne postoji aktivna otočna iskaznica s tim brojem.',
     50405: 'Iskaznica nije pronađena ili nije aktivna.',
 };
 
