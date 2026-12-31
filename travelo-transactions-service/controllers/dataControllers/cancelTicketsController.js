@@ -8,6 +8,7 @@ const { dodajStavku } = require("./paymentOrderControllers");
 const { podigniSignal } = require("./syncSignalsController");
 const { provjeriIban } = require("../../helpers/iban");
 const { zabiljeziStorna } = require("../../helpers/stornoEvidencija");
+const { dojaviOtkaz } = require("../../helpers/seopDispatch");
 
 // Opis povrata završi u platnom nalogu i vidi ga primatelj na izvatku, pa je
 // ispravan padež mjesto gdje se ne štedi.
@@ -367,6 +368,8 @@ const cancelTicketsController = async (req, res) => {
             { is_canceled: true, status: "canceled", deactivate: true, deactivate_data: invoiceDate },
             { where: { id: ticketIds } }
         );
+        // SEOP: u pozadini, storno ne čeka i ne pada zbog dojave.
+        dojaviOtkaz(TicketsModel, tickets.map((t) => t.ticket_uuid)).catch(() => {});
 
         await zabiljeziStorna(karteZaPovrat.map((t) => t.get({ plain: true })), {
             source: source || null,

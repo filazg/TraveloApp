@@ -140,10 +140,13 @@ async function dispatchStorno(TicketsModel, t) {
     if (!g.smije) { zapisi("storno preskočen:", t.ticket_code, "-", g.razlog); return; }
     try {
         // Storno = DojaviCvikanje bez vremTros.
-        const odgovor = await pozovi("/seop/dojavi-cvikanje", { ipk: t.seop_ipk });
+        const odgovor = await pozovi("/seop/dojavi-cvikanje", { ipk: t.seop_ipk, kontekst: kontekstKarte(t) });
         if (odgovor?.preskoceno) { zapisi("storno isključen prekidačem:", t.ticket_code); return; }
-        if (odgovor?.ok) zapisi("storno OK:", t.ticket_code, "tr.", odgovor.transakcija);
-        else zapisi("storno odbijen:", t.ticket_code, "-", odgovor?.poruka || odgovor?.seop_kod);
+        if (odgovor?.ok) {
+            zapisi("storno OK:", t.ticket_code, "tr.", odgovor.transakcija);
+            return true;
+        }
+        zapisi("storno odbijen:", t.ticket_code, "-", odgovor?.poruka || odgovor?.seop_kod);
     } catch (e) {
         zapisi("storno greška:", t.ticket_code, "-", e?.message || e);
     }
@@ -160,6 +163,7 @@ async function dispatchPonistenje(TicketsModel, t) {
             // Pravo vraćeno — karta opet samo „prodano".
             await TicketsModel.update({ seop_cvikanje_transakcija: null }, { where: { ticket_uuid: t.ticket_uuid } });
             zapisi("poništenje OK:", t.ticket_code, "tr.", odgovor.transakcija);
+            return true;
         } else {
             zapisi("poništenje odbijeno:", t.ticket_code, "-", odgovor?.poruka || odgovor?.seop_kod);
         }
@@ -168,4 +172,42 @@ async function dispatchPonistenje(TicketsModel, t) {
     }
 }
 
-module.exports = { dispatchProdaja, dispatchCvikanje, dispatchStorno, dispatchPonistenje };
+// --- otkaz karte (storno ili zamjena) ------------------------------------
+// Karta koja kod nas više ne vrijedi. Neukrcanoj se dojavljuje storno prodaje,
+// a ukrcanoj (i onoj koju je blagajna auto-validirala pri prodaji) poništenje
+// ukrcaja — storno prodaje SEOP za nju ne prima.
+//
+// Karta se uvijek čita svježa iz baze. Zove se nakon storna, ali i na kraju
+// dojave prodaje i ukrcaja: storno zna stići dok ta dojava još traje, kad
+// IPK-a još nema, pa bi inače karta u SEOP-u ostala prodana.
+const ZATVORENA = ["canceled", "transferred"];
+const otkazUTijeku = new Set();
+const otkazPonovi = new Set();
+const otkazDojavljen = new Set();
+
+async function dojaviOtkaz(TicketsModel, ticketUuids = []) {
+    for (const uuid of new Set(ticketUuids.filter(Boolean))) {
+        if (otkazDojavljen.has(uuid)) continue;
+        // Poziv koji stigne dok otkaz iste karte traje ne šalje se paralelno,
+        // nego se otkaz po završetku ponovi ako nije prošao — u međuvremenu je
+        // mogao biti dojavljen ukrcaj, pa treba poništenje umjesto storna.
+        if (otkazUTijeku.has(uuid)) { otkazPonovi.add(uuid); continue; }
+        otkazUTijeku.add(uuid);
+        try {
+            const t = await TicketsModel.findOne({ where: { ticket_uuid: uuid }, raw: true });
+            // Bez IPK-a prodaja nije dojavljena, pa nema ni što otkazati.
+            if (!t?.seop_ipk || !ZATVORENA.includes(String(t.status || "").toLowerCase())) continue;
+            const proslo = t.seop_cvikanje_transakcija
+                ? await dispatchPonistenje(TicketsModel, t)
+                : await dispatchStorno(TicketsModel, t);
+            if (proslo) otkazDojavljen.add(uuid);
+        } catch (e) {
+            zapisi("otkaz greška:", uuid, "-", e?.message || e);
+        } finally {
+            otkazUTijeku.delete(uuid);
+        }
+        if (otkazPonovi.delete(uuid)) await dojaviOtkaz(TicketsModel, [uuid]);
+    }
+}
+
+module.exports = { dispatchProdaja, dispatchCvikanje, dispatchStorno, dispatchPonistenje, dojaviOtkaz };

@@ -1,6 +1,7 @@
 const { Op } = require("sequelize");
 const { getSequelize } = require("../../config/database");
 const { releaseBookings } = require("../../helpers/bookingClient");
+const { dojaviOtkaz } = require("../../helpers/seopDispatch");
 const sequelize = getSequelize();
 
 // Statusi karte u kojima je promjena polaska dopuštena.
@@ -74,6 +75,7 @@ const prebaciKarte = async (TicketsModel, pairs, percentage, opcije = {}) => {
     // Mjesta koja treba osloboditi na starom polasku. Skupljaju se prije
     // izmjene, jer se poslije s karte više ne čita polazak s kojeg je otišla.
     const zaOslobodit = [];
+    const zatvorene = [];
     await sequelize.transaction(async (t) => {
         for (const par of pairs) {
             const stara = poUuidu.get(par.from_ticket_uuid);
@@ -98,6 +100,7 @@ const prebaciKarte = async (TicketsModel, pairs, percentage, opcije = {}) => {
                 { where: { ticket_uuid: par.to_ticket_uuid }, transaction: t }
             );
             prebaceno++;
+            zatvorene.push(par.from_ticket_uuid);
         }
     });
 
@@ -105,6 +108,9 @@ const prebaciKarte = async (TicketsModel, pairs, percentage, opcije = {}) => {
     // broji putnika na polasku s kojeg je otišao, a kapacitet ostaje zauzet.
     // Novi polazak je mjesto već rezervirao kroz prodaju.
     if (zaOslobodit.length) await releaseBookings(zaOslobodit);
+
+    // SEOP: nova karta se dojavljuje kao nova prodaja, pa se stara otkazuje.
+    dojaviOtkaz(TicketsModel, zatvorene).catch(() => {});
 
     return { ok: true, prebaceno, oslobodeno: zaOslobodit.length };
 };

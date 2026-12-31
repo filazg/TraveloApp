@@ -4,7 +4,7 @@ const { poljaUredaja } = require("../../helpers/naplatniUredaj");
 const { procitajSuffix, suffixIzQr } = require("../../helpers/ticketCopyMark");
 const { VRSTE } = require("../../helpers/ticketControlTypes");
 const { reportValidation, releaseBookings } = require("../../helpers/bookingClient");
-const { dispatchCvikanje } = require("../../helpers/seopDispatch");
+const { dispatchCvikanje, dojaviOtkaz } = require("../../helpers/seopDispatch");
 
 // Sto je skener procitao. QR nosi uuid i jos sest polja, a sufiks je osmo; s
 // papira se zna prepisati i sam broj karte, gdje sufiks stoji iza razmaka.
@@ -249,7 +249,10 @@ const validateTicketController = async (req, res) => {
             dispatchCvikanje(TicketsModel, ticket, {
                 vremTros: now,
                 voyageID: other_voyage ? route_uuid : (ticket.departure_uuid || ticket.route_uuid),
-            }).catch((e) => console.log("[seop] cvikanje hook nije pokrenut:", e?.message || e));
+            })
+                // Storno je mogao stići dok je dojava trajala.
+                .then(() => dojaviOtkaz(TicketsModel, [ticket.ticket_uuid]))
+                .catch((e) => console.log("[seop] cvikanje hook nije pokrenut:", e?.message || e));
         }
 
         return res.status(200).json({

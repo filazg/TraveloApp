@@ -12,7 +12,7 @@ const { zabiljeziF2Gresku } = require("../../helpers/f2Greske");
 
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
 const { poljaPovlastice } = require("../../helpers/povlastica");
-const { dispatchProdaja } = require("../../helpers/seopDispatch");
+const { dispatchProdaja, dojaviOtkaz } = require("../../helpers/seopDispatch");
 const { suffixOriginala, qrSaSuffixom } = require("../../helpers/ticketCopyMark");
 const { upsertKupcaUAdresar } = require("../../helpers/addressbookWriteThrough");
 const { randomInvoiceCodeF2 } = require("./partnerInvoiceGeneratorController");
@@ -456,7 +456,10 @@ const finalizeWebSaleController = async (req, res) => {
             const datIzd = invoiceDate || new Date().toISOString();
             for (const t of ticketsToAdd) {
                 if (t.seop_dojava === true) {
-                    dispatchProdaja(TicketsModel, t, { datIzd, oznPristupTocke: "" }).catch(() => {});
+                    dispatchProdaja(TicketsModel, t, { datIzd, oznPristupTocke: "" })
+                        // Storno je mogao stići dok je dojava trajala.
+                        .then(() => dojaviOtkaz(TicketsModel, [t.ticket_uuid]))
+                        .catch(() => {});
                 }
             }
         } catch (e) {

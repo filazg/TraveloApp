@@ -8,7 +8,7 @@ const { podigniSignal } = require("./syncSignalsController");
 
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
 const { poljaPovlastice } = require("../../helpers/povlastica");
-const { dispatchProdaja, dispatchCvikanje } = require("../../helpers/seopDispatch");
+const { dispatchProdaja, dispatchCvikanje, dojaviOtkaz } = require("../../helpers/seopDispatch");
 const { zabiljeziGreskuKartice } = require("../../helpers/seopGreske");
 const { zabiljeziF2Gresku } = require("../../helpers/f2Greske");
 const { suffixOriginala, qrSaSuffixom } = require("../../helpers/ticketCopyMark");
@@ -534,6 +534,8 @@ const finalizeTerminalSaleController = async (req, res) => {
                                 });
                             }
                         })
+                        // Storno je mogao stići dok je dojava trajala.
+                        .then(() => dojaviOtkaz(TicketsModel, [t.ticket_uuid]))
                         .catch(() => {});
                 }
             }

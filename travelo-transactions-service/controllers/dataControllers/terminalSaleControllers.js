@@ -5,7 +5,7 @@ const { sendInvoiceToYescor } = require("../integrations/sendInvoiceToYescor");
 const { poljaNaplate } = require("../../helpers/naplata");
 const { reserveBookings, releaseBookings } = require("../../helpers/bookingClient");
 const { poljaPovlastice } = require("../../helpers/povlastica");
-const { dispatchProdaja, dispatchCvikanje } = require("../../helpers/seopDispatch");
+const { dispatchProdaja, dispatchCvikanje, dojaviOtkaz } = require("../../helpers/seopDispatch");
 const { zabiljeziGreskuKartice } = require("../../helpers/seopGreske");
 const { zabiljeziF2Gresku } = require("../../helpers/f2Greske");
 const { upsertKupcaUAdresar } = require("../../helpers/addressbookWriteThrough");
@@ -243,6 +243,8 @@ const addTerminalSaleController = async(req,res)=>{
                                     });
                                 }
                             })
+                            // Storno je mogao stići dok je dojava trajala.
+                            .then(() => dojaviOtkaz(TicketsModel, [t.ticket_uuid]))
                             .catch(() => {});
                     }
                 }
@@ -263,6 +265,8 @@ const addTerminalSaleController = async(req,res)=>{
                         { is_canceled: true, status: "canceled", deactivate: true, deactivate_data: stornoAt },
                         { where: { id: redovi.map((r) => r.id) } }
                     );
+                    // SEOP: u pozadini, storno ne čeka i ne pada zbog dojave.
+                    dojaviOtkaz(TicketsModel, redovi.map((r) => r.ticket_uuid)).catch(() => {});
                     const karte = [];
                     const vidjene = new Set();
                     for (const r of redovi) {
