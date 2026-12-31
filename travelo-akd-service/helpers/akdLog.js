@@ -1,6 +1,12 @@
 const axios = require('axios');
 const { getCoreServiceConfigData } = require('../controllers/configSyncController');
 
+// Lozinka brodara putuje u tijelu svake SOAP dojave, a zapis čita svatko tko
+// smije otvoriti AKD log — zato se prije spremanja zamijeni zvjezdicama.
+const sakrijLozinku = (v) => (typeof v === 'string'
+    ? v.replace(/(<(?:[\w-]+:)?lozinka\b[^>]*>)[\s\S]*?(<\/(?:[\w-]+:)?lozinka\s*>)/gi, '$1***$2')
+    : v);
+
 // Zapis poziva prema AKD-u.
 //
 // Ovaj servis nema svoju bazu niti je treba — posrednik je prema AKD-u, a ne
@@ -14,7 +20,12 @@ const zapisiPoziv = (zapis) => {
     try {
         const boatUrl = getCoreServiceConfigData()?.services?.boat?.url;
         if (!boatUrl) return;
-        axios.post(`${boatUrl}/akd_logs`, zapis, { timeout: 5000, validateStatus: () => true })
+        const siguran = {
+            ...zapis,
+            zahtjev: sakrijLozinku(zapis?.zahtjev),
+            odgovor: sakrijLozinku(zapis?.odgovor),
+        };
+        axios.post(`${boatUrl}/akd_logs`, siguran, { timeout: 5000, validateStatus: () => true })
             .catch((e) => console.log('[akd-log] zapis nije uspio:', e?.message || e));
     } catch (e) {
         console.log('[akd-log] zapis nije uspio:', e?.message || e);
