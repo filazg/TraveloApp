@@ -1,5 +1,6 @@
 const { getSequelize } = require("../../config/database");
 const { pomakni } = require("../../helpers/voyageTime");
+const { dopuniRute } = require("../../helpers/dopuniRute");
 
 const getRoutesDataController = async (req, res) => {
     const sequelize = getSequelize();
@@ -48,7 +49,8 @@ const cancelRoutesBatchController = async (req, res) => {
                 : { sale_status: null, is_active: true },
             { where: { uuid: uuids } }
         );
-        res.send({ status: 200, data: { affected, canceled: otkazan } });
+        const added = otkazan ? 0 : await dopuniRute(RoutesModel, uuids);
+        res.send({ status: 200, data: { affected: affected + added, added, canceled: otkazan } });
     } catch (error) {
         console.log("cancelRoutesBatchController error:", error?.message || error);
         res.send({ status: 500, data: { error: error.message } });
@@ -78,7 +80,8 @@ const rescheduleRoutesBatchController = async (req, res) => {
                 actual_arrival: pomakni(r.arrival, delta),
             });
         }
-        res.send({ status: 200, data: { affected: rute.length, delta_minutes: delta } });
+        const added = await dopuniRute(RoutesModel, uuids);
+        res.send({ status: 200, data: { affected: rute.length + added, added, delta_minutes: delta } });
     } catch (error) {
         console.log("rescheduleRoutesBatchController error:", error?.message || error);
         res.send({ status: 500, data: { error: error.message } });

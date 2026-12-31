@@ -86,6 +86,20 @@ const SAILING_STATUS = {
     CANCELED: { label: "OTKAZANO", color: "error" },
 };
 
+// Prodaja koja promjenu nije preuzela — polazak je u plovidbenom redu
+// promijenjen, ali ga ta prodaja i dalje nudi (ili ne nudi) po starom.
+const neazuriranaProdaja = (odgovor) => {
+    const t = odgovor?.routes_targets;
+    if (!t) return "";
+    const popis = [
+        t.sales?.ok === false && "blagajne i partneri",
+        t.web_sales?.ok === false && "web prodaja",
+    ].filter(Boolean);
+    return popis.length
+        ? "\n\nPAŽNJA — promjena nije stigla u: " + popis.join(", ") + ". Javi administratoru da se ta prodaja osvježi."
+        : "";
+};
+
 export default function DispatcherPage() {
     const dispatch = useDispatch();
     const d = useSelector(dispatcherSliceData);
@@ -310,10 +324,11 @@ export default function DispatcherPage() {
     const handleConfirmCancel = async () => {
         if (!activeSailing) return;
         pokazi("Otkazivanje polaska i slanje obavijesti");
+        let otkaz;
         try {
         // Use all route uuids (including compound routes) so tickets for any origin/destination combo get canceled.
         const route_uuids = activeSailing.all_route_uuids || activeSailing.adjacent.map((l) => l.uuid);
-        const otkaz = await dispatch(cancelSailingThunk({
+        otkaz = await dispatch(cancelSailingThunk({
             route_uuids,
             subject: cancelSubject,
             body: cancelBody,
@@ -336,6 +351,8 @@ export default function DispatcherPage() {
         await dispatch(fetchDispSailingsThunk(d.filter.travel_date));
         setCancelOpen(false);
         } finally { sakrij(); }
+        const upozorenje = neazuriranaProdaja(otkaz?.payload);
+        if (upozorenje) window.alert("Polazak je otkazan." + upozorenje);
     };
 
     // Vracanje pogresno otkazanog polaska. Karte ostaju otkazane, pa se javlja
@@ -348,10 +365,15 @@ export default function DispatcherPage() {
             return odgovor;
         });
         const ostalo = r?.payload?.tickets_still_canceled;
-        if (ostalo) {
+        const upozorenje = neazuriranaProdaja(r?.payload);
+        if (ostalo || upozorenje) {
             window.alert(
-                "Polazak je vraćen u prodaju. " + ostalo + " karata ostaje otkazano — "
-                + "putnici su već obaviješteni o otkazu, pa se te karte po potrebi prodaju ponovno."
+                "Polazak je vraćen u prodaju."
+                + (ostalo
+                    ? " " + ostalo + " karata ostaje otkazano — "
+                        + "putnici su već obaviješteni o otkazu, pa se te karte po potrebi prodaju ponovno."
+                    : "")
+                + upozorenje
             );
         }
     };
@@ -410,6 +432,7 @@ export default function DispatcherPage() {
             window.alert(
                 "Polazak: " + p.new_departure + ". Pomaknuto karata: " + (p.tickets_moved || 0)
                 + ", obaviješteno putnika: " + (p.emails_sent || 0) + "/" + (p.emails_total || 0) + "."
+                + neazuriranaProdaja(p)
             );
         }
     };

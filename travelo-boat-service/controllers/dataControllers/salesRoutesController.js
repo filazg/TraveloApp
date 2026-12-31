@@ -108,6 +108,38 @@ const getAllSalesRoutesController = async(req,res)=>{
     }
 }
 
+// POST /sales_routes/by_uuids — body: { route_uuids: [] }
+//
+// Pojedine rute u istom obliku i po istom pravilu kao cijeli plovidbeni red
+// gore: samo vazece rute aktivnih redova. Sales i web-sales njime dopunjuju
+// svoju kopiju kad im rute polaska nedostaju (polazak otkazan prije zadnjeg
+// povlacenja u kopiju uopce nije usao).
+const getSalesRoutesByUuidsController = async (req, res) => {
+    const { TimetablesModel, RoutesModel } = req.app.locals.models;
+    try {
+        const uuids = Array.isArray(req.body?.route_uuids) ? req.body.route_uuids : [];
+        if (!uuids.length) {
+            return res.send({ status: 400, data: { message: "route_uuids required" } });
+        }
+        const rute = await RoutesModel.findAll({
+            where: { uuid: uuids, is_active: true },
+            attributes: { exclude: ["createdAt", "updatedAt"] },
+            order: [["id", "ASC"]],
+            raw: true,
+        });
+        const redovi = await TimetablesModel.findAll({
+            where: { uuid: [...new Set(rute.map((r) => r.timetable_uuid))], is_active: true },
+            attributes: ["uuid"],
+            raw: true,
+        });
+        const aktivni = new Set(redovi.map((t) => t.uuid));
+        res.send({ status: 200, data: { routes: rute.filter((r) => aktivni.has(r.timetable_uuid)) } });
+    } catch (error) {
+        console.log("getSalesRoutesByUuidsController error:", error?.message || error);
+        res.send({ status: 500, data: { error: error.message } });
+    }
+};
+
 // PATCH /sales_routes/cancel_batch — body: { route_uuids: [], canceled: true|false }
 //
 // Otkaz polaska mora biti upisan OVDJE, u matičnim podacima. Prodajni servisi
@@ -226,6 +258,7 @@ const rescheduleSalesRoutesBatchController = async (req, res) => {
 module.exports = {
     getSalesRoutesController,
     getAllSalesRoutesController,
+    getSalesRoutesByUuidsController,
     cancelSalesRoutesBatchController,
     rescheduleSalesRoutesBatchController
 }

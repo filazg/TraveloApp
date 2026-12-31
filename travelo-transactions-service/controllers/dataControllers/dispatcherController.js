@@ -26,7 +26,7 @@ async function propagirajOtkazRuta(route_uuids, otkazan) {
             });
             const affected = resp.data?.data?.affected;
             if (resp.status !== 200 || affected === undefined) {
-                return { ok: false, error: resp.data?.data?.message || `HTTP ${resp.status}` };
+                return { ok: false, error: resp.data?.data?.message || resp.data?.data?.error || `HTTP ${resp.status}` };
             }
             return { ok: true, affected };
         } catch (error) {

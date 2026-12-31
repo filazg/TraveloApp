@@ -6,7 +6,7 @@ const { getLinesDataController, addLineDataController, updateLineDataController 
 const { getRegionsDataController, addRegionDataController, updateRegionDataController } = require('../controllers/dataControllers/regionsControllers');
 const { getTicketsTypesDataController, addTicketTypeDataController, updateTicketTypeDataController } = require('../controllers/dataControllers/ticketTypesControllers');
 const { getTimetableDataController, getTimetableDetailsController, addTimetableDataController } = require('../controllers/dataControllers/timetablesControllers');
-const { getSalesRoutesController, getAllSalesRoutesController, cancelSalesRoutesBatchController, rescheduleSalesRoutesBatchController } = require('../controllers/dataControllers/salesRoutesController');
+const { getSalesRoutesController, getAllSalesRoutesController, getSalesRoutesByUuidsController, cancelSalesRoutesBatchController, rescheduleSalesRoutesBatchController } = require('../controllers/dataControllers/salesRoutesController');
 const { getDeparturesController, getDepartureByUuidController, getRoutesByDepartureController, getRouteByUuidController } = require('../controllers/dataControllers/departuresControllers');
 const { lookupRoutesController, getSailingsController, getSailingDetailsController, startSailingController, updateLegStatusController, cancelHarborArrivalController, changeBoatController } = require('../controllers/dataControllers/sailingControllers');
 const { listTicketTemplatesController, getTicketTemplateController, upsertTicketTemplateController } = require('../controllers/dataControllers/ticketTemplatesControllers');
@@ -132,6 +132,10 @@ router
     .route('/sales_routes')
     .get(getAllSalesRoutesController)
     .post(getSalesRoutesController)
+
+router
+    .route('/sales_routes/by_uuids')
+    .post(getSalesRoutesByUuidsController)
 
 router
     .route('/sales_routes/cancel_batch')
