@@ -136,19 +136,28 @@ const resolveAccount = (mappingKey, mappings, accounts) => {
     return { code: acc.code, name: acc.name, direction: m.direction || "credit" };
 };
 
+// Dan i mjesec knjizenja su po lokalnom vremenu, kao na samom racunu. Po UTC-u
+// bi racun izdan prvi sat iza ponoci (ljeti dva) usao u temeljnicu prethodnog
+// dana, a 1. sijecnja i u krivu poslovnu godinu.
 const toDateKey = (d) => {
     const dt = d instanceof Date ? d : new Date(d);
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(dt.getUTCDate()).padStart(2, "0");
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const day = String(dt.getDate()).padStart(2, "0");
     return `${y}-${m}-${day}`;
 };
 
 const toMonthKey = (d) => {
     const dt = d instanceof Date ? d : new Date(d);
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
     return `${y}-${m}`;
+};
+
+// "YYYY-MM-DD" → lokalna ponoc tog dana (new Date() bi ga procitao kao UTC).
+const lokalniDan = (v) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ""));
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
 };
 
 const parseDate = (v) => {
@@ -559,7 +568,7 @@ const izracunajIzvjestaj = async (models, from, to) => {
     const { InvoiceModel, InvoiceItemsModel } = models;
     const sequelize = InvoiceModel.sequelize;
     {
-        to.setUTCHours(23, 59, 59, 999);
+        to.setHours(23, 59, 59, 999);
 
         const refs = await fetchReferences();
 
@@ -887,8 +896,8 @@ const izracunajIzvjestaj = async (models, from, to) => {
 
 const dailyRealizationReportController = async (req, res) => {
     try {
-        const from = req.query.from ? new Date(req.query.from) : null;
-        const to = req.query.to ? new Date(req.query.to) : null;
+        const from = req.query.from ? lokalniDan(req.query.from) : null;
+        const to = req.query.to ? lokalniDan(req.query.to) : null;
         if (!from || !to || isNaN(from) || isNaN(to)) {
             return res
                 .status(400)
@@ -922,7 +931,7 @@ const sendDailyRealizationToErpController = async (req, res) => {
     try {
         // Izvještaj se računa iznova, za taj jedan dan: šalje se ono što je u
         // bazi u trenutku slanja, a ne ono što je netko zatekao na ekranu.
-        const izvjestaj = await izracunajIzvjestaj(req.app.locals.models, new Date(date), new Date(date));
+        const izvjestaj = await izracunajIzvjestaj(req.app.locals.models, lokalniDan(date), lokalniDan(date));
         const dan = (izvjestaj.days || []).find((d) => d.date === date);
         const cc = (dan?.costCenters || []).find((c) => String(c.cost_center ?? "") === costCenter);
 
