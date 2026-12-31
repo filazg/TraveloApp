@@ -30,4 +30,14 @@ const pomakni = (tekst, deltaMinuta) => {
     return izMinuta(m + deltaMinuta);
 };
 
-module.exports = { uMinute, izMinuta, pomakni };
+// Dan ("DD/MM/YYYY") i sat ("HH:mm") kad pomaknuta ruta stvarno kreće; null kad
+// polazak nije pomaknut.
+const stvarniPolazak = (ruta) => {
+    const planirano = uMinute(ruta?.departure);
+    const stvarno = uMinute(ruta?.actual_departure);
+    if (planirano === null || stvarno === null || planirano === stvarno) return null;
+    const [dan, vrijeme] = izMinuta(stvarno).split(" ");
+    return { dan: dan.slice(0, -1).replace(/\./g, "/"), vrijeme };
+};
+
+module.exports = { uMinute, izMinuta, pomakni, stvarniPolazak };

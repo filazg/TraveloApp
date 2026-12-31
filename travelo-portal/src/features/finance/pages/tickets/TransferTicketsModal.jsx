@@ -53,6 +53,9 @@ const samoVrijeme = (v) => {
 };
 const jePomaknut = (r) => !!(r?.departure && r?.actual_departure && r.departure !== r.actual_departure);
 const vrijemePolaska = (r) => (jePomaknut(r) ? samoVrijeme(r.actual_departure) : (r?.departure_time || ""));
+// Kad je polazak pomaknut na drugi dan, uz sat iz plovidbenog reda ide i datum.
+const redPlovidbe = (r) => (String(r.departure).split(" ")[0] === String(r.actual_departure).split(" ")[0]
+    ? samoVrijeme(r.departure) : r.departure);
 
 export default function TransferTicketsModal({ open, tickets, onClose, onTransferred }) {
     const dispatch = useDispatch();
@@ -414,7 +417,7 @@ export default function TransferTicketsModal({ open, tickets, onClose, onTransfe
                                 {polasci.map((r) => (
                                     <MenuItem key={`${r.timetable_uuid}-${r.sequence}`} value={`${r.timetable_uuid}-${r.sequence}`}>
                                         {vrijemePolaska(r)} · smjer {r.direction}
-                                        {jePomaknut(r) ? ` (pomaknut, po redu ${r.departure_time})` : ""}
+                                        {jePomaknut(r) ? ` (pomaknut, po redu ${redPlovidbe(r)})` : ""}
                                     </MenuItem>
                                 ))}
                             </TextField>

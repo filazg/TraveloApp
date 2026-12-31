@@ -51,6 +51,9 @@ const samoVrijeme = (v) => {
 }
 const jePomaknut = (r) => !!(r?.departure && r?.actual_departure && r.departure !== r.actual_departure)
 const vrijemePolaska = (r) => (jePomaknut(r) ? samoVrijeme(r.actual_departure) : (r?.departure_time || ''))
+// Kad je polazak pomaknut na drugi dan, uz sat iz voznog reda ide i datum.
+const redPlovidbe = (r) => (String(r.departure).split(' ')[0] === String(r.actual_departure).split(' ')[0]
+  ? samoVrijeme(r.departure) : r.departure)
 
 
 export default function SearchPage() {
@@ -170,7 +173,7 @@ export default function SearchPage() {
                       <strong>{vrijemePolaska(r)}</strong>
                       {jePomaknut(r) && (
                         <Chip size="small" color="warning" sx={{ ml: 1, height: 18, fontSize: 10, fontWeight: 700 }}
-                              label={'pomaknut, po redu ' + r.departure_time} />
+                              label={'pomaknut, po redu ' + redPlovidbe(r)} />
                       )}
                     </TableCell>
                     <TableCell>{r.actual_arrival?.split(' ')[1] || ''}</TableCell>

@@ -1,6 +1,6 @@
 const { Op } = require("sequelize");
 const { getSequelize } = require("../../config/database");
-const { pomakni } = require("../../helpers/voyageTime");
+const { pomakni, stvarniPolazak } = require("../../helpers/voyageTime");
 
 // Stupci koje treba portalska POS prodaja. Ostalo (šifre plovidbenog reda, oznake,
 // smjer, zastavice) ondje se ne koristi, a plovidbeni red je nekoliko tisuća redaka
@@ -13,6 +13,15 @@ const POS_STUPCI = [
     "arrival_harbor_order", "arrival_harbor_id", "arrival_harbor_name",
     "line_code", "line_name", "sale_status",
 ];
+
+// `po_stvarnom=1`: pomaknut polazak izlazi s datumom i satom kad stvarno kreće
+// (`departure_date`, `departure_time`), jer po njima svi prodajni kanali slažu
+// polaske po danima. Plovidbeni red ostaje čitljiv u `departure`. Traži se
+// izričito — izvještaji grupiraju po satu iz plovidbenog reda.
+const poStvarnomPolasku = (ruta) => {
+    const stvarno = stvarniPolazak(ruta);
+    return stvarno ? { ...ruta, departure_date: stvarno.dan, departure_time: stvarno.vrijeme } : ruta;
+};
 
 const getRoutesDataController = async (req, res) => {
     const sequelize = getSequelize();
@@ -32,6 +41,13 @@ const getRoutesDataController = async (req, res) => {
                 ? req.query.from_date
                 : null;
 
+            const poStvarnom = req.query?.po_stvarnom === "1";
+            const danPolaska = poStvarnom
+                ? `(CASE WHEN actual_departure ~ '^[0-9]{2}[.][0-9]{2}[.][0-9]{4}'
+                     THEN to_date(left(actual_departure, 10), 'DD.MM.YYYY')
+                     ELSE to_date(departure_date, 'DD/MM/YYYY') END)`
+                : "to_date(departure_date, 'DD/MM/YYYY')";
+
             const routesData = await RoutesModel.findAll({
                 where: {
                     is_active: true,
@@ -41,7 +57,7 @@ const getRoutesDataController = async (req, res) => {
                     ],
                     ...(odDatuma ? {
                         [Op.and]: sequelize.literal(
-                            `to_date(departure_date, 'DD/MM/YYYY') >= '${odDatuma}'::date`
+                            `${danPolaska} >= '${odDatuma}'::date`
                         ),
                     } : {}),
                 },
@@ -53,7 +69,10 @@ const getRoutesDataController = async (req, res) => {
                     : { exclude: ["createdAt", "updatedAt"] },
                 order: [["id", "ASC"]],
             });
-            res.send({ status: 200, data: { routes: routesData } });
+            res.send({
+                status: 200,
+                data: { routes: poStvarnom ? routesData.map((r) => poStvarnomPolasku(r.toJSON())) : routesData },
+            });
         });
     } catch (error) {
         console.log(error);

@@ -26,7 +26,10 @@ const getLinesController = async()=>{
 const getRoutesController = async()=>{
     try {
         const coreConfigData = await getCoreServiceConfigData() 
-        const response = await axios.get(coreConfigData.services.sales.url + '/routes')
+        // Pomaknut polazak dolazi s datumom i satom kad stvarno krece.
+        const response = await axios.get(coreConfigData.services.sales.url + '/routes', {
+            params: { po_stvarnom: 1 },
+        })
         return (response.data)
     } catch (error) {
         console.log(error)

@@ -32,7 +32,7 @@ export const fetchPosRoutesThunk = createAsyncThunk("sales/fetchRoutes", async (
         const od = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 10);
         // `fields=pos` reže redak na stupce koje prodaja stvarno koristi —
         // plovidbeni red je nekoliko tisuća redaka, pa je razlika osjetna.
-        const resp = await api.get("/portal/sales/routes", { params: { from_date: od, fields: "pos" } });
+        const resp = await api.get("/portal/sales/routes", { params: { from_date: od, fields: "pos", po_stvarnom: 1 } });
         const payload = unwrapBff(resp);
         return Array.isArray(payload) ? payload : [];
     } catch (err) { return rejectWithValue(err.response?.data || { message: err.message }); }

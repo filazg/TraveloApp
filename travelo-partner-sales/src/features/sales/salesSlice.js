@@ -12,7 +12,7 @@ export const fetchHarbors = createAsyncThunk('sales/fetchHarbors', async (_, { r
 
 export const fetchRoutes = createAsyncThunk('sales/fetchRoutes', async (_, { rejectWithValue }) => {
   try {
-    const res = await api.get('/sales/routes')
+    const res = await api.get('/sales/routes', { params: { po_stvarnom: 1 } })
     return res.data.routes || []
   } catch (err) {
     return rejectWithValue(err.response?.data || { message: err.message })

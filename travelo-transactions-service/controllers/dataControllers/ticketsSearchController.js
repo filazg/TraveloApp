@@ -145,9 +145,12 @@ const listTicketsController = async (req, res) => {
                 });
             }
             const prefixes = dani.flatMap(datePrefixes);
-            where[Op.or] = prefixes.map((p) => ({
-                departure_planed: { [Op.like]: `${p}%` },
-            }));
+            // Karta pomaknutog polaska nađe se i na danu iz plovidbenog reda i na
+            // danu kad brod stvarno kreće — terminal je traži po stvarnom.
+            where[Op.or] = prefixes.flatMap((p) => [
+                { departure_planed: { [Op.like]: `${p}%` } },
+                { departure: { [Op.like]: `${p}%` } },
+            ]);
             if (route_uuids) {
                 const list = String(route_uuids)
                     .split(",")

@@ -15,6 +15,7 @@ const { bezPdv, saljeBezPdva } = require("../../helpers/cijene");
 const axios = require("axios");
 const { getCoreServiceConfigData } = require("../configSyncController");
 const { isSaleOpen, saleClosedMessage, isSailingCanceled, sailingCanceledMessage } = require("../../helpers/departureCutoff");
+const { stvarniPolazak } = require("../../helpers/voyageTime");
 const { PARTNER_CHANNEL, partnerSmijeProdati } = require("../../helpers/partnerTicketTypes");
 
 const createOrderController = async (req, res) => {
@@ -150,6 +151,9 @@ const createOrderController = async (req, res) => {
         // and stay immediately confirmed.
         const initialStatus = channel === "web" ? "pending_payment" : "created";
 
+        // Pomaknut polazak: narudžba nosi vrijeme po kojem je prodana.
+        const stvarno = stvarniPolazak(route);
+
         const order = await OrdersModel.create({
             uuid: crypto.randomUUID(),
             note: body.note || null,
@@ -166,9 +170,9 @@ const createOrderController = async (req, res) => {
             departure_harbor_name: route.departure_harbor_name,
             arrival_harbor_code: route.arrival_harbor_id,
             arrival_harbor_name: route.arrival_harbor_name,
-            departure_date: route.departure_date,
-            departure_time: route.departure_time,
-            arrival_planned: route.arrival || route.actual_arrival || null,
+            departure_date: stvarno?.dan || route.departure_date,
+            departure_time: stvarno?.vrijeme || route.departure_time,
+            arrival_planned: (stvarno && route.actual_arrival) || route.arrival || route.actual_arrival || null,
             items: pricedItems,
             total_amount: iznosPremaPartneru,
             customer_name: body.customer_name || null,

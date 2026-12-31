@@ -468,7 +468,7 @@ export const fetchSalesRoutesThunk = createAsyncThunk(
             // karata i promjena polaska od njega trebaju samo linije, vremena i
             // luke — bez toga se pri svakom ulasku vukla puna tablica.
             const od = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-            const resp = await api.get("/portal/sales/routes", { params: { from_date: od, fields: "pos" } });
+            const resp = await api.get("/portal/sales/routes", { params: { from_date: od, fields: "pos", po_stvarnom: 1 } });
             const p = unwrapBff(resp);
             return Array.isArray(p) ? p : (p?.routes || []);
         } catch (err) { return rejectWithValue({ message: err.message }); }

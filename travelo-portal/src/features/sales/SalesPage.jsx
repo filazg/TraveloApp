@@ -121,6 +121,10 @@ const jePomaknut = (r) => !!(r?.departure && r?.actual_departure && r.departure 
 
 const vrijemePolaska = (r) => (jePomaknut(r) ? samoVrijeme(r.actual_departure) : (r?.departure_time || ""));
 
+// Kad je polazak pomaknut na drugi dan, uz sat iz plovidbenog reda ide i datum.
+const redPlovidbe = (r) => (String(r.departure).split(" ")[0] === String(r.actual_departure).split(" ")[0]
+    ? samoVrijeme(r.departure) : r.departure);
+
 // Normalize date strings ("DD/MM/YYYY" legacy and "YYYY-MM-DD" ISO) to ISO for comparison.
 const toIso = (s) => {
     if (!s) return "";
@@ -634,7 +638,7 @@ export default function SalesPage() {
                                         <Chip
                                             size="small"
                                             color="warning"
-                                            label={`pomaknut, po redu ${d.departure_time}`}
+                                            label={`pomaknut, po redu ${redPlovidbe(d)}`}
                                             sx={{ ml: 1, height: 18, fontSize: 10, fontWeight: 700 }}
                                         />
                                     )}
