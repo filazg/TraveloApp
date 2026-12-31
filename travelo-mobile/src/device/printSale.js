@@ -90,7 +90,9 @@ export async function printReceipt({ r, items, paymentName, basicData, operator,
         await nativePrintReceipt({
             invoice,
             cardPayment,
-            items: items || [],
+            items: (items || []).map((i) => (i?.route?.departure_actual
+                ? { ...i, route: { ...i.route, departure_planned: i.route.departure_actual } }
+                : i)),
             paymentName: paymentName || '',
             basicData: basicData || {},
             operator: operator || {},
@@ -132,6 +134,12 @@ export async function printTickets({ tickets, basicData, voyage, isReprint }) {
         const uz = dodatne.filter((d) => d.extra_of_ticket_uuid === t.ticket_uuid).map((d) => d.ticket_type_name || '');
         return uz.length ? { ...t, dodatne: uz } : t;
     });
+    // Ispis čita `departure_planed`; na papir ide stvarno vrijeme polaska.
+    tickets = tickets.map((t) => ({
+        ...t,
+        departure_planed: t.departure || t.departure_planed,
+        arrival_planed: t.arrival || t.arrival_planed,
+    }));
     if (!sunmiPrinterAvailable || !tickets?.length) return true;
     try {
         await nativePrintTickets({

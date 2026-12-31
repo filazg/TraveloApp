@@ -205,6 +205,8 @@ export async function buildLocalSale({ items, terminal_uuid, payment_method_uuid
                 arrival_harbor_name: r.arrival_harbor_name,
                 departure_planed: r.departure_planned,
                 arrival_planed: r.arrival_planned,
+                departure: r.departure_actual || r.departure_planned,
+                arrival: r.arrival_actual || r.arrival_planned,
                 single_price: unit,
                 status: autoValidated ? 'validated' : 'created',
                 validate_data: autoValidated ? new Date().toISOString() : null,

@@ -108,10 +108,13 @@ export const buildIslandTickets = (data, { cardData = null, fallbackRoute = null
         sales_route_uuid: salesRoute.uuid,
         line_code: salesRoute.line_code,
         line_name: salesRoute.line_name,
-        departure: salesRoute.departure,
+        // Karta nosi stvarno vrijeme polaska, a ono iz plovidbenog reda ide uz njega.
+        departure: salesRoute.actual_departure || salesRoute.departure,
+        departure_planed: salesRoute.departure,
         departure_harbor_id: salesRoute.departure_harbor_id,
         departure_harbor_name: salesRoute.departure_harbor_name,
-        arrival: salesRoute.arrival,
+        arrival: salesRoute.actual_arrival || salesRoute.arrival,
+        arrival_planed: salesRoute.arrival,
         arrival_harbor_id: salesRoute.arrival_harbor_id,
         arrival_harbor_name: salesRoute.arrival_harbor_name,
         // Povlaštena karta zauzima normalno putničko mjesto (cjenik: tip "Otočani"

@@ -1012,6 +1012,9 @@ export default function SaleScreen() {
             departure_harbor_name: matchingRoute.departure_harbor_name,
             arrival_harbor_id: matchingRoute.arrival_harbor_id,
             arrival_harbor_name: matchingRoute.arrival_harbor_name,
+            // Stvarno vrijeme pomaknutog polaska — ono se ispisuje na karti i računu.
+            departure_actual: matchingRoute.actual_departure || null,
+            arrival_actual: matchingRoute.actual_arrival || null,
             departure_planned: matchingRoute.departure || `${matchingRoute.departure_date} ${matchingRoute.departure_time}`,
             arrival_planned: matchingRoute.arrival
                 || (matchingRoute.arrival_date && matchingRoute.arrival_time
