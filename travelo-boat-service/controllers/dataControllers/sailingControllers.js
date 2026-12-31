@@ -1,4 +1,5 @@
 const { Op } = require("sequelize");
+const { uMinute } = require("../../helpers/voyageTime");
 
 // Routes.departure_date is stored as "DD/MM/YYYY". Accept either format on input.
 const normalizeDateToDmy = (s) => {
@@ -6,6 +7,19 @@ const normalizeDateToDmy = (s) => {
     const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));
     if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
     return String(s);
+};
+
+// Dan (DD/MM/YYYY) i vrijeme (HH:mm) iz "DD.MM.YYYY. HH:mm"; null kad oblik ne odgovara.
+const danIVrijeme = (tekst) => {
+    const m = /^(\d{2})\.(\d{2})\.(\d{4})\.?\s*(\d{2}:\d{2})$/.exec(String(tekst || ""));
+    return m ? { dan: `${m[1]}/${m[2]}/${m[3]}`, vrijeme: m[4] } : null;
+};
+
+// Pomaknut polazak: planirano ostaje u `departure`, stvarno je u `actual_departure`.
+const jePomaknut = (r) => {
+    const planirano = uMinute(r.departure);
+    const stvarno = uMinute(r.actual_departure);
+    return planirano !== null && stvarno !== null && planirano !== stvarno;
 };
 
 // Allowed leg status transitions (sailing-items level).
@@ -37,7 +51,11 @@ const deriveSailingStatus = (legs) => {
 const getSailingsController = async (req, res) => {
     const { RoutesModel, DeparturesModel } = req.app.locals.models;
     try {
-        const { line_uuid, departure_date, include } = req.query || {};
+        // `dan` određuje po čemu se polazak svrstava u traženi dan:
+        //   (prazno)  — po plovidbenom redu (izvještaji)
+        //   stvarni   — po stvarnom polasku; pomaknut polazak je samo na novom danu
+        //   oba       — na oba dana; na novom nosi `na_novom_danu` (Dispečer)
+        const { line_uuid, departure_date, include, dan } = req.query || {};
         if (!departure_date) {
             return res.status(400).send({ status: 400, data: { message: "departure_date required" } });
         }
@@ -53,11 +71,34 @@ const getSailingsController = async (req, res) => {
         };
         if (line_uuid) where.line_uuid = line_uuid;
 
-        const routes = await RoutesModel.findAll({
-            where,
+        const poStvarnom = dan === "stvarni" || dan === "oba";
+        const dohvatiRute = (uvjet) => RoutesModel.findAll({
+            where: uvjet,
             attributes: { exclude: ["createdAt", "updatedAt"] },
             order: [["departure_harbor_order", "ASC"]],
         });
+        let routes = await dohvatiRute(where);
+        if (poStvarnom) {
+            // Polasci drugog dana koji stvarno kreću na traženi dan. Rute se
+            // dohvaćaju za cijeli polazak, jer pomak može dio etapa prebaciti
+            // preko ponoći.
+            const pomaknute = await RoutesModel.findAll({
+                where: {
+                    ...where,
+                    departure_date: { [Op.ne]: dmy },
+                    actual_departure: { [Op.like]: `${dmy.replace(/\//g, ".")}.%` },
+                },
+                attributes: ["timetable_uuid", "sequence", "departure_date"],
+                group: ["timetable_uuid", "sequence", "departure_date"],
+                raw: true,
+            });
+            if (pomaknute.length) {
+                const { departure_date: _dan, ...bezDana } = where;
+                routes = routes.concat(await dohvatiRute({
+                    [Op.and]: [bezDana, { [Op.or]: pomaknute }],
+                }));
+            }
+        }
 
         // Group by VOYAGE (one row per voyage), ne po legu. Sequence je pravi
         // ključ — sve etape istog voyage-a dijele isti (timetable_uuid +
@@ -97,6 +138,16 @@ const getSailingsController = async (req, res) => {
             const originDep = depByUuid.get(originDepUuid);
             if (!originDep) continue;
 
+            // Dan cijelog polaska je dan isplovljenja iz prve luke.
+            const stvarno = jePomaknut(adjacent[0]) ? danIVrijeme(adjacent[0].actual_departure) : null;
+            const drugiDan = !!stvarno && stvarno.dan !== adjacent[0].departure_date;
+            const naNovomDanu = drugiDan && stvarno.dan === dmy;
+            if (poStvarnom) {
+                const planiranTajDan = adjacent[0].departure_date === dmy;
+                if (dan === "stvarni" ? (drugiDan ? !naNovomDanu : !planiranTajDan)
+                    : !(planiranTajDan || naNovomDanu)) continue;
+            }
+
             const legDepUuids = [...new Set(adjacent.map((l) => l.departure_uuid).filter(Boolean))];
             const legStatuses = adjacent.map((l) => l.status);
 
@@ -114,7 +165,10 @@ const getSailingsController = async (req, res) => {
                 all_route_uuids: legsAll.map((l) => l.uuid),
                 legs_total: adjacent.length,
                 legs_canceled: legStatuses.filter((s) => s === "CANCELED").length,
-                first_departure_time: adjacent[0]?.departure_time || originDep.departure_planed || "",
+                first_departure_time: (dan === "stvarni" && stvarno?.vrijeme)
+                    || adjacent[0]?.departure_time || originDep.departure_planed || "",
+                // Polazak drugog dana, pomaknut na traženi dan.
+                na_novom_danu: naNovomDanu,
                 // Portal-sloj koristi ovo da fetcha bookings za svaki leg pa
                 // agregira po voyage-u.
                 leg_departure_uuids: legDepUuids,
@@ -128,7 +182,9 @@ const getSailingsController = async (req, res) => {
             sailings.push(row);
         }
 
-        sailings.sort((a, b) => (a.first_departure_time || "").localeCompare(b.first_departure_time || ""));
+        // Na novom danu polazak stoji po stvarnom vremenu.
+        const zaRedoslijed = (s) => (s.na_novom_danu && danIVrijeme(s.departure)?.vrijeme) || s.first_departure_time || "";
+        sailings.sort((a, b) => zaRedoslijed(a).localeCompare(zaRedoslijed(b)));
 
         return res.send({ status: 200, data: { sailings } });
     } catch (error) {
@@ -427,7 +483,8 @@ const changeBoatController = async (req, res) => {
 
 // POST /routes/lookup { uuids } — kojem polasku pripada svaka ruta
 // (timetable_uuid + sequence + datum). Izvještaj plovidbi time od ruta s
-// kartama dobiva polaske za koje treba računati analitiku.
+// kartama dobiva polaske za koje treba računati analitiku, a prodaja planirano i
+// stvarno vrijeme pomaknutog polaska.
 const lookupRoutesController = async (req, res) => {
     const { RoutesModel } = req.app.locals.models;
     try {
@@ -436,7 +493,10 @@ const lookupRoutesController = async (req, res) => {
         if (!uuids.length) return res.status(200).json({ status: 200, data: { routes: [] } });
         const rute = await RoutesModel.findAll({
             where: { uuid: { [Op.in]: uuids } },
-            attributes: ["uuid", "timetable_uuid", "sequence", "departure_date"],
+            attributes: [
+                "uuid", "timetable_uuid", "sequence", "departure_date",
+                "departure", "actual_departure", "arrival", "actual_arrival",
+            ],
         });
         res.status(200).json({ status: 200, data: { routes: rute.map((r) => r.toJSON()) } });
     } catch (error) {

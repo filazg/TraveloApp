@@ -63,6 +63,9 @@ const TEKST_GUMBA_SX = { display: { xs: "none", sm: "inline" } };
 // mobitelu flex:1 → sva 4 dijele red ravnomjerno; na sm+ prirodna širina.
 const STAVKA_GUMBA_SX = { display: "inline-flex", flex: { xs: 1, sm: "0 0 auto" } };
 
+// "DD.MM.YYYY. HH:mm" -> "HH:mm"
+const samoVrijeme = (v) => /(\d{1,2}:\d{2})/.exec(String(v || ""))?.[1] || "";
+
 // DD/MM/YYYY or YYYY-MM-DD -> YYYY-MM-DD
 const toIso = (s) => {
     if (!s) return "";
@@ -125,6 +128,10 @@ export default function DispatcherPage() {
     // with adjacent physical legs embedded. Derive harbor sequence + delay summary for display.
     const sailings = useMemo(() => {
         return (d.sailings || []).map((s) => {
+            // Na novom danu (polazak pomaknut s drugog dana) prikazuju se stvarna
+            // vremena; na danu iz plovidbenog reda planirana, uz oznaku pomaka.
+            const naNovom = !!s.na_novom_danu;
+            const vrijemeLuke = (stvarno, planirano) => (naNovom && samoVrijeme(stvarno)) || planirano;
             const adjacent = (s.legs || []).slice().sort(
                 (a, b) => Number(a.departure_harbor_order) - Number(b.departure_harbor_order)
             );
@@ -135,7 +142,7 @@ export default function DispatcherPage() {
                         harbor_id: leg.departure_harbor_id,
                         harbor_name: leg.departure_harbor_name,
                         planned_arrival: null,
-                        planned_departure: leg.departure_time || null,
+                        planned_departure: vrijemeLuke(leg.actual_departure, leg.departure_time || null),
                         outgoing: leg,
                         incoming: null,
                         is_first: true,
@@ -145,7 +152,7 @@ export default function DispatcherPage() {
                 harbors.push({
                     harbor_id: leg.arrival_harbor_id,
                     harbor_name: leg.arrival_harbor_name,
-                    planned_arrival: leg.arrival ? leg.arrival.split(".").slice(3).join(".").trim() : null,
+                    planned_arrival: vrijemeLuke(leg.actual_arrival, leg.arrival ? leg.arrival.split(".").slice(3).join(".").trim() : null),
                     planned_departure: null,
                     outgoing: null,
                     incoming: leg,
@@ -159,7 +166,7 @@ export default function DispatcherPage() {
                     (h) => h.harbor_id === nextLeg.departure_harbor_id && h.incoming === adjacent[i - 1]
                 );
                 if (idx >= 0) {
-                    harbors[idx].planned_departure = nextLeg.departure_time || null;
+                    harbors[idx].planned_departure = vrijemeLuke(nextLeg.actual_departure, nextLeg.departure_time || null);
                     harbors[idx].outgoing = nextLeg;
                 }
             }
@@ -239,6 +246,7 @@ export default function DispatcherPage() {
                 planned_departure: s.departure_planed || "",
                 actual_departure: s.departure || "",
                 is_moved: !!(s.departure && s.departure_planed && s.departure !== s.departure_planed),
+                na_novom_danu: naNovom,
                 sailing_status: s.sailing_status,
                 boat_uuid: s.boat_uuid,
                 harbors,
@@ -507,7 +515,7 @@ export default function DispatcherPage() {
                             <Box>
                                 <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 0.5 }} flexWrap="wrap">
                                     <Typography variant="h6" fontWeight={800}>
-                                        {s.departure_time} · {s.start_harbor}
+                                        {(s.na_novom_danu && samoVrijeme(s.actual_departure)) || s.departure_time} · {s.start_harbor}
                                     </Typography>
                                     {s.direction && <Chip label={`smjer ${s.direction}`} size="small" />}
                                     {/* Otkaz je najvažnija informacija na kartici — ide ispunjenom
@@ -522,7 +530,7 @@ export default function DispatcherPage() {
                                     )}
                                     {s.is_moved && s.sale_status !== "CANCELED" && (
                                         <Chip
-                                            label={`POMAKNUT NA ${s.actual_departure}`}
+                                            label={s.na_novom_danu ? `POMAKNUT S ${s.planned_departure}` : `POMAKNUT NA ${s.actual_departure}`}
                                             color="warning"
                                             size="small"
                                             sx={{ fontWeight: 800 }}

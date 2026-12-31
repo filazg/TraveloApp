@@ -86,6 +86,12 @@ const statusChip = (status) => (
 );
 
 // Sailing-level chip (whole voyage) uses different labels — "ZAVRŠIO" when all legs done.
+// Pomaknut polazak: plovidbeni red je u `departure_planed`, stvarno u `departure`.
+const jePomaknut = (p) => !!(p?.departure && p?.departure_planed && p.departure !== p.departure_planed);
+const polazakTekstPomak = (p) => (jePomaknut(p)
+    ? `${p.departure} (pomaknut, po redu ${p.departure_planed})`
+    : (p?.departure_planed || "—"));
+
 const SAILING_LABEL = {
     CREATED: "PLANIRANO",
     IN_PROGRESS: "U TIJEKU",
@@ -417,7 +423,8 @@ export default function SailingPage() {
                                     {sailingChip(row.sailing_status)}
                                 </Stack>
                                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                                    Iz: <b>{row.departure_harbor_name}</b> · planirani polazak: <b>{row.first_departure_time || row.departure_planed || "—"}</b>
+                                    Iz: <b>{row.departure_harbor_name}</b> · {jePomaknut(row) ? "polazak" : "planirani polazak"}: <b>{row.first_departure_time || row.departure_planed || "—"}</b>
+                                    {jePomaknut(row) && ` (pomaknut, po redu ${row.departure_planed})`}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
                                     Etapa: {row.legs_total}
@@ -696,8 +703,8 @@ function SailingDetailView({
             const hStatus = harborStatus(incomingLeg, outgoingLeg);
             const opis = [
                 h.is_first ? "POLAZIŠTE" : h.is_last ? "ODREDIŠTE" : null,
-                !h.is_first ? `Uplovljavanje ${timeFromPlanned(h.planned_arrival)}` : null,
-                !h.is_last ? `Isplovljavanje ${timeFromPlanned(h.planned_departure)}` : null,
+                !h.is_first ? `Uplovljavanje ${timeFromPlanned(h.actual_arrival || h.planned_arrival)}` : null,
+                !h.is_last ? `Isplovljavanje ${timeFromPlanned(h.actual_departure || h.planned_departure)}` : null,
                 STATUS_LABEL[hStatus] || hStatus,
             ].filter(Boolean).join(" · ");
             const kategorije = categoryCodes.map((code, ci) => {
@@ -725,7 +732,7 @@ function SailingDetailView({
         const knjiga = buildKapetanWorkbook({
             naslov: `${sailing.line_code || ""} · ${sailing.line_name || ""}`,
             meta: [
-                `Polazak: ${sailing.departure_planed || "—"} · smjer: ${sailing.direction || "—"} · status: ${SAILING_LABEL[sailing.sailing_status] || sailing.sailing_status || "—"}`,
+                `Polazak: ${polazakTekstPomak(sailing)} · smjer: ${sailing.direction || "—"} · status: ${SAILING_LABEL[sailing.sailing_status] || sailing.sailing_status || "—"}`,
                 `Preuzeto: ${dd(sad.getDate())}.${dd(sad.getMonth() + 1)}.${sad.getFullYear()}. ${dd(sad.getHours())}:${dd(sad.getMinutes())}`,
             ],
             luke,
@@ -748,7 +755,7 @@ function SailingDetailView({
             </Stack>
 
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Polazak: <b>{sailing.departure_planed || "—"}</b> · smjer: <b>{sailing.direction}</b>
+                Polazak: <b>{polazakTekstPomak(sailing)}</b> · smjer: <b>{sailing.direction}</b>
                 {sailing.boat_uuid && ` · brod: ${sailing.boat_uuid.slice(0, 8)}`}
             </Typography>
 
@@ -808,7 +815,7 @@ function SailingDetailView({
                                     <Typography variant="caption" color="text.secondary" component="div">
                                         {!h.is_first && (
                                             <>
-                                                Uplovljavanje: {timeFromPlanned(h.planned_arrival)}
+                                                Uplovljavanje: {timeFromPlanned(h.actual_arrival || h.planned_arrival)}
                                                 {incomingLeg?.arrival_delay_minutes > 0 && (
                                                     <Chip
                                                         label={`+${incomingLeg.arrival_delay_minutes} min`}
@@ -825,7 +832,7 @@ function SailingDetailView({
                                         {!h.is_first && !h.is_last && " · "}
                                         {!h.is_last && (
                                             <>
-                                                Isplovljavanje: {timeFromPlanned(h.planned_departure)}
+                                                Isplovljavanje: {timeFromPlanned(h.actual_departure || h.planned_departure)}
                                                 {outgoingLeg?.departure_delay_minutes > 0 && (
                                                     <Chip
                                                         label={`+${outgoingLeg.departure_delay_minutes} min`}
@@ -862,7 +869,7 @@ function SailingDetailView({
                                             variant="contained"
                                             color="success"
                                             disabled={!canArrive}
-                                            onClick={() => onDelayPrompt(incomingLeg.uuid, "ARIVED", `Uplovljavanje u ${h.harbor_name} · planirano ${timeFromPlanned(h.planned_arrival)}`)}
+                                            onClick={() => onDelayPrompt(incomingLeg.uuid, "ARIVED", `Uplovljavanje u ${h.harbor_name} · planirano ${timeFromPlanned(h.actual_arrival || h.planned_arrival)}`)}
                                         >UPLOVLJAVANJE</Button>
                                     )}
                                     {outgoingLeg && (
@@ -880,7 +887,7 @@ function SailingDetailView({
                                             variant="contained"
                                             color="primary"
                                             disabled={!canDepart}
-                                            onClick={() => onDelayPrompt(outgoingLeg.uuid, "DEPARTED", `Isplovljavanje iz ${h.harbor_name} · planirano ${timeFromPlanned(h.planned_departure)}`)}
+                                            onClick={() => onDelayPrompt(outgoingLeg.uuid, "DEPARTED", `Isplovljavanje iz ${h.harbor_name} · planirano ${timeFromPlanned(h.actual_departure || h.planned_departure)}`)}
                                         >ISPLOVLJAVANJE</Button>
                                     )}
                                     <Box sx={{ flex: 1 }} />

@@ -24,7 +24,8 @@ export const fetchSailingsThunk = createAsyncThunk(
         try {
             // kontekst=kapetan: posada vidi samo plovidbe iz svog plana. Isti popis
             // koriste Dispečer i Provjera stanja — njima se ne filtrira.
-            const resp = await api.get("/portal/sailing/sailings", { params: { line_uuid, departure_date, kontekst: "kapetan" } });
+            // dan=stvarni: pomaknut polazak stoji na danu i u vrijeme kad stvarno kreće.
+            const resp = await api.get("/portal/sailing/sailings", { params: { line_uuid, departure_date, kontekst: "kapetan", dan: "stvarni" } });
             const payload = unwrapBff(resp);
             // samo_plan / bez_plana: posada vidi samo plovidbe iz svog plana
             // plovidbe (Planiranje plovidbe) — vidi web_portal voyagePlanHandlers.

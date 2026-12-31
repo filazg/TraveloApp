@@ -30,7 +30,8 @@ export const fetchStanjeThunk = createAsyncThunk(
             const resp = await api.get("/portal/sailing/sailings", {
                 // Bez `include=bookings` vratili bi se samo polasci, bez ijedne
                 // brojke o zauzetosti — a to je jedino zbog čega ovaj zaslon postoji.
-                params: { departure_date, line_uuid: line_uuid || undefined, include: "bookings" },
+                // dan=stvarni: pomaknut polazak stoji na danu i u vrijeme kad stvarno kreće.
+                params: { departure_date, line_uuid: line_uuid || undefined, include: "bookings", dan: "stvarni" },
             });
             const payload = unwrapBff(resp);
             return Array.isArray(payload) ? payload : payload?.sailings || [];

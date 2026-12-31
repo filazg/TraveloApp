@@ -45,10 +45,11 @@ const pristupPlovidbama = async (req, datumOd, datumDo) => {
     return { sve: false, planovi: r.data?.data?.plans || [] };
 };
 
-// Smije li korisnik vidjeti plovidbu (brod + datum polaska unutar plana).
+// Smije li korisnik vidjeti plovidbu (brod + datum polaska unutar plana). Kod
+// pomaknutog polaska vrijedi stvarni dan (`departure`), ne onaj iz plovidbenog reda.
 const smijeVidjeti = (pristup, plovidba) => {
     if (pristup.sve) return true;
-    const datum = uIso(plovidba?.departure_planed || plovidba?.departure);
+    const datum = uIso(plovidba?.departure || plovidba?.departure_planed);
     return pristup.planovi.some((p) => p.boat_uuid === plovidba?.boat_uuid
         && (!datum || (datum >= p.date_from && datum <= p.date_to)));
 };

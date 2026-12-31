@@ -209,7 +209,7 @@ const handleGetSailingDetailsFeature = async (req, res) => {
         const raw = await getSailingDetailsController(req.params.uuid);
         const payload = raw?.data || { sailing: null, legs: [], bookings: [] };
         if (payload.sailing) {
-            const datum = uIso(payload.sailing.departure_planed || payload.sailing.departure);
+            const datum = uIso(payload.sailing.departure || payload.sailing.departure_planed);
             const pristup = await pristupPlovidbama(req, datum, datum);
             if (!smijeVidjeti(pristup, payload.sailing)) {
                 return res.status(403).send({ status: 403, data: { message: 'Niste planirani na ovu plovidbu.' } });

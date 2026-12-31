@@ -12,7 +12,8 @@ export const fetchDispSailingsThunk = createAsyncThunk(
     async (departure_date, { rejectWithValue }) => {
         try {
             const resp = await api.get("/portal/sailing/sailings", {
-                params: { departure_date, include: "legs,bookings" },
+                // dan=oba: polazak pomaknut na drugi dan vidi se i na starom i na novom.
+                params: { departure_date, include: "legs,bookings", dan: "oba" },
             });
             const payload = unwrapBff(resp);
             const list = Array.isArray(payload) ? payload : payload?.sailings || [];
