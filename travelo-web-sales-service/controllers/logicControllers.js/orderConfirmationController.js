@@ -218,12 +218,17 @@ const createOrderConfirmationController = async (req, res) => {
                     data: { message: language === 'hr' ? 'Iznos narudžbe je 0 — nema što platiti.' : 'Order amount is 0 — nothing to pay.' },
                 });
             }
+            // Ista adresa za sve: GET je povratak kupca (uspjeh ili odustajanje),
+            // POST je Monrijeva potvrda serveru.
+            const povratnaAdresa = v2SuccessUrl(req);
             try {
                 payment_url = await initMonriPayment({
                     order_number,
                     amount_cents,
                     language,
-                    success_url: v2SuccessUrl(req),
+                    success_url: povratnaAdresa,
+                    cancel_url: povratnaAdresa,
+                    callback_url: povratnaAdresa,
                 });
             } catch (err) {
                 console.log('order_confirmation Monri init failed:', err?.message || err);

@@ -19,7 +19,9 @@ const monriDostupan = () => Boolean(FORM_URL && MERCHANT_KEY && AUTHENTICITY_TOK
 const sha512 = (input) => crypto.createHash('sha512').update(input).digest('hex');
 
 // amountCents — cijeli broj u centima; vraća payment_url na koji se kupac šalje.
-const initMonriPayment = async ({ order_number, amount_cents, language, success_url }) => {
+// Sve tri povratne adrese idu uz uplatu, jer Monri sučelje nema polje za callback
+// (izravna potvrda uplate serveru, neovisna o pregledniku kupca).
+const initMonriPayment = async ({ order_number, amount_cents, language, success_url, cancel_url, callback_url }) => {
     const order = {
         order_info: order_number,
         order_number,
@@ -30,6 +32,8 @@ const initMonriPayment = async ({ order_number, amount_cents, language, success_
         authenticity_token: AUTHENTICITY_TOKEN,
         digest: sha512(MERCHANT_KEY + order_number + amount_cents + 'EUR'),
         success_url_override: success_url,
+        cancel_url_override: cancel_url,
+        callback_url_override: callback_url,
     };
     const resp = await axios.post(FORM_URL, order, {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
