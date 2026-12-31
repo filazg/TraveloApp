@@ -1,6 +1,7 @@
 import axios from "axios";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { resolveBackendUrl } from "../../helpers/backendUrl"
+import { danasLokalno } from "../../helpers/danasLokalno";
 
 const backendURL = resolveBackendUrl('/app')
 
@@ -721,7 +722,7 @@ const financeSlice = createSlice({
         ticketsFilters: {
             // "dan" = jedan dan polaska (date), "period" = od date do date_to.
             date_mode: "dan",
-            date: new Date().toISOString().slice(0, 10),
+            date: danasLokalno(),
             date_to: "",
             line_code: "",
             departure_harbor_id: "",

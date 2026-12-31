@@ -40,6 +40,7 @@ import {
     setTicketsFilter,
     jednaKartaPdfUrl,
 } from "../../financeSlice";
+import { danasLokalno } from "../../../../helpers/danasLokalno";
 import { setAuthData } from "../../../auth/authSlice";
 import { useLoading } from "../../../loading/useLoading";
 import CancelTicketsModal from "./CancelTicketsModal";
@@ -215,7 +216,7 @@ export default function TicketsOverviewPage() {
 
     // Datum se ne čisti — bez njega pretraga ne radi, pa se vraća na danas.
     const ocistiFiltre = () => {
-        dispatch(setTicketsFilter({ path: "date", value: new Date().toISOString().slice(0, 10) }));
+        dispatch(setTicketsFilter({ path: "date", value: danasLokalno() }));
         dispatch(setTicketsFilter({ path: "date_mode", value: "dan" }));
         dispatch(setTicketsFilter({ path: "date_to", value: "" }));
         for (const p of ["line_code", "departure_harbor_id", "arrival_harbor_id", "ticket_code",

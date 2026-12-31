@@ -28,16 +28,18 @@ const listInvoicesController = async (req, res) => {
         if (req.query.paid === "true") where.invoice_paid = { [Op.not]: false };
 
         // Year (+ optional month) shortcut. Without month → whole year.
+        // Granice su po lokalnom vremenu: s UTC granicama racun izdan prvi sat
+        // iza ponoci (ljeti dva) zavrsi u prethodnom mjesecu, odnosno godini.
         if (req.query.year) {
             const y = parseInt(req.query.year, 10);
             const m = req.query.month ? parseInt(req.query.month, 10) : null;
             if (y && m) {
-                const from = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
-                const to = new Date(Date.UTC(y, m, 1, 0, 0, 0) - 1);
+                const from = new Date(y, m - 1, 1);
+                const to = new Date(new Date(y, m, 1) - 1);
                 where.invoice_date = { [Op.gte]: from, [Op.lte]: to };
             } else if (y) {
-                const from = new Date(Date.UTC(y, 0, 1, 0, 0, 0));
-                const to = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0) - 1);
+                const from = new Date(y, 0, 1);
+                const to = new Date(new Date(y + 1, 0, 1) - 1);
                 where.invoice_date = { [Op.gte]: from, [Op.lte]: to };
             }
         } else if (req.query.date_from || req.query.date_to) {
