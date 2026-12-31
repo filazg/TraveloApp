@@ -32,17 +32,19 @@ const splitAmount = (amount) => {
 };
 
 // HR fisk: broj računa mora biti kontinuirani unutar (uređaj × godina).
-const nextInvoiceNo = async (InvoiceModel, year, billingDeviceUuid) => {
+const nextInvoiceNo = async (InvoiceModel, year, billingDeviceUuid, transaction) => {
     const max = await InvoiceModel.max("invoice_no", {
         where: { invoice_year: year, invoice_billing_device_uuid: billingDeviceUuid },
+        transaction,
     });
     return Number.isFinite(max) ? max + 1 : 1;
 };
 
 // Fiskalni broj — sekvencijalan samo za F1 račune (F2 ima NULL pa ga max ignorira).
-const nextInvoiceFiskalNo = async (InvoiceModel, year, billingDeviceUuid) => {
+const nextInvoiceFiskalNo = async (InvoiceModel, year, billingDeviceUuid, transaction) => {
     const max = await InvoiceModel.max("invoice_fiskal_no", {
         where: { invoice_year: year, invoice_billing_device_uuid: billingDeviceUuid },
+        transaction,
     });
     return Number.isFinite(max) ? max + 1 : 1;
 };
@@ -95,6 +97,42 @@ const loadFiscalContext = async () => {
     }
 };
 
+// Izdavanje web prodaje ide jedno po jedno, i između poslužitelja. Callback
+// kartičarske kuće i povratak kupca stižu gotovo istovremeno i load balancer ih
+// zna poslati na različite VM-ove: bez zajedničke brave oba prođu provjeru "je
+// li već izdano" i kupac za jednu uplatu dobije dva računa i dvostruke karte.
+//
+// Brava je vezana uz transakciju (ne uz vezu) jer produkcijska baza stoji iza
+// poolera. Red u procesu stoji ispred nje da istovremene kupnje ne zauzmu cijeli
+// pool veza dok čekaju — na bravu uvijek čeka najviše jedna veza po procesu.
+let redIzdavanja = Promise.resolve();
+const izdajRedom = (sequelize, posao) => {
+    const rezultat = redIzdavanja.then(() => sequelize.transaction(async (t) => {
+        // Ostane li poslužitelj s bravom bez veze, baza je sama otpusti.
+        await sequelize.query("SET LOCAL idle_in_transaction_session_timeout = '15s'", { transaction: t });
+        await sequelize.query("SELECT pg_advisory_xact_lock(hashtext('web_sale_finalize'))", { transaction: t });
+        return posao(t);
+    }));
+    redIzdavanja = rezultat.catch(() => {});
+    return rezultat;
+};
+
+// Već izdana prodaja za te narudžbe, ili null.
+const vecIzdano = async ({ TicketsModel, InvoiceModel }, orderUuids, transaction) => {
+    if (!orderUuids.length) return null;
+    const existingTicket = await TicketsModel.findOne({
+        where: { order_uuid: { [Op.in]: orderUuids } },
+        transaction,
+    });
+    if (!existingTicket) return null;
+    const existingInvoice = await InvoiceModel.findOne({
+        where: { order_uuid: { [Op.like]: `%${orderUuids[0]}%` } },
+        order: [["id", "ASC"]],
+        transaction,
+    });
+    return { invoice_uuid: existingInvoice?.invoice_uuid || null };
+};
+
 const finalizeWebSaleController = async (req, res) => {
     const models = req.app.locals.models;
     const { TicketsModel, InvoiceModel, InvoiceItemsModel, InvoiceItemDetailsModel } = models;
@@ -116,27 +154,20 @@ const finalizeWebSaleController = async (req, res) => {
         // zna i osvježiti stranicu — bez ove provjere svaki poziv izda novi
         // račun i nove karte za istu uplatu.
         const orderUuids = orders.map((o) => o.order_uuid).filter(Boolean);
-        if (orderUuids.length) {
-            const existingTicket = await TicketsModel.findOne({
-                where: { order_uuid: { [Op.in]: orderUuids } },
+        const odgovoriVecIzdano = (izdano) => {
+            console.log("finalize_web_sale: već obrađeno za", payment_reference,
+                "→ račun", izdano.invoice_uuid);
+            return res.json({
+                status: 200,
+                data: {
+                    invoice_uuid: izdano.invoice_uuid,
+                    order_uuids: orderUuids,
+                    already_finalized: true,
+                },
             });
-            if (existingTicket) {
-                const existingInvoice = await InvoiceModel.findOne({
-                    where: { order_uuid: { [Op.like]: `%${orderUuids[0]}%` } },
-                    order: [["id", "ASC"]],
-                });
-                console.log("finalize_web_sale: već obrađeno za", payment_reference,
-                    "→ račun", existingInvoice?.invoice_uuid);
-                return res.json({
-                    status: 200,
-                    data: {
-                        invoice_uuid: existingInvoice?.invoice_uuid || null,
-                        order_uuids: orderUuids,
-                        already_finalized: true,
-                    },
-                });
-            }
-        }
+        };
+        const ranijeIzdano = await vecIzdano({ TicketsModel, InvoiceModel }, orderUuids);
+        if (ranijeIzdano) return odgovoriVecIzdano(ranijeIzdano);
 
         const fiscal = await loadFiscalContext();
         const company = fiscal.company || {};
@@ -291,74 +322,88 @@ const finalizeWebSaleController = async (req, res) => {
         total_harbor_tax = +total_harbor_tax.toFixed(2);
 
         const invoice_year = invoiceDate.getFullYear();
-        const invoice_no = await nextInvoiceNo(InvoiceModel, invoice_year, bd.uuid);
         // F2 (e-račun, YesCor) samo za račun na tvrtku (R1, kupac dao OIB) i samo
         // ako je na web kanalu dopušten (prekidač u postavkama kanala). Sve ostalo
         // — građani, ali i R1 kad F2 nije dopušten — ide kao F1 s fiskalnim brojem.
         const fiskalRequired = Boolean(buyer.summary_buyer_company_vat_id) && cs.fiskal_required === true;
-        const invoice_fiskal_no = fiskalRequired
-            ? null
-            : await nextInvoiceFiskalNo(InvoiceModel, invoice_year, bd.uuid);
-        // F2 nema NO/PP/NU nego vlastiti 8-znakovni kod, kao na blagajni,
-        // mobilnoj i partnerskim racunima — izvan F1 numeracije.
-        const invoice_code = fiskalRequired
-            ? randomInvoiceCodeF2()
-            : (invoice_fiskal_no && bp.fiskal_mark && bd.fiscal_mark
-                ? `${invoice_fiskal_no}/${bp.fiskal_mark}/${bd.fiscal_mark}`
-                : null);
+        const naplata = await poljaNaplate({ payment_method_uuid: cs.payment_method_uuid, fiscal_mark: "K", invoice_date: invoiceDate });
 
-        await InvoiceModel.create({
-            invoice_uuid,
-            invoice_no,
-            invoice_fiskal_no,
-            invoice_code,
-            invoice_year,
-            invoice_date: invoiceDate,
-            invoice_is_pay: true,
-            // Web se placa karticom (Monri) prije izdavanja racuna.
-            ...(await poljaNaplate({ payment_method_uuid: cs.payment_method_uuid, fiscal_mark: "K", invoice_date: invoiceDate })),
-            invoice_payment_data: monri_meta,
-            invoice_payment_method_uuid: cs.payment_method_uuid || null,
-            invoice_payment_method_name: cs.payment_method_name || "Monri",
-            // Company (issuer) snapshot
-            company_name: company.name || null,
-            company_address: company.address || null,
-            company_postal_code: company.postal_code || null,
-            company_town: company.town || null,
-            company_id: company.legal_id || null,
-            company_vatid: company.vat_id || null,
-            // Business premise + billing device (no JIR/ZKI yet — fiscalization TODO)
-            invoice_business_premise_uuid: bp.uuid || null,
-            invoice_business_premise_name: bp.name || null,
-            invoice_business_premise_fiscal_mark: bp.fiskal_mark || null,
-            invoice_billing_device_uuid: bd.uuid || null,
-            invoice_billing_device_fiscal_mark: bd.fiscal_mark || null,
-            invoice_operator_name: "WEB PRODAJA",
-            // Buyer
-            buyer_name: buyer.summary_buyer_name || null,
-            buyer_email: buyer.summary_buyer_email || null,
-            buyer_tel: buyer.summary_buyer_phone || null,
-            buyer_company_name: buyer.summary_buyer_company_name || null,
-            buyer_address: buyer.summary_buyer_company_address || null,
-            buyer_oib: buyer.summary_buyer_company_vat_id || null,
-            buyer_postal_code: buyer.summary_buyer_company_postal_code || null,
-            buyer_town: buyer.summary_buyer_company_town || null,
-            buyer_country: buyer.summary_buyer_company_country || null,
-            // Totals
-            invoice_amount: total_amount,
-            invoice_vat_base: total_vat_base,
-            invoice_vat: total_vat,
-            invoice_harbor_tax: total_harbor_tax,
-            order_uuid: orderLinks.join(","),
-            language: invoiceLanguage,
-            invoice_status: "paid",
-            invoice_canceled: false,
-            // F2 fiscalization: required when buyer submitted R1 (OIB present)
-            fiskal_required: fiskalRequired,
+        let invoice_no = null;
+        let invoice_fiskal_no = null;
+        let invoice_code = null;
+        // Provjera, brojevi računa i upis idu pod istom bravom i u istoj
+        // transakciji: ili se izda sve, ili ništa.
+        const uMeduvremenuIzdano = await izdajRedom(InvoiceModel.sequelize, async (t) => {
+            const izdano = await vecIzdano({ TicketsModel, InvoiceModel }, orderUuids, t);
+            if (izdano) return izdano;
+
+            invoice_no = await nextInvoiceNo(InvoiceModel, invoice_year, bd.uuid, t);
+            invoice_fiskal_no = fiskalRequired
+                ? null
+                : await nextInvoiceFiskalNo(InvoiceModel, invoice_year, bd.uuid, t);
+            // F2 nema NO/PP/NU nego vlastiti 8-znakovni kod, kao na blagajni,
+            // mobilnoj i partnerskim racunima — izvan F1 numeracije.
+            invoice_code = fiskalRequired
+                ? randomInvoiceCodeF2()
+                : (invoice_fiskal_no && bp.fiskal_mark && bd.fiscal_mark
+                    ? `${invoice_fiskal_no}/${bp.fiskal_mark}/${bd.fiscal_mark}`
+                    : null);
+
+            await InvoiceModel.create({
+                invoice_uuid,
+                invoice_no,
+                invoice_fiskal_no,
+                invoice_code,
+                invoice_year,
+                invoice_date: invoiceDate,
+                invoice_is_pay: true,
+                // Web se placa karticom (Monri) prije izdavanja racuna.
+                ...naplata,
+                invoice_payment_data: monri_meta,
+                invoice_payment_method_uuid: cs.payment_method_uuid || null,
+                invoice_payment_method_name: cs.payment_method_name || "Monri",
+                // Company (issuer) snapshot
+                company_name: company.name || null,
+                company_address: company.address || null,
+                company_postal_code: company.postal_code || null,
+                company_town: company.town || null,
+                company_id: company.legal_id || null,
+                company_vatid: company.vat_id || null,
+                // Business premise + billing device (no JIR/ZKI yet — fiscalization TODO)
+                invoice_business_premise_uuid: bp.uuid || null,
+                invoice_business_premise_name: bp.name || null,
+                invoice_business_premise_fiscal_mark: bp.fiskal_mark || null,
+                invoice_billing_device_uuid: bd.uuid || null,
+                invoice_billing_device_fiscal_mark: bd.fiscal_mark || null,
+                invoice_operator_name: "WEB PRODAJA",
+                // Buyer
+                buyer_name: buyer.summary_buyer_name || null,
+                buyer_email: buyer.summary_buyer_email || null,
+                buyer_tel: buyer.summary_buyer_phone || null,
+                buyer_company_name: buyer.summary_buyer_company_name || null,
+                buyer_address: buyer.summary_buyer_company_address || null,
+                buyer_oib: buyer.summary_buyer_company_vat_id || null,
+                buyer_postal_code: buyer.summary_buyer_company_postal_code || null,
+                buyer_town: buyer.summary_buyer_company_town || null,
+                buyer_country: buyer.summary_buyer_company_country || null,
+                // Totals
+                invoice_amount: total_amount,
+                invoice_vat_base: total_vat_base,
+                invoice_vat: total_vat,
+                invoice_harbor_tax: total_harbor_tax,
+                order_uuid: orderLinks.join(","),
+                language: invoiceLanguage,
+                invoice_status: "paid",
+                invoice_canceled: false,
+                // F2 fiscalization: required when buyer submitted R1 (OIB present)
+                fiskal_required: fiskalRequired,
+            }, { transaction: t });
+            await InvoiceItemsModel.bulkCreate(invoiceItemsToAdd, { transaction: t });
+            await InvoiceItemDetailsModel.bulkCreate(invoiceItemDetailsToAdd, { transaction: t });
+            await TicketsModel.bulkCreate(ticketsToAdd, { transaction: t });
+            return null;
         });
-        await InvoiceItemsModel.bulkCreate(invoiceItemsToAdd);
-        await InvoiceItemDetailsModel.bulkCreate(invoiceItemDetailsToAdd);
-        await TicketsModel.bulkCreate(ticketsToAdd);
+        if (uMeduvremenuIzdano) return odgovoriVecIzdano(uMeduvremenuIzdano);
 
         // Write-through kupca u centralni adresar — samo ako kupac ima OIB.
         // Fire-and-forget: NE blokira odgovor ni ruši prodaju.
