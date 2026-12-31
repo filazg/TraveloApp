@@ -5,6 +5,7 @@ const { reserveBookings } = require("../../helpers/bookingClient");
 const { sendInvoiceToYescor } = require("../integrations/sendInvoiceToYescor");
 const { poljaNaplate } = require("../../helpers/naplata");
 const { podigniSignal } = require("./syncSignalsController");
+const { pomaknuteRute, poljaPomaka } = require("../../helpers/vremenaPolaska");
 
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
 const { poljaPovlastice } = require("../../helpers/povlastica");
@@ -195,6 +196,9 @@ const finalizeTerminalSaleController = async (req, res) => {
                             arrival_harbor_id: t.arrival_harbor_id,
                             arrival_harbor_name: t.arrival_harbor_name,
                             departure_planed: t.departure_planed,
+                            departure: t.departure,
+                            arrival_planed: t.arrival_planed,
+                            arrival: t.arrival,
                             single_price: t.single_price,
                             status: t.status,
                             validate_data: t.validate_data,
@@ -262,6 +266,9 @@ const finalizeTerminalSaleController = async (req, res) => {
         // Otočne izdane bez provjere (greška s karticom) — u Kontrolu nakon spremanja.
         const greskeKartica = [];
 
+        // Pomaknuti polasci: karta i stavka računa nose stvarno vrijeme.
+        const pomaknute = await pomaknuteRute(items.map((it) => it.route?.route_uuid));
+
         for (const it of items) {
             const qty = Math.max(0, parseInt(it.qty, 10) || 0);
             if (!qty) continue;
@@ -276,16 +283,17 @@ const finalizeTerminalSaleController = async (req, res) => {
 
             const itemUuid = crypto.randomUUID();
             const r = it.route || {};
+            const pomak = poljaPomaka(pomaknute.get(r.route_uuid));
             invoiceItemsToAdd.push({
                 item_uuid: itemUuid,
                 invoice_uuid,
                 route_uuid: r.route_uuid || "",
                 line_code: r.line_code || "",
                 line_name: r.line_name || "",
-                departure: r.departure_planned || "",
+                departure: pomak.departure || r.departure_planned || "",
                 departure_harbor_id: r.departure_harbor_id || "",
                 departure_harbor_name: r.departure_harbor_name || "",
-                arrival: r.arrival_planned || "",
+                arrival: pomak.arrival || r.arrival_planned || "",
                 arrival_harbor_id: r.arrival_harbor_id || "",
                 arrival_harbor_name: r.arrival_harbor_name || "",
                 item_amount: subtotal,
@@ -355,6 +363,7 @@ const finalizeTerminalSaleController = async (req, res) => {
                     departure_harbor_name: r.departure_harbor_name || null,
                     arrival_planed: r.arrival_planned || null,
                     arrival: r.arrival_planned || null,
+                    ...pomak,
                     arrival_harbor_id: r.arrival_harbor_id || null,
                     arrival_harbor_name: r.arrival_harbor_name || null,
                     deactivate: false,
@@ -676,6 +685,9 @@ const finalizeTerminalSaleController = async (req, res) => {
                     arrival_harbor_id: t.arrival_harbor_id,
                     arrival_harbor_name: t.arrival_harbor_name,
                     departure_planed: t.departure_planed,
+                    departure: t.departure,
+                    arrival_planed: t.arrival_planed,
+                    arrival: t.arrival,
                     single_price: t.single_price,
                     status: t.status,
                     validate_data: t.validate_data,

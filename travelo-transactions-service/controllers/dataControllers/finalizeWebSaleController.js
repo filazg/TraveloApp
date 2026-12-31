@@ -8,6 +8,7 @@ const { sendWebSaleEmail } = require("../../helpers/webSaleEmail");
 const { reserveBookings } = require("../../helpers/bookingClient");
 const { poljaNaplate } = require("../../helpers/naplata");
 const { podigniSignal } = require("./syncSignalsController");
+const { pomaknuteRute, poljaPomaka } = require("../../helpers/vremenaPolaska");
 const { zabiljeziF2Gresku } = require("../../helpers/f2Greske");
 
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
@@ -189,7 +190,12 @@ const finalizeWebSaleController = async (req, res) => {
         const ticketsToAdd = [];
         const orderLinks = [];
 
+        // Pomaknuti polasci: karta i stavka računa nose stvarno vrijeme, i kad je
+        // polazak pomaknut između narudžbe i uplate.
+        const pomaknute = await pomaknuteRute(orders.map((o) => o.route_uuid));
+
         for (const order of orders) {
+            const pomak = poljaPomaka(pomaknute.get(order.route_uuid));
             const items = Array.isArray(order.items) ? order.items : [];
             if (!items.length) continue;
 
@@ -208,12 +214,12 @@ const finalizeWebSaleController = async (req, res) => {
                 route_uuid: order.route_uuid,
                 line_code: order.line_code || "",
                 line_name: order.line_name || "",
-                departure: `${order.departure_date || ""} ${order.departure_time || ""}`.trim(),
+                departure: pomak.departure || `${order.departure_date || ""} ${order.departure_time || ""}`.trim(),
                 departure_harbor_id: order.departure_harbor_code || "",
                 departure_harbor_name: order.departure_harbor_name || "",
                 // Ovdje je prije stajalo vrijeme POLASKA, pa je stavka racuna
                 // tvrdila da brod stize u trenutku kad krece.
-                arrival: order.arrival_planned || "",
+                arrival: pomak.arrival || order.arrival_planned || "",
                 arrival_harbor_id: order.arrival_harbor_code || "",
                 arrival_harbor_name: order.arrival_harbor_name || "",
                 item_amount: itemAmount,
@@ -277,6 +283,7 @@ const finalizeWebSaleController = async (req, res) => {
                         // prazan dolazak (ili, s ranijim fallbackom, vrijeme polaska).
                         arrival_planed: order.arrival_planned || null,
                         arrival: order.arrival_planned || null,
+                        ...pomak,
                         arrival_harbor_id: order.arrival_harbor_code,
                         arrival_harbor_name: order.arrival_harbor_name,
                         deactivate: false,

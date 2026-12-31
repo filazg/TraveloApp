@@ -3,6 +3,7 @@ const { Op } = require("sequelize");
 const { getCoreServiceConfigData, getChannelServiceConfigData } = require("../configSyncController");
 const { sendDispatcherEmail } = require("../../helpers/dispatcherEmail");
 const { pomakni } = require("../../helpers/voyageTime");
+const { vremenaRuta, poljaPomaka } = require("../../helpers/vremenaPolaska");
 
 // Otkaz polaska mora stići na tri mjesta:
 //   1. boat — matični plovidbeni red. Bez njega otkaz nestane pri prvom idućem
@@ -225,10 +226,18 @@ const rescheduleSailingController = async (req, res) => {
                 [Op.or]: [{ is_canceled: false }, { is_canceled: null }],
             },
         });
+        // Vrijeme se čita s rute, ne računa iz karte: web i partnerske karte
+        // planirano pišu u drugom obliku ("DD/MM/YYYY HH:mm"), pa im se vrijeme
+        // računanjem ne bi promijenilo.
+        const vremena = await vremenaRuta(route_uuids).catch((e) => {
+            console.log("vremena ruta nisu dohvacena:", e?.message || e);
+            return new Map();
+        });
         for (const k of karte) {
+            const { departure, arrival } = poljaPomaka(vremena.get(k.route_uuid));
             await k.update({
-                departure: pomakni(k.departure_planed, delta),
-                arrival: pomakni(k.arrival_planed, delta),
+                departure: departure || pomakni(k.departure_planed, delta),
+                arrival: arrival || pomakni(k.arrival_planed, delta),
             });
         }
 

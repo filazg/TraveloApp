@@ -13,6 +13,7 @@ const { poljaUredaja } = require("../../helpers/naplatniUredaj");
 const { zabiljeziStorna } = require("../../helpers/stornoEvidencija");
 const { prebaciKarte } = require("./ticketTransferControllers");
 const { podigniSignal } = require("./syncSignalsController");
+const { pomaknuteRute, poljaPomaka } = require("../../helpers/vremenaPolaska");
 const sequelize = getSequelize();
 
 // Terminal šalje svoje retke zajedno s lokalnim `id`-em (SQLite broji od 1 po
@@ -64,6 +65,8 @@ const addTerminalSaleController = async(req,res)=>{
             invoice_date: data.invoice?.invoice_date,
             storno: Number(data.invoice?.invoice_amount) < 0,
         });
+        // Pomaknuti polasci: karta nosi planirano i stvarno vrijeme.
+        const pomaknute = await pomaknuteRute((data.tickets || []).map((x) => x.sales_route_uuid));
         await sequelize.transaction(async (t)=>{
             const invoiceExist = await InvoiceModel.findOne({
                 where:{
@@ -161,6 +164,7 @@ const addTerminalSaleController = async(req,res)=>{
                     ticket.arrival = ticket.ticket_arrival,
                     ticket.arrival_harbor_id = ticket.ticket_arrival_harbor_id,
                     ticket.arrival_harbor_name = ticket.ticket_arrival_harbor_name,
+                    Object.assign(ticket, poljaPomaka(pomaknute.get(ticket.sales_route_uuid))),
                     ticket.deactivate = ticket.ticket_deactivate,
                     ticket.status = ticket.ticket_status,
                     // Veza na račun. Blagajne je ne šalju — one karte vežu

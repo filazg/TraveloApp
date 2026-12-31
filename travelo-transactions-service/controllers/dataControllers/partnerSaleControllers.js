@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { reserveBookings } = require("../../helpers/bookingClient");
 const { podigniSignal } = require("./syncSignalsController");
+const { pomaknuteRute, poljaPomaka } = require("../../helpers/vremenaPolaska");
 
 const { jedinstvenBroj } = require("../../helpers/ticketCode");
 
@@ -54,6 +55,8 @@ const createPartnerSaleController = async (req, res) => {
 
         const ticketsToCreate = [];
         const departurePlanned = `${departure_date || ""} ${departure_time || ""}`.trim();
+        // Pomaknut polazak: karta nosi planirano i stvarno vrijeme.
+        const pomak = poljaPomaka((await pomaknuteRute([route_uuid])).get(route_uuid));
 
         for (const item of items) {
             const qty = parseInt(item.qty, 10) || 0;
@@ -83,6 +86,7 @@ const createPartnerSaleController = async (req, res) => {
                     departure_harbor_name,
                     arrival_planed: arrival_planned || null,
                     arrival: arrival_planned || null,
+                    ...pomak,
                     arrival_harbor_id: arrival_harbor_code,
                     arrival_harbor_name,
                     deactivate: false,
