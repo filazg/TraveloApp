@@ -124,6 +124,10 @@ const brojaciKarata = async (bookings) => {
 //
 // Izlaz: po_luci[luka][kategorija][vrsta] = { naziv, ocekivano, validirano,
 // s_drugih, drugdje, iskrcava, na_brodu }
+//
+// relacije[] = { od, od_naziv, od_red, do, do_naziv, do_red, kategorija,
+// ocekivano, validirano, s_drugih, drugdje } — iste karte po relaciji putnika,
+// za detalje luke (do kuda idu, od kuda dolaze).
 const analitikaVrstaKarata = async (payload) => {
     try {
         const fizicke = payload?.physical_legs || [];
@@ -177,6 +181,24 @@ const analitikaVrstaKarata = async (payload) => {
             zapis(r.arrival_harbor_id, kategorija, tip, naziv).iskrcava += n;
         };
 
+        const nazivLuke = new Map(luke.map((h) => [h.harbor_id, h.harbor_name]));
+        const poRelaciji = new Map();
+        const relacija = (r, kategorija) => {
+            const kljuc = `${r.departure_harbor_id}|${r.arrival_harbor_id}|${kategorija}`;
+            if (!poRelaciji.has(kljuc)) {
+                poRelaciji.set(kljuc, {
+                    od: r.departure_harbor_id,
+                    od_naziv: nazivLuke.get(r.departure_harbor_id) || r.departure_harbor_name || r.departure_harbor_id,
+                    od_red: Number(r.departure_harbor_order) || redLuke.get(r.departure_harbor_id) || 0,
+                    do: r.arrival_harbor_id,
+                    do_naziv: nazivLuke.get(r.arrival_harbor_id) || r.arrival_harbor_name || r.arrival_harbor_id,
+                    do_red: Number(r.arrival_harbor_order) || redLuke.get(r.arrival_harbor_id) || 0,
+                    kategorija, ocekivano: 0, validirano: 0, s_drugih: 0, drugdje: 0,
+                });
+            }
+            return poRelaciji.get(kljuc);
+        };
+
         for (const r of relacije) {
             for (const [tip, z] of Object.entries(vlastite[r.uuid] || {})) {
                 // Vrsta bez preslikavanja ne pripada nijednoj kategoriji kapaciteta
@@ -188,15 +210,20 @@ const analitikaVrstaKarata = async (payload) => {
                 s.validirano += z.validirano;
                 s.drugdje += Number(z.drugdje) || 0;
                 naBrodu(r, kategorija, tip, z.naziv, z.validirano);
+                const rel = relacija(r, kategorija);
+                rel.ocekivano += z.prodano;
+                rel.validirano += z.validirano;
+                rel.drugdje += Number(z.drugdje) || 0;
             }
             for (const [tip, z] of Object.entries(drugi[r.uuid] || {})) {
                 const kategorija = mapa.get(tip);
                 if (!kategorija) continue;
                 zapis(r.departure_harbor_id, kategorija, tip, z.naziv).s_drugih += z.n;
                 naBrodu(r, kategorija, tip, z.naziv, z.n);
+                relacija(r, kategorija).s_drugih += z.n;
             }
         }
-        return { po_luci };
+        return { po_luci, relacije: [...poRelaciji.values()] };
     } catch (error) {
         // Dodatak pregledu, ne uvjet: bez njega detalj plovidbe radi kao prije.
         console.log('analitika po vrsti karte nije dohvacena:', error?.message || error);

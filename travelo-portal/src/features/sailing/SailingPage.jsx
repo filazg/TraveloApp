@@ -33,6 +33,7 @@ import DirectionsBoatIcon from "@mui/icons-material/DirectionsBoat";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import XLSX from "xlsx-js-style";
+import DetaljiLuke from "./DetaljiLuke";
 import { buildKapetanWorkbook, kapetanFileName } from "./kapetanExcel";
 import {
     cancelLegThunk,
@@ -629,6 +630,10 @@ function SailingDetailView({
         return out;
     }, [bookings, selected]);
 
+    // Detalji luke (od kuda / do kuda putuju) — zatvoreni dok ih kapetan ne otvori.
+    const relacije = selected?.ticket_type_stats?.relacije;
+    const [otvoreneLuke, setOtvoreneLuke] = useState({}); // { [harbor_id]: true }
+
     // Analitika po vrsti karte (BFF: ticket_type_stats.po_luci) — otvara se
     // klikom na karticu kategorije u luci.
     const [vrsteOtvoreno, setVrsteOtvoreno] = useState(null); // { harbor, code }
@@ -994,6 +999,22 @@ function SailingDetailView({
                                             </Paper>
                                         );
                                     })}
+                                </Box>
+                            )}
+
+                            {/* Poslužitelj bez razrade po relacijama (greška u
+                                dohvatu): gumba nema, kartica ostaje kakva je. */}
+                            {relacije && categoryCodes.length > 0 && (
+                                <Box sx={{ mt: 1 }}>
+                                    <Button
+                                        size="small"
+                                        endIcon={<ExpandMoreIcon sx={{ transform: otvoreneLuke[h.harbor_id] ? "rotate(180deg)" : "none", transition: "transform .2s" }} />}
+                                        aria-expanded={!!otvoreneLuke[h.harbor_id]}
+                                        onClick={() => setOtvoreneLuke((o) => ({ ...o, [h.harbor_id]: !o[h.harbor_id] }))}
+                                    >{otvoreneLuke[h.harbor_id] ? "Sakrij detalje" : "Detalji"}</Button>
+                                    {otvoreneLuke[h.harbor_id] && (
+                                        <DetaljiLuke relacije={relacije} luka={h} kategorije={categoryCodes} categoryLabel={categoryLabel} />
+                                    )}
                                 </Box>
                             )}
                         </Paper>
